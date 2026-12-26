@@ -264,7 +264,150 @@ the test's own process and the real terminal client in a pseudo-terminal. The lo
   spec (`8d3e609ed`), for the lead. F-3 and F-4 — the two corrections above, and the run `red-on-main-3`.
 - **Tokens (bytes / 4):** prompt 14369, spec 3936, verdict 1091, coach 0.
 
+## The chains of the end, the red row of the first, and the rebase
+
+### The chain c1 (2026-12-26, under the lock 12:02:52 to 13:06:32)
+
+On `d4d422e57` (before the rebase: `d03b5d20b`); it waited in the queue from 11:45:30 behind two other tabs; the
+load average 8 under the lock. The launcher is `GRADE/905/heavy-chain.sh`: ONE take, and under it
+`GRADE/905/suite-in.ts` (the suite through `scripts/run-bounded.ts --kind suite --limit 3h`; a longer bound than
+the forty minutes of a baseline because the suites of this day took 45 to 75 minutes), `GRADE/905/sweep-in.sh`, the
+three typechecks and the compare by name. Nothing under the take takes the lock.
+
+- **Suite:** 10570 pass, 38 fail, 10 skip, 1 todo (54m19s; `landing/c1-chain-suite.log`).
+- **Sweep:** 69 passed, 1 failed (`eval-47-tabs-viewport-misc.yaml`, the failure known on main).
+- **Typechecks:** `typecheck:src` exit 0 at 13:04:26; `typecheck:test` exit 0 at 13:04:49; `typecheck` exit 0 at
+  13:05:33.
+- **Compare by name** with the baseline of main `f87d1ea52` (made by another tab, its json at 10:58):
+  22 as on main, 16 new, 10 gone. The compare ran the sixteen alone on its clone of main: fifteen green there; one
+  was not run ("the row is not on the tree").
+
+### The row of the piece that was red in the suite of c1, and its fix (13:07 to 13:33)
+
+- The sixteenth new name: `#905 — the key through the real client > C-3 the byte 0x1F opens the popup in a buffer
+  of each major mode probed: lisp, markdown, text and lisp-interaction`. It was red in its SETUP: the helper's
+  `takeKeys` waited ten seconds for `h` to bring the cursor back to the first column, and the screen still read
+  `L1 C2` (`landing/c1-chain-suite.log`: `timed out waiting for the cursor back on line 1, column 1`). The row needs
+  not the cursor there: every row moves it through the socket.
+- **The fix** (`bf5fe49b8`; before the rebase `6446ae678`, "test: the four rows of the real client wait on what they
+  read, not on fixed sleeps; the setup no longer waits for a key to come back"): the setup proves that the client
+  takes a key (`l`, read on the mode line) and waits for nothing else; the four rows wait on what they read — the
+  mode line of the state on the client's screen, the frame the client writes after a key, a word on the status line —
+  where they slept 250, 500 and 700 ms. The assertions are the same.
+- **Measured for it** (`logs/probe-mx-1.log`, 13:0x): the client writes 12 to 16 kB after the byte in each of the
+  five states. Green alone (`logs/bar-2-key.log`: 18 pass) and under a temp folder as long as the one of the wrapper
+  of the suite (`logs/bar-2-key-long.log`, `LONG_TMP=1`: 18 pass); red on a copy of main `f87d1ea52` with these
+  rows (`logs/red-on-main-4.log`: 2 pass, 16 fail, the three rows by name; `GRADE/905/red-on-main-4.txt`);
+  `typecheck:test` exit 0 (`logs/typecheck-3-typecheck:test.log`).
+- **The sixteen new names alone on the head** (`logs/landing-c1-alone-head.log`, 13:12 to 13:19, on the head before
+  the rebase): the eleven files, 11 of 11 exit 0 (209 pass).
+- **The walk `w7`** (13:20:15 to 13:33:08, the load average 10, `WALK_LIMIT=20m`): the four mutants whose kill
+  involves a row of the real client are killed on that head — M1 (78 tests across 3 files, 59 pass, 19 fail), M2 (77
+  tests, 55 pass, 22 fail), M3 (77 tests, 62 pass, 15 fail), M4 (31 tests, 27 pass, 4 fail).
+
+### The chain c2 (2026-12-26, under the lock 13:33:47 to 14:34:26)
+
+On the head before the rebase (`6446ae678`), the tree clean; the load average 5 at the start.
+
+- **Suite:** 10573 pass, 35 fail, 10 skip, 1 todo (52m49s). **No row of the piece is red in it**: the row fixed
+  above held.
+- **Sweep:** 69 passed, 1 failed (the same playbook).
+- **Typechecks:** `typecheck:src` exit 0 at 14:33:35; `typecheck:test` exit 0 at 14:33:54; `typecheck` exit 0 at
+  14:34:25.
+- **Compare by name** with the baseline of `f87d1ea52`: 22 as on main, 13 new, 10 gone. **The compare made no run
+  alone**: its clone of main stood on the new main (`ebe5516d5`, landed by another tab at 13:23), not on the sha of
+  the baseline. The runs alone were made by the tab, below.
+
+### The rebase on main `ebe5516d5` (2026-12-26, 14:35 to 14:38), and the lighter set
+
+- **Main moved** by two landings, #862 (the refile of the datatable) and #839 piece 3 item 7: 78 commits.
+  `git diff --name-only f87d1ea52 ebe5516d5` against the files of the piece (`logs/delta-of-main.txt`,
+  `logs/files-of-the-piece.txt`): four files in both, all of the manuals — `docs/tmax/tmax.texinfo`,
+  `docs/tmax/tlisp.texinfo` and their two builds; **no file of code**. So the LIGHTER SET of the order applied
+  ("yours without asking when the delta of main shares no file of CODE with the piece").
+- **The rebase.** The two sources merged by themselves (no marker; both sides' text is there: the item `C-/`, the
+  section, the entry, and the item `Z` of #839). The two builds conflicted: the builds of main were taken, then both
+  were BUILT AGAIN from the merged sources (makeinfo 7.3, no warning: `logs/makeinfo-rebase-*.err`), and each build
+  is the same byte for byte as a build of the same sources in a private folder (`cmp`).
+- **The commits were renamed.** The shas of this record before this section are the names before the rebase:
+
+| Before | After | The subject of the commit |
+|---|---|---|
+| `337ddaae7` | `5f62a3697` | docs(specs): SPEC-905 and RECORD-905 — the completion key: the spec, the census and the measures before round 1 |
+| `cb2bdf945` | `20e9f2e17` | test: the rows of the completion key — the byte 0x1F in the place of M-/ (seen red on main f87d1ea52, by name) |
+| `b445fb3cf` | `b2e6656b6` | feat(editor): the completion key — the handler names the byte 0x1F C-/, the popup is bound to it in the insert state and M-/ is bound in no state |
+| `d09a39f3b` | `9f8e010de` | docs: the manual of the editor and the reference say C-/ |
+| `20899e22a` | `1ab01da2b` | test: one row of the sources reads the comment of the key, not the whole file |
+| `a931654aa` | `88d7de466` | docs(specs): RECORD-905 — the three walks (14 of 14 killed) and the evidence of round 1 |
+| `8d3e609ed` | `59413d780` | docs(specs): SPEC-905 — C-2 says what the search of the sources reads |
+| `86b98dc8c` | `d41cdafa4` | test: the search of the sources reads a quoted name anywhere on its line, and every file under src |
+| `d03b5d20b` | `d4d422e57` | docs(specs): RECORD-905 — round 1 (grade 9 at 10:10) |
+| `6446ae678` | `bf5fe49b8` | test: the four rows of the real client wait on what they read, not on fixed sleeps |
+
+- **The typechecks on the rebased head** `bf5fe49b8`: `typecheck:src` exit 0 at 14:37:35; `typecheck:test` exit 0 at
+  14:37:57; `typecheck` exit 0 at 14:38:33.
+- **The lighter set** (`GRADE/905/lighter.sh`, 14:39:02 to 15:04:35, the load average 8; the lists ran one after
+  the other):
+  - (a) the ten test files the delta of main touched (`git diff --name-only f87d1ea52 ebe5516d5 -- test`):
+    `logs/rebase-1-a.log`, 10 of 10 exit 0.
+  - (b) the twenty files that read what the piece changes: `logs/rebase-1-b.log`, 20 of 20 exit 0 (the file of the
+    piece 18 pass; its two files through the real client of #807 13 pass; `help-text-424` 28; `variable-page-425`
+    32; `manual-keys-470` 6; …).
+  - (c) seventeen more, the files that hold the thirteen new names of c2 among them: `logs/rebase-1-c.log`, 14 of 17
+    exit 0.
+  - **The thirteen new names of c2:** their nine files are green alone on the rebased head (`alt-chord-399` 40 pass,
+    `definition-source-426-real` 2, `hscroll-497-client` 24, `completion-at-point-client-807` 13,
+    `agent-state-manifest-811b` 39, `repl-history-client-839` 9, `remote-editor` 2, `cn-cp-normal-453` 26,
+    `confirm-empty-answer` 14). On a disposable copy of the main before (`logs/rebase-1-newnames-main.log`): 8 of 9
+    exit 0; `repl-history-client-839` had one row red there (8 pass, 1 fail), green at its second reading on the same
+    copy (`logs/red-alone-on-old-main.log`: 9 pass).
+  - **The three files red alone on the rebased head**, each run alone on a copy of the main before and of the new
+    main (`logs/red-alone-on-old-main.log`, `logs/red-alone-on-new-main.log`):
+    - `confirmation-mediate.test.ts` (2 pass, 8 fail) and `markdown-module-boundaries.test.ts` (3 pass, 2 fail): the
+      same rows on both trees of main; the eight names of #210 and the two of CHORE-44 Change 11 are in the
+      baseline. Failures of main.
+    - `languages.test.ts`: on the rebased head 35 pass, 2 fail twice (`logs/rebase-1-c.log`,
+      `logs/rebase-2-languages.log`), then 36 pass, 1 fail twice (`logs/rebase-3-languages.log`,
+      `logs/rebase-4-languages.log`); on the new main 36 pass, 1 fail three times (`logs/red-alone-on-new-main.log`,
+      `logs/main-3-languages.log`, `logs/main-4-languages.log`); on the main before 36 pass, 1 fail. The row red
+      everywhere is `F2-3 the terminal client: the tokens of the file stay, and the declared language adds its own`
+      (`this test timed out after 5000ms`): a failure of main, in no baseline. The row red on the head alone in its
+      first two readings is `F2-3 the capture: …` (5001 ms and 5385 ms): the row starts four editors under a bound of
+      five seconds, and main's delta added 861 lines to a module every editor loads; a row at its bound. Neither row
+      reads a line of the piece. Said under "Out of this piece" of the spec, for the lead.
+- **The sweep on the rebased head** (`landing/s1-chain-sweep.log`, under the lock 15:11:50 to 15:18:52):
+  **70 passed, 1 failed** — the same playbook. (Seventy: the landing of #862 added one.)
+- **The walk `w8`** (15:19:23 to 15:21:04), the four mutants of the two sources of the manuals, which the delta of
+  main edited after the walks before: M8 killed (70 tests across 3 files, 64 pass, 6 fail), M9 (18, 16, 2), M10 (18,
+  17, 1), M11 (18, 16, 2).
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
-make is written `none`, with its reason in a clause.
+make is written `none`, with its reason in a clause. The logs are under `GRADE/905/` (not committed).
+
+- **C-8 — the rows SEEN red on main, by name:** M-3 (the first run, `logs/red-on-main-1.log` and `-2.log`), its
+  correction (M-3 after round 1, `logs/red-on-main-3.log`) and the last reading after the rows of the real client
+  were changed (`logs/red-on-main-4.log`: the file of the piece 2 pass, 16 fail, the names in
+  `GRADE/905/red-on-main-4.txt`; the other seven files did not change after `red-on-main-2`).
+- **Full unit suite:** twice under the lock, each on the head of its hour, before the rebase — c1 on `d4d422e57`:
+  10570 pass, 38 fail; c2 on `bf5fe49b8`: 10573 pass, 35 fail, **no row of the piece red**. Compared by name with
+  the baseline of main `f87d1ea52` (32 names): c1 22 as on main, 16 new, 10 gone; c2 22 as on main, 13 new, 10 gone.
+  Every new name ran alone on the branch and on a tree of main: green, save the rows that are red on main too
+  (the section of the lighter set). **A whole suite was NOT run on the rebased head `bf5fe49b8`:** the lighter set of
+  the order stands in its place, because the delta of main (78 commits) shares no file of code with the piece — the
+  forty-seven files alone (44 green; the three red are failures of main, read above), the three typechecks, the sweep
+  once.
+- **Sweep:** three times under the lock, each once: c1 69 passed, 1 failed; c2 69 passed, 1 failed; on the rebased
+  head 70 passed, 1 failed. The failure each time: `tmax-use/playbooks/eval-47-tabs-viewport-misc.yaml`
+  (`when run inside the tmax repo the github remote resolves`), the failure known on main (the records of #839 item
+  5, #900, #811 piece 5 and #862 say so of their sweeps).
+- **Mutations:** sixteen of sixteen killed, on the head that lands `bf5fe49b8` and on the heads before it whose
+  files are the same byte for byte where the mutants and their rows are: w4 (thirteen: M4 to M16, on `d41cdafa4`),
+  w5 (M1), w6 (M2, M3), w7 (M1 to M4, on the head of the fixed rows), w8 (M8 to M11, on the rebased head). The
+  twelve not walked again after w7 (M5 to M7, M12 to M16) are killed by rows that did not change after it, in files
+  the delta of main did not touch. The walks w1 to w3 are told in M-8. Every kill is a red row in a run that ended
+  whole, with the file of the mutant at HEAD again.
+- **Typechecks:** on the rebased head `bf5fe49b8` (14:37 to 14:38): typecheck:src exit 0; typecheck:test exit 0;
+  typecheck exit 0. Clean too under the lock in c1 and in c2.
+- **Landing:** written after the push, in the commit of the landing.

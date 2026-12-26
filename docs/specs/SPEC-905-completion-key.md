@@ -1,6 +1,8 @@
 # SPEC-905 — the completion key: `C-/` replaces `M-/` in the insert state (#905)
 
-Status: in grading, branch `issue-905` (from main `f87d1ea52`).
+Status: at 9 (grade 9 at round 1, glm-5.4[1m], 2026-12-26 at 10:10; the four findings MINOR, fixed at the bar) —
+landing: the branch `issue-905`, rebased on main `ebe5516d5`, its head `bf5fe49b8`; the chains, the walks and the
+lighter set are in the record, under "Evidence". The piece closes #905 at its landing.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-905-completion-key.md` beside this file. This file changes only when the goal, a
@@ -117,6 +119,11 @@ text: it is put to the user before round 1.
   pinned by its own answer alone; whether a tmux takes that name was not measured (the order of the tab forbids
   a command of tmux by hand). For the lead: a headed playbook in a tmux of the test, or a word that the name is
   enough. The headless half, the byte, is measured through a real client (C-3).
+- `test/unit/languages.test.ts`, two rows of SPEC-423 F2-3 ("the tokens of the file stay, and the declared
+  language adds its own"): `the terminal client` is red ALONE on the new main `ebe5516d5` (three readings), on the
+  main before and on the rebased head, and is in no baseline; `the capture` starts four editors under a bound of
+  five seconds and went over it alone on the head twice (5001 ms, 5385 ms), green twice after. Neither reads a
+  line of the piece. For the lead, to file (the record, "The rebase … and the lighter set").
 - The example of the configuration binds `C-/` in the normal state (Open, Q-3).
 
 ## Where the rest is
