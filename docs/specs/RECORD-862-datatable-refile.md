@@ -605,3 +605,23 @@ The file is not main's delta between `34904728` and `f87d1ea5`: the reading stan
 a disposable copy of HEAD; 0 tracked files changed): **every mutant killed, 12 of 12; the control green (72
 pass, 0 fail).** The walk has now been read whole on three rebased heads (w1 with the survivor R8; w3, w4 and
 w5 with every mutant killed).
+
+**The chain on the head that lands** (`c5-*`, under the lock from 09:05:17 to 10:06:33; its steps read the
+files of the worktree, which are those of `15addeda2` — the commits of the record since touch that document
+alone, which no test reads):
+- **The sweep** (`c5-sweep.log`): **70 passed, 1 failed** (436.43 s). The playbook of the piece,
+  `tmax-use/tests/datatable-862.tmax-use.ts`, PASSED (6.35 s). The one failure: `eval-47-tabs-viewport-misc.yaml`
+  at its github-remote step, the known row red on main alone too.
+- **The full unit suite** (`c5-suite.log`): **10,628 pass, 34 fail, 10 skip, 1 todo**, 10,673 rows across
+  525 files, in 53 min 3 s. **No row of the piece is red** (0 names of `#862`; none in the files of the
+  datatable pieces); the counting files the rebases resolved hold no red row. 4 timeouts (one each at 30 s,
+  60 s, 240 s and 300 s).
+- **The compare by name** (`c5-compare.log`, the baseline of `ce3bf118`): **24 AS ON MAIN, 10 NEW, 8 GONE.**
+  The 10 NEW are real-client and timing rows in seven files the piece does not touch — #399 (one), #497
+  (three: `cjk-zl`, `tab-g$-cut`, `tab-ts4-gM`), #807 (three), #839 item 3 (one), SPEC-423's terminal-client
+  row (one), and the dired question of item G (one): they run alone on the branch and on a fresh tree of main
+  `f87d1ea5` (the run alone a10; its lines follow). The 8 GONE are rows red in the baseline and green here
+  (#201; one of #301; #374; two of #497; one of #807; the cost row of #811; the killed holder of the lock):
+  none in a file of the piece.
+- **The three typechecks**: `c5-typecheck-src.log`, `c5-typecheck-test.log`, `c5-typecheck-whole.log` — exit
+  0 each, read by name (10:05:43, 10:06:02, 10:06:33).
