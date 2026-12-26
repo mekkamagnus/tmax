@@ -122,6 +122,12 @@ test('#853: M-x markdown-datatable asks which view to open, with the list on the
   for (const header of ['GTD: ', 'To Refile (2)', 'Next (2)', 'Done (1)']) mustHave('the view gtd on the screen', gtd, header);
   mustNotHave('a block that selects nothing is not on the screen', gtd, 'Waiting For');
   mustBe('the rows of the three blocks, in the order of the view', await rowsOf(frame, folder), [...KEPT.todo!, ...KEPT.next!, ...KEPT.completed!].map(([file, line]) => `${file}:${line}`));
+  // the FACE of a header, on the real screen: a capture with its colours kept (the face help-heading draws bold)
+  const coloured = (await frame.capture({ width: 80, height: 30 })).lines;
+  await fs.writeFile(join(artifactsDir, 'datatable-853-gtd-colours.json'), `${JSON.stringify(coloured, null, 1)}\n`, 'utf-8');
+  const view = coloured.slice(coloured.findIndex((line) => plain(line).includes('GTD: ')), coloured.findIndex((line) => /--[A-Z-]+--/.test(plain(line))));
+  const bold = (line: string): boolean => /\x1b\[1m/.test(line);
+  mustBe('the lines of the view that carry bold: its three headers alone, in their order', view.filter(bold).map((line) => plain(line).trimEnd()), ['To Refile (2)', 'Next (2)', 'Done (1)']);
 
   // j and k move from row to row and step over the headers and the blank lines: line 3, 4, then 7 (the second block), 8, then 11 (the third)
   mustBe('the cursor on the first row', await cursorLine(frame), 3);
