@@ -361,8 +361,8 @@ describe("#860: the completion of the prompt (C-3)", () => {
   test("the candidates are the states in the order of the list, then the scope tags of the scan in their order of first appearance: an input that ends with a blank offers every one", async () => {
     const ed = await editor();
     open(ed);
-    expect(candidates(ed, "todo ").map((one) => one.display)).toEqual(KNOWN);
-    expect(candidates(ed, "todo ").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo ${tag}`));
+    expect(candidates(ed, "todo ").map((one) => one.display)).toEqual(KNOWN.concat("none")); // and the row none, last
+    expect(candidates(ed, "todo ").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo ${tag}`).concat("none"));
   });
 
   test("the LAST word alone is matched — the words before it are kept —, fuzzy and case-insensitive", async () => {
@@ -375,12 +375,12 @@ describe("#860: the completion of the prompt (C-3)", () => {
     expect(candidates(ed, "x").map((one) => one.value)).toEqual(["next", "tmax"]); // the x of next and of tmax
   });
 
-  test("an EMPTY input offers none, so Enter takes the empty answer as typed; a hash typed alone offers every tag; a hash before a word stays in the input", async () => {
+  test("an EMPTY input offers every tag, the whole list with the row none: Enter on it writes nothing and asks nothing; a hash typed alone offers every tag; a hash before a word stays in the input", async () => {
     const ed = await editor();
     open(ed);
-    expect(candidates(ed, "")).toEqual([]);
-    expect(candidates(ed, "#").map((one) => one.value)).toEqual(KNOWN.map((tag) => `#${tag}`));
-    expect(candidates(ed, "to#ne").map((one) => one.value)).toEqual(["to#next", "to#cancelled"]);
+    expect(candidates(ed, "").map((one) => [one.value, one.display])).toEqual(KNOWN.map((tag) => [tag, tag]).concat([["none", "none"]]));
+    expect(candidates(ed, "#").map((one) => one.value)).toEqual(KNOWN.map((tag) => `#${tag}`).concat("none"));
+    expect(candidates(ed, "to#ne").map((one) => one.value)).toEqual(["to#next", "to#cancelled", "none"]); // the row none matches ne too, and is last
     // after any other character no tag is offered: Enter takes the input as typed, and its word is refused as typed
     expect(candidates(ed, "todo (later)")).toEqual([]);
     // (a run of name characters after another character is a word again: it is matched)
@@ -388,11 +388,10 @@ describe("#860: the completion of the prompt (C-3)", () => {
     goto(ed, "daily.md", 0);
     await ed.handleKey("t");
     await clear(ed);
-    expect(js(ed, '(length (hashmap-get (minibuffer-state-get) "matches"))')).toBe(0); // nothing selected: Enter hands the accept the input
+    expect(js(ed, '(length (hashmap-get (minibuffer-state-get) "matches"))')).toBe(9); // the whole list is under the empty input: the eight tags and the row none, no row under the cursor
     await ed.handleKey("Enter");
-    expect(promptOpen(ed)).toBe(true); // the empty answer asks (C-11): the prompt of the confirm
-    expect(prompt(ed)).toBe(CONFIRM);
-    await ed.handleKey("Escape");
+    expect(promptOpen(ed)).toBe(false); // the empty answer writes nothing: the prompt closes and no question opens
+    expect(disk("daily.md")).toBe(`${DAILY.join("\n")}\n`);
   });
 
   test("Tab inserts the candidate under the selection; Enter takes that candidate", async () => {
@@ -407,7 +406,7 @@ describe("#860: the completion of the prompt (C-3)", () => {
     await ed.handleKey("Tab");
     expect(input(ed)).toBe("todo errand");
     await type(ed, " ne");
-    expect(js(ed, '(mapcar (lambda (one) (hashmap-get one "value")) (hashmap-get (minibuffer-state-get) "matches"))')).toEqual(["todo errand next", "todo errand cancelled"]);
+    expect(js(ed, '(mapcar (lambda (one) (hashmap-get one "value")) (hashmap-get (minibuffer-state-get) "matches"))')).toEqual(["todo errand next", "todo errand cancelled", "none"]); // and the row none, which matches ne, last
     await ed.handleKey("Enter");
     expect(promptOpen(ed)).toBe(false);
     expect(disk("daily.md").split("\n")[0]).toBe("## fix the parser crash #todo #errand #next");
@@ -823,12 +822,12 @@ describe("#860: a wrong word is refused; an answer with no state tag asks once (
     expect(disk("daily.md")).toBe(before);
   });
 
-  test("the EMPTY answer asks once: y writes it and the row leaves the view; the answer is kept in the history", async () => {
+  test("the answer none asks once: y writes it and the row leaves the view; the answer is kept in the history", async () => {
     const ed = await editor();
     open(ed);
     goto(ed, "daily.md", 0);
     await ed.handleKey("t");
-    await answer(ed, ""); // the input cleared, Enter
+    await answer(ed, "none"); // the word typed, Enter
     expect(promptOpen(ed)).toBe(true);
     expect(prompt(ed)).toBe(CONFIRM);
     expect(disk("daily.md")).toBe(`${DAILY.join("\n")}\n`); // nothing before y
@@ -838,7 +837,7 @@ describe("#860: a wrong word is refused; an answer with no state tag asks once (
     expect(rowsOf(ed)).toEqual(VIEW_ROWS.slice(1));
     expect(cursor(ed)).toEqual([lineOfRow(ed, "note.md", 2), 0]); // the row at the same place in the list
     expect(current(ed)).toBe(VIEW);
-    expect(history(ed)).toEqual([""]);
+    expect(history(ed)).toEqual(["none"]);
   });
 
   test("anything else changes nothing: an empty confirm, a word that is not y, Escape, C-g", async () => {
@@ -848,7 +847,7 @@ describe("#860: a wrong word is refused; an answer with no state tag asks once (
     for (const leave of [["Enter"], ["n", "Enter"], ["Escape"], ["C-g"]] as string[][]) {
       goto(ed, "daily.md", 0);
       await ed.handleKey("t");
-      await answer(ed, "");
+      await answer(ed, "none");
       expect(prompt(ed), JSON.stringify(leave)).toBe(CONFIRM);
       for (const key of leave) await ed.handleKey(key);
       expect(promptOpen(ed), JSON.stringify(leave)).toBe(false);
@@ -882,7 +881,7 @@ describe("#860: a wrong word is refused; an answer with no state tag asks once (
     // the confirm is open, and its accept is called by hand while it stands
     goto(ed, "daily.md", 0);
     await ed.handleKey("t");
-    await answer(ed, "");
+    await answer(ed, "none");
     expect(prompt(ed)).toBe(CONFIRM);
     executeTlisp(ed, `(${M}/markdown-datatable-confirm-accept "y")`);
     expect(disk("daily.md")).toBe(before);

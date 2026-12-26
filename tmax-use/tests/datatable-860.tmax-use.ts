@@ -120,16 +120,27 @@ test('#860: t asks the tags of the row with completion; Enter writes the one lin
   text = await frame.bufferText();
   expectThat(!(text.split('\n')[0] ?? '').startsWith('Marked'), 'no line of the marks after X', text.split('\n')[0]);
 
-  // ── an empty answer changes nothing: it asks, and anything but y changes nothing ──
+  // ── an empty answer changes nothing: it closes the prompt and asks nothing ──
   await frame.keys('t');
   await backspaces('todo home'.length);
   prompt = await promptOf();
   expectThat(prompt.input === '', 'the input emptied', prompt.input);
   await frame.keys('<Enter>');
   prompt = await promptOf();
-  expectThat(prompt.open && prompt.prompt.startsWith('No state tag:'), 'the question of the empty answer', prompt);
-  await frame.keys('<Escape>');
+  expectThat(!prompt.open, 'the empty answer closes the prompt and asks nothing', prompt);
   expectThat(same(await linesOf(daily), [...AFTER['daily after the first write']!, '']), 'daily.md unchanged by the empty answer');
+
+  // ── the answer none asks, and anything but y changes nothing ──
+  await frame.keys('t');
+  await backspaces('todo home'.length);
+  await frame.keys('none');
+  prompt = await promptOf();
+  expectThat(prompt.input === 'none', 'the input none', prompt.input);
+  await frame.keys('<Enter>');
+  prompt = await promptOf();
+  expectThat(prompt.open && prompt.prompt.startsWith('No state tag:'), 'the question of the answer none', prompt);
+  await frame.keys('<Escape>');
+  expectThat(same(await linesOf(daily), [...AFTER['daily after the first write']!, '']), 'daily.md unchanged by the answer none left with Escape');
 
   // ── Escape changes nothing ──
   await frame.keys('t');

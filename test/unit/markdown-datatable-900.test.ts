@@ -714,26 +714,27 @@ describe("#900: `t`, the edit of the tags, takes the same list through the same 
     if (!promptOpen(ed)) throw new Error("the setup proves its prompt: `t` opened none");
   };
 
-  test("the table of t answers the two keys of the door; its list is whole while the last word is a whole tag the view knows, or is empty after a blank or a hash — not for the empty input, not for a word being typed", async () => {
+  test("the table of t answers the two keys of the door; its list is whole while the last word is a whole tag the view knows, or is empty — the empty input too, and after a blank or a hash — not for a word being typed", async () => {
     const ed = await editor();
     open(ed);
     expect(js(ed, `(hashmap-get (${M}/markdown-datatable-tags-table "todo" "metadata") "list-from-start")`)).toBe(true);
-    for (const input of ["todo tmax", "todo", "todo tmax errand", "todo ", "todo #", "#"]) {
+    for (const input of ["todo tmax", "todo", "todo tmax errand", "", " ", "todo ", "todo #", "#"]) {
       expect(tWhole(ed, input), JSON.stringify(input)).toBe(true);
     }
-    for (const input of ["", "todo ta", "todo NEXT", "todo someday", "todo (later)"]) {
+    for (const input of ["todo ta", "todo NEXT", "todo someday", "todo (later)"]) {
       expect(tWhole(ed, input) ?? false, JSON.stringify(input)).toBe(false);
     }
-    // on the whole list every tag is offered with no part matched, and the value ADDS the tag as the next word
-    expect(tCandidates(ed, "todo tmax")).toEqual(KNOWN.map((tag) => ({ value: `todo tmax ${tag}`, display: tag, annotation: "", spans: [], "annotation-spans": [] })));
-    expect(tCandidates(ed, "todo").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo ${tag}`));
-    expect(tCandidates(ed, "todo ").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo ${tag}`));
-    expect(tCandidates(ed, "todo #").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo #${tag}`));
+    // on the whole list every tag is offered with no part matched, and the value ADDS the tag as the next word;
+    // the list ends with the row none (the eight tags and that row)
+    expect(tCandidates(ed, "todo tmax").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo tmax ${tag}`).concat("none"));
+    expect(tCandidates(ed, "todo").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo ${tag}`).concat("none"));
+    expect(tCandidates(ed, "todo ").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo ${tag}`).concat("none"));
+    expect(tCandidates(ed, "todo #").map((one) => one.value)).toEqual(KNOWN.map((tag) => `todo #${tag}`).concat("none"));
+    // an input that is empty offers the whole list: the value of a candidate is the tag alone
+    expect(tCandidates(ed, "").map((one) => [one.value, one.display, one.spans])).toEqual(KNOWN.map((tag) => [tag, tag, []]).concat([["none", "none", []]]));
     // a word being typed is matched alone, fuzzy and case-insensitive, and its candidate replaces the word
     expect(tCandidates(ed, "todo ta").map((one) => one.value)).toEqual(["todo tmax"]);
     expect(tCandidates(ed, "todo NEXT").map((one) => one.value)).toEqual(["todo next"]);
-    // an input that is empty offers none, as the piece that built the prompt lands it
-    expect(tCandidates(ed, "")).toEqual([]);
   });
 
   test("t opens with EVERY tag under the input — the tags of the task — and no row under the cursor; Enter at once writes nothing and the answer is not kept", async () => {
@@ -741,16 +742,16 @@ describe("#900: `t`, the edit of the tags, takes the same list through the same 
     open(ed);
     await ask(ed);
     expect(inputOf(ed)).toBe("todo tmax");
-    expect(session(ed)).toEqual(["todo tmax", -1, 0, 10, 8]);
-    expect(shown(ed)).toEqual(KNOWN);
-    expect(view(ed).selected).toEqual(KNOWN.map(() => false));
+    expect(session(ed)).toEqual(["todo tmax", -1, 0, 10, 9]);
+    expect(shown(ed)).toEqual(KNOWN.concat("none"));
+    expect(view(ed).selected).toEqual(KNOWN.map(() => false).concat(false));
     await ed.handleKey("Enter");
     expect(promptOpen(ed)).toBe(false);
     expect(diskLine()).toBe(FIRST);
     expect(history(ed)).toEqual([]);
   });
 
-  test("Tab ADDS the tag under the cursor as the next word: the prompt stays open, nothing is written until Enter, and the list is whole again", async () => {
+  test("Tab ADDS a tag not among the words as the next word: the prompt stays open, nothing is written until Enter, and the list is whole again", async () => {
     const ed = await editor();
     open(ed);
     await ask(ed);
@@ -759,18 +760,18 @@ describe("#900: `t`, the edit of the tags, takes the same list through the same 
     expect(session(ed)[1]).toBe(6);
     await ed.handleKey("Tab");
     expect(promptOpen(ed)).toBe(true);
-    expect(session(ed)).toEqual(["todo tmax errand", -1, 0, 10, 8]);
-    expect(view(ed).rows).toEqual(KNOWN);
+    expect(session(ed)).toEqual(["todo tmax errand", -1, 0, 10, 9]);
+    expect(shown(ed)).toEqual(KNOWN.concat("none"));
     expect(diskLine()).toBe(FIRST);
-    // a second tag, without the arrows taken back to the start: from no row again
-    await ed.handleKey("Down");
+    // a second tag, without the arrows taken back to the start: from no row again (next is the second tag)
+    await times(ed, "Down", 2);
     await ed.handleKey("Tab");
-    expect(session(ed)).toEqual(["todo tmax errand todo", -1, 0, 10, 8]);
+    expect(session(ed)).toEqual(["todo tmax errand next", -1, 0, 10, 9]);
     await ed.handleKey("Enter");
     expect(promptOpen(ed)).toBe(false);
-    // a word given twice is written once, and the state stands first
-    expect(diskLine()).toBe("## fix the parser crash #todo #tmax #errand");
-    expect(tagsOfFirstRow(ed)).toEqual(["tmax", "errand"]);
+    // the state stands first: with two state words the first of the list is the state
+    expect(diskLine()).toBe("## fix the parser crash #todo #tmax #errand #next");
+    expect(tagsOfFirstRow(ed)).toEqual(["tmax", "errand", "next"]);
   });
 
   test("a word being typed narrows the list with its tag under the cursor, and Tab REPLACES that word; the whole word typed, the list is whole again", async () => {
@@ -780,14 +781,14 @@ describe("#900: `t`, the edit of the tags, takes the same list through the same 
     await times(ed, "Backspace", 2);
     expect(session(ed)).toEqual(["todo tm", 0, 0, 10, 1]);
     await ed.handleKey("Tab");
-    expect(session(ed)).toEqual(["todo tmax", -1, 0, 10, 8]);
+    expect(session(ed)).toEqual(["todo tmax", -1, 0, 10, 9]);
     // the last word erased with the blank before it: the whole list under the state alone
     await times(ed, "Backspace", 5);
-    expect(session(ed)).toEqual(["todo", -1, 0, 10, 8]);
+    expect(session(ed)).toEqual(["todo", -1, 0, 10, 9]);
     await type(ed, " err");
     expect(session(ed)).toEqual(["todo err", 0, 0, 10, 1]);
     await ed.handleKey("Tab");
-    expect(session(ed)).toEqual(["todo errand", -1, 0, 10, 8]);
+    expect(session(ed)).toEqual(["todo errand", -1, 0, 10, 9]);
     await ed.handleKey("Escape");
     expect(diskLine()).toBe(FIRST);
   });
@@ -798,12 +799,13 @@ describe("#900: `t`, the edit of the tags, takes the same list through the same 
     await ask(ed);
     await times(ed, "Backspace", 5);
     await type(ed, " ");
-    expect(session(ed)).toEqual(["todo ", -1, 0, 10, 8]);
+    expect(session(ed)).toEqual(["todo ", -1, 0, 10, 9]);
     await ed.handleKey("Tab");
-    expect(session(ed)).toEqual(["todo ", -1, 0, 10, 8]);
-    await ed.handleKey("Down");
+    expect(session(ed)).toEqual(["todo ", -1, 0, 10, 9]);
+    // next is the second tag of the list, and not among the words: Tab adds it
+    await times(ed, "Down", 2);
     await ed.handleKey("Tab");
-    expect(session(ed)).toEqual(["todo todo", -1, 0, 10, 8]);
+    expect(session(ed)).toEqual(["todo next", -1, 0, 10, 9]);
     expect(promptOpen(ed)).toBe(true);
     expect(diskLine()).toBe(FIRST);
   });
@@ -812,7 +814,7 @@ describe("#900: `t`, the edit of the tags, takes the same list through the same 
     const ed = await editor(new SizedTerminal(80, 11) as TerminalIO);
     open(ed);
     await ask(ed);
-    expect(session(ed)).toEqual(["todo tmax", -1, 0, 9, 8]);
+    expect(session(ed)).toEqual(["todo tmax", -1, 0, 9, 9]);
   });
 });
 
@@ -852,8 +854,8 @@ describe("#900: the manual (C-10)", () => {
     for (const sentence of [
       "the list of the tags is under the input from the start, as for the filter",
       "the prompt opens on the tags of the task and every tag is listed under them",
-      "No row is under the cursor while the last word is a whole tag",
-      "@kbd{Tab} then adds the tag under the cursor as the next word, and Enter takes the words as typed",
+      "No row is under the cursor while the list is whole",
+      "@kbd{Tab} toggles the tag under the cursor",
     ]) {
       expect(flat(edit), sentence).toContain(flat(sentence));
       expect(flat(built), sentence).toContain(flat(plain(sentence)));

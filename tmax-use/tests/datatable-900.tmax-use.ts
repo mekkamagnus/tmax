@@ -38,6 +38,8 @@ const NOTE = [
 ];
 /** Every tag the view knows, in the order of the list: the five states, then the scope tags in the order of first appearance. */
 const EVERY_TAG = ['todo', 'next', 'doing', 'completed', 'cancelled', 'tmax', 'errand', 'learning'];
+/** The list under the prompt of the tags (`t`) as the SCREEN shows it: a tag already among the words of the input carries `chosen` two blanks after it, and the list ends with the row `none` and what it does beside it. */
+const tagsListOf = (chosen: string[]): string[] => EVERY_TAG.map((tag) => (chosen.includes(tag) ? `${tag}  chosen` : tag)).concat('none  remove every tag');
 /** What each match string keeps, as (its file as given, the line of its heading), read by hand from the tables. */
 const KEPT: Record<string, [string, number][]> = {
   'doing': [['daily.md', 3]],
@@ -186,12 +188,12 @@ test('SPEC-900: / opens the input box with the list of tags under it from the st
   await frame.keys('t');
   mustBe('the prompt of the tags open after t', await promptOpen(frame), true);
   const editOpened = await listOnScreen(frame, 'Tags');
-  mustBe('every tag under the input of t before a key, no row under the cursor', [editOpened.rows, editOpened.selected], [EVERY_TAG, []]);
-  mustBe('the input of t: the tags of the task as words', await session(frame), 'todo tmax -1 8');
+  mustBe('every tag under the input of t before a key, the two among the words marked chosen and the row none last; no row under the cursor', [editOpened.rows, editOpened.selected], [tagsListOf(['todo', 'tmax']), []]);
+  mustBe('the input of t: the tags of the task as words', await session(frame), 'todo tmax -1 9');
   // errand is the seventh tag of the whole list: from no row, the seventh press of Down is on it
   for (let i = 0; i < 7; i += 1) await frame.keys('<Down>');
   await frame.keys('<Tab>');
-  mustBe('Tab ADDS the tag as the next word, the prompt still open, the list whole again', [await session(frame), await promptOpen(frame), (await listOnScreen(frame, 'Tags')).rows], ['todo tmax errand -1 8', true, EVERY_TAG]);
+  mustBe('Tab ADDS the tag as the next word, the prompt still open, the list whole again', [await session(frame), await promptOpen(frame), (await listOnScreen(frame, 'Tags')).rows], ['todo tmax errand -1 9', true, tagsListOf(['todo', 'tmax', 'errand'])]);
   await frame.keys('<Escape>');
   mustBe('the prompt of the tags closed after Escape and the editor back in the normal mode', [await promptOpen(frame), String(await frame.eval('(editor-mode)'))], [false, 'normal']);
   mustBe('nothing written by a prompt of the tags left with Escape', (await fs.readFile(join(folder, 'daily.md'), 'utf-8')).split('\n')[0], DAILY[0]);
