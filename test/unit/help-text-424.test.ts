@@ -299,7 +299,7 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
           // #393: the module of the REPL references key-bind, so the line of the references names it; #805: the
           // module of the scratch references it too; #406: the module of the reload references it too, and is
           // named after it, the last.
-          // #807 piece 2: the module of the completion at point references key-bind too (it binds M-/ in the
+          // #807 piece 2: the module of the completion at point references key-bind too (it binds C-/ in the
           // insert state): it is cut like the three.
           // The three are read apart and cut (as test/unit/variable-page-425.test.ts does): the rest of the page is the record of main
           // #811 piece 2: the module of the list of the agents references key-bind too (it binds SPC x a): it is cut the same way.
@@ -355,7 +355,15 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
         }
         if (name === "helpgrep-run key-bind") {
           const withoutLineNumbers = (t: string): string => t.replace(/:\d+(?=:)/g, "");
-          expect({ name, page: withoutLineNumbers(text) }).toEqual({ name, page: withoutLineNumbers(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false)) });
+          // #905 (the completion key): the manual and the reference show, each in one sentence, the line of an init
+          // file that gives `M-/` back: two matches of `key-bind` more than the record. They are cut here and the
+          // count is read again without them (the header is the record's only when exactly two were cut).
+          const without905 = (t: string): string => {
+            const lines = t.split("\n");
+            const kept = lines.filter((l) => !l.includes('(key-bind "M-/"'));
+            return kept.join("\n").replace("Helpgrep: key-bind  (11 matches)", `Helpgrep: key-bind  (${11 - (lines.length - kept.length)} matches)`);
+          };
+          expect({ name, page: without905(withoutLineNumbers(text)) }).toEqual({ name, page: withoutLineNumbers(withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false)) });
           continue;
         }
         const ofMain = withoutSpchA(withAnonymousDescribeLines(PAGES_OF_MAIN[name]!), false);

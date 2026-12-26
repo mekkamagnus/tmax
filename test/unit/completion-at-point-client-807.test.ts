@@ -10,7 +10,7 @@ import { RemoteEditor } from "../../src/editor/remote-editor.ts";
 /**
  * #807, piece 2 — the completion at point through the REAL client: the daemon of the test's own process on a
  * private socket, the real terminal client in a pseudo-terminal, a private HOME made BEFORE the editor. The
- * keys of the popup (`M-/`, `C-n`, `C-p`, `Tab`), the accept, the trigger (the popup opens with no key but the
+ * keys of the popup (`C-/`, `C-n`, `C-p`, `Tab`), the accept, the trigger (the popup opens with no key but the
  * typed character), its guards and its pause, the budget of the issue at 500 rows, and the session of a popup
  * across two frames.
  */
@@ -122,10 +122,10 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
   };
   const frameText = async (): Promise<string[]> => rowsOf(tui!.frame());
 
-  test("M-/ opens the popup on the word before the cursor, and M-/ again closes it", async () => {
+  test("The byte of C-/ (0x1F) opens the popup on the word before the cursor, and the byte again closes it", async () => {
     await open("cap.tlisp", "(buffer-lin 0)\n");
     await atWord(1, "(buffer-lin");
-    tui!.write("\x1b/");
+    tui!.write("\x1f");
     await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup open", tui!.mark(), 15_000);
     const shown = popupOn(tui!.frame());
     expect(shown.texts.some((text) => text.includes("buffer-line"))).toBe(true);
@@ -137,7 +137,7 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     expect(shown.rows[0]).toBe(textRow + 1); // the first row of the popup is the row under the line of the cursor
     const barCol = frame.cells[shown.rows[0]!]!.findIndex((cell) => cell.text === BAR && onPopup(cell));
     expect(barCol).toBe(parenCol - 1); // the bar stands just left of the symbol's first character (the model places the popup at the start of the symbol)
-    tui!.write("\x1b/");
+    tui!.write("\x1f");
     await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the popup closed", tui!.mark(), 15_000);
     expect(popupOn(tui!.frame()).rows.length).toBe(0);
   });
@@ -145,7 +145,7 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
   test("C-n moves the selection to the second row and C-p brings it back", async () => {
     await open("cap.tlisp", "(buffer-lin 0)\n");
     await atWord(1, "(buffer-lin");
-    tui!.write("\x1b/");
+    tui!.write("\x1f");
     await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup open", tui!.mark(), 15_000);
     expect(selectedOf(tui!.frame())).toBe(0);
     tui!.write("\x0e");
@@ -157,7 +157,7 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
   test("Tab accepts the row selected: the word is replaced in the buffer", async () => {
     await open("cap.tlisp", "(buffer-lin 0)\n");
     await atWord(1, "(buffer-lin");
-    tui!.write("\x1b/");
+    tui!.write("\x1f");
     await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup open", tui!.mark(), 15_000);
     tui!.write("\x09");
     await tui!.waitForFrame((f) => f.text.includes("(buffer-line 0)") && popupOn(f).rows.length === 0, "the word accepted", tui!.mark(), 15_000);
@@ -167,7 +167,7 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
   test("any other key closes the popup before it runs: the character is inserted and the popup is gone", async () => {
     await open("cap.tlisp", "(buffer-lin 0)\n");
     await atWord(1, "(buffer-lin");
-    tui!.write("\x1b/");
+    tui!.write("\x1f");
     await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup open", tui!.mark(), 15_000);
     tui!.write("x");
     await tui!.waitForFrame((f) => popupOn(f).rows.length === 0 && f.text.includes("(buffer-linx 0)"), "the character inserted", tui!.mark(), 15_000);
@@ -213,7 +213,7 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
       await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, `the popup after ${delay} ms`, mark, 20_000);
       times.push(Date.now() - t0);
       console.log(`DEBOUNCE the pause ${delay} ms: the popup was seen ${Date.now() - t0} ms after the byte (poll of the client included)`);
-      tui!.write("\x1b/");
+      tui!.write("\x1f");
       await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the popup closed for the next pause", tui!.mark(), 15_000);
     }
     for (let i = 0; i < times.length; i++) expect(times[i]!).toBeLessThan([100, 200, 300][i]! + 1_500);
@@ -238,7 +238,7 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     // the key with the popup open: C-n and C-p in turn (each moves the selection one row), twelve times, the least
     await evalIn('(progn (editor-set-mode "normal") (cursor-move 249 11) (editor-set-status "") (editor-set-mode "insert"))');
     await sleep(150);
-    tui!.write("\x1b/");
+    tui!.write("\x1f");
     await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup open", tui!.mark(), 20_000);
     const withPopup: number[] = [];
     for (let i = 0; i < 12; i++) {
@@ -254,15 +254,15 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     // is ON for this measure), twelve times — the cursor goes back to the word before each press, so the
     // popup opens on "buffer-lin" again whatever the presses before inserted
     await evalIn("(completion-at-point-trigger-set t)");
-    if (popupOn(tui!.frame()).rows.length > 0) { // the popup of the C-n measure stands: M-/ is its own key, it closes
-      tui!.write("\x1b/");
+    if (popupOn(tui!.frame()).rows.length > 0) { // the popup of the C-n measure stands: C-/ is its own key, it closes
+      tui!.write("\x1f");
       await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the popup of the C-n measure closed", tui!.mark(), 15_000);
     }
     const printableWith: number[] = [];
     for (let i = 0; i < 12; i++) {
       await evalIn('(progn (editor-set-mode "normal") (cursor-move 249 11) (editor-set-status "") (editor-set-mode "insert"))');
       await sleep(120); // the fire of the press before (200 ms, the cursor moved: it holds) is out of the way
-      tui!.write("\x1b/");
+      tui!.write("\x1f");
       await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup open for the press", tui!.mark(), 15_000);
       const mark = tui!.mark();
       const t0 = Date.now();
@@ -286,7 +286,7 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     await tuiB.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("(buffer-lin 0)"), "the second client on the screen", tuiB.mark(), 40_000);
     await tuiB.takeKeys();
     await atWord(1, "(buffer-lin");
-    tui!.write("\x1b/"); // the popup of the first client, the session 1
+    tui!.write("\x1f"); // the popup of the first client, the session 1
     await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the first popup", tui!.mark(), 15_000);
     await tuiB.waitForFrame((f) => popupOn(f).rows.length === 0, "the second client shows no popup of the first", tuiB.mark(), 15_000);
     // the popup of the SECOND client (the session 2, the last one opened), through its frame
@@ -305,23 +305,23 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     expect(await str("(buffer-line 0)")).toBe("(buffer-line 0)");
   });
 
-  test("the session: a stale M-/ closes the popup of its own frame and clears nothing of the popup that is the last one, in another frame", { timeout: 90_000 }, async () => {
+  test("the session: a stale C-/ closes the popup of its own frame and clears nothing of the popup that is the last one, in another frame", { timeout: 90_000 }, async () => {
     await open("cap.tlisp", "(buffer-lin 0)\n");
     const sockPath = (server as unknown as { socketPath: string }).socketPath;
     tuiB = startTuiInPty(sockPath, home!, COLS, ROWS);
     await tuiB.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("(buffer-lin 0)"), "the second client on the screen", tuiB.mark(), 40_000);
     await tuiB.takeKeys();
     await atWord(1, "(buffer-lin");
-    tui!.write("\x1b/"); // the popup of the first client, the session 1
+    tui!.write("\x1f"); // the popup of the first client, the session 1
     await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the first popup", tui!.mark(), 15_000);
     const frames = [...(server as unknown as { frames: Map<string, { id: string }> }).frames.values()];
     const frameOfB = frames.at(-1)!.id;
     // the popup of the SECOND client (the session 2, the last one opened), through its frame
     await evalIn2(frameOfB, '(progn (editor-set-mode "normal") (cursor-move 0 11) (editor-set-status "") (editor-set-mode "insert") (completion-at-point))');
     await tuiB.waitForFrame((f) => popupOn(f).rows.length > 0, "the second popup", tuiB.mark(), 15_000);
-    // the first client presses M-/ on a popup that is not the last one: it closes its own popup
-    tui!.write("\x1b/");
-    await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the stale M-/ closed the first popup", tui!.mark(), 15_000);
+    // the first client presses C-/ (its byte) on a popup that is not the last one: it closes its own popup
+    tui!.write("\x1f");
+    await tui!.waitForFrame((f) => popupOn(f).rows.length === 0, "the stale C-/ closed the first popup", tui!.mark(), 15_000);
     expect(await str("(buffer-line 0)")).toBe("(buffer-lin 0)");
     // the last popup still works: the second client accepts
     tuiB.write("\x09");
@@ -336,13 +336,13 @@ describe("#807 piece 2 — the completion at point, through the real client", ()
     await tuiB.waitForFrame((f) => f.text.includes("--NORMAL--") && f.text.includes("(buffer-lin 0)"), "the second client on the screen", tuiB.mark(), 40_000);
     await tuiB.takeKeys();
     await atWord(1, "(buffer-lin");
-    tui!.write("\x1b/"); // A opens: the session 0
+    tui!.write("\x1f"); // A opens: the session 0
     await tui!.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup of A", tui!.mark(), 15_000);
     const frames = [...(server as unknown as { frames: Map<string, { id: string }> }).frames.values()];
     const frameOfB = frames.at(-1)!.id;
     await evalIn2(frameOfB, '(progn (editor-set-mode "normal") (cursor-move 0 11) (editor-set-status "") (editor-set-mode "insert") (completion-at-point))'); // B opens: the session 1
     await tuiB.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup of B", tuiB.mark(), 15_000);
-    tuiB.write("\x1b/"); // B closes by its key
+    tuiB.write("\x1f"); // B closes by its key
     await tuiB.waitForFrame((f) => popupOn(f).rows.length === 0, "the popup of B closed", tuiB.mark(), 15_000);
     await evalIn2(frameOfB, "(completion-at-point)"); // B opens again: a NEW session (the number 0 is not given back)
     await tuiB.waitForFrame((f) => popupOn(f).rows.length > 0, "the popup of B opened again", tuiB.mark(), 15_000);

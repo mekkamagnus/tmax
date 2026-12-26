@@ -87,11 +87,11 @@ describe("#839 piece 3 — completion at the prompt of the REPL", () => {
     expect(popup()).toBeFalsy();
   });
 
-  test("C-1 M-/ is not scoped by the list: with a list of one other mode the key opens the popup in the REPL", async () => {
+  test("C-1 the key C-/ is not scoped by the list: with a list of one other mode its byte opens the popup in the REPL", async () => {
     inRepl();
     executeTlisp(editor, '(completion-at-point-modes-set (list "markdown"))');
     await typeInRepl("buf");
-    await editor.handleKey("M-/");
+    await editor.handleKey("\x1f");
     expect(popup()).toBeTruthy();
   });
 

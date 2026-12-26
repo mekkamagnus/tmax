@@ -726,7 +726,7 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
           if (label === "describe-function key-bind (a function of TypeScript with an entry in the table)") {
             const line = text.split("\n").find((l) => l.startsWith("editor/modes/typescript, "));
             expect({ label, lastReference: line?.split(", ").pop() }).toEqual({ label, lastReference: "editor/commands/find-definition" });
-            // #807 piece 2: the module of the completion at point references key-bind too (it binds M-/ in the
+            // #807 piece 2: the module of the completion at point references key-bind too (it binds C-/ in the
             // insert state): it is cut like the three (as test/unit/help-text-424.test.ts does).
             // #811 piece 2: the module of the list of the agents references key-bind too (it binds SPC x a): it is cut the same way.
             // #839 p3 item 6: the module of the definitions references key-bind too (it binds M-. and SPC l m): it is named after the
@@ -741,7 +741,15 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
         // SPEC-445 (#445) added lines to the manual above the matches of `key-bind`: the text of the page of helpgrep is
         // the record and its line numbers moved (with "file:NNN:" cut to "file:" the page is the record)
         const withoutLineNumbers = (t: string): string => t.replace(/:\d+(?=:)/g, "");
-        expect({ label, same: label === "helpgrep-run key-bind" ? withoutLineNumbers(page(ed, call)) === withoutLineNumbers(MAIN_PAGE(label)) : page(ed, call) === MAIN_PAGE(label) }).toEqual({ label, same: true });
+        // #905 (the completion key): the manual and the reference show, each in one sentence, the line of an init
+        // file that gives `M-/` back: two matches of `key-bind` more than the record. They are cut from the page of
+        // this code and the count is read again without them (as test/unit/help-text-424.test.ts does).
+        const without905 = (t: string): string => {
+          const lines = t.split("\n");
+          const kept = lines.filter((l) => !l.includes('(key-bind "M-/"'));
+          return kept.join("\n").replace("Helpgrep: key-bind  (11 matches)", `Helpgrep: key-bind  (${11 - (lines.length - kept.length)} matches)`);
+        };
+        expect({ label, same: label === "helpgrep-run key-bind" ? without905(withoutLineNumbers(page(ed, call))) === withoutLineNumbers(MAIN_PAGE(label)) : page(ed, call) === MAIN_PAGE(label) }).toEqual({ label, same: true });
       }
       // the page of apropos for a word of the new primitive: the record of main and one row more
       const apropos = page(ed, `(editor/commands/describe/apropos-run "window")`).split("\n");

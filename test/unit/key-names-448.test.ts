@@ -178,9 +178,9 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
   test("A1 the primitive: the names a press of one key can have, and the names that are none", async () => {
     ed = await open("fundamental");
     const yes = ["a", "Z", "5", "é", "😀", " ", "Enter", "Tab", "Escape", "Backspace", "S-TAB", "Up", "Down", "Left", "Right", "PageUp", "PageDown", "Home", "End",
-      "F1", "F12", "Ctrl-Up", "Shift-Left", "C-a", "C-z", "C-\\", "C-]", "M-x", "M-:", "M-;",
+      "F1", "F12", "Ctrl-Up", "Shift-Left", "C-a", "C-z", "C-\\", "C-]", "C-/", "M-x", "M-:", "M-;",
       // a control character the handler keeps as it is is a name (A2 reads them from the handler)
-      "\u0000", "\u001e", "\u001f", "\u0085",
+      "\u0000", "\u001e", "\u0085",
       // an escape sequence no table names: the tokenizer of the terminal delivers it as one key, and the
       // handler names it `M-` and the sequence (the last holds a space inside it: an intermediate byte)
       "M-[99~", "M-é", "M-OZ", "M-[1 $p", "M-[[",
@@ -190,7 +190,7 @@ describe("SPEC-448: one spelling for each key on a help page (M6)", () => {
       "C-h", "C-i", "C-j", "C-m"];
     const no = ["RET", "TAB", "SPC", "<Tab>", "<Enter>", "<SPC>", "gt", "gT", "C-1", "M-ab", "Ctrl", "S-x", "Enter ", " Ret", "\r", "\t", "\x1b", "\x7f", "", "SPC h f", "a b",
       // a control character the handler renames is no name
-      "\n", "\b", "\x01", "\x1a", "\x1c",
+      "\n", "\b", "\x01", "\x1a", "\x1c", "\x1f",
       // the Alt chord of Escape and the space bar: the handler asks `M- `, and no level can hold a name that ends in a space
       "M- ", "M-  x", "SPC M- ",
       // an escape sequence the tokenizers cut into several keys is no name

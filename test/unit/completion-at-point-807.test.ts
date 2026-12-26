@@ -208,10 +208,10 @@ describe("#807 piece 2 — the completion at point", () => {
       const sourcesBefore = ev(editor, "(completion-at-point-functions)");
       executeTlisp(editor, `(completion-at-point-sources-set (list "${sourceName}"))`);
       try {
-        executeTlisp(editor, "(completion-at-point-hide)"); // a popup of the sub-case before is closed: M-/ below OPENS
+        executeTlisp(editor, "(completion-at-point-hide)"); // a popup of the sub-case before is closed: C-/ below OPENS
         executeTlisp(editor, `(buffer-replace-range 1 0 1 99 "${word} zz")`);
         executeTlisp(editor, `(progn (editor-set-mode "normal") (cursor-move 1 ${word.length}) (editor-set-status "") (editor-set-mode "insert"))`);
-        await editor.handleKey("M-/");
+        await editor.handleKey("\x1f");
         const shown = popup() as { rows: { text: string }[] } | null;
         expect(shown?.rows.map((row) => row.text), `${word}`).toEqual(expectRows);
       } finally {
@@ -232,7 +232,7 @@ describe("#807 piece 2 — the completion at point", () => {
       executeTlisp(editor, "(completion-at-point-hide)"); // a popup of the sub-case before is closed
       executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "! zz")');
       executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 1) (editor-set-status "") (editor-set-mode "insert"))');
-      await editor.handleKey("M-/");
+      await editor.handleKey("\x1f");
       const shown = popup() as { rows: { text: string }[]; count?: string } | null;
       expect(shown, "the word ! shows the names that hold it").toBeTruthy();
       expect(shown!.rows.length).toBeGreaterThan(0);
@@ -254,7 +254,7 @@ describe("#807 piece 2 — the completion at point", () => {
     try {
       executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "buffer zz")');
       executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 6) (editor-set-status "") (editor-set-mode "insert"))');
-      await editor.handleKey("M-/");
+      await editor.handleKey("\x1f");
       const shown = popup() as { rows: { text: string }[] };
       expect(shown.rows.map((row) => row.text)).toEqual(["buffer-y", "Buffer-x", "xbuffer"]);
     } finally {
@@ -271,7 +271,7 @@ describe("#807 piece 2 — the completion at point", () => {
     try {
       executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(zz-lines-word 0)")');
       executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 14) (editor-set-status "") (editor-set-mode "insert"))');
-      await editor.handleKey("M-/");
+      await editor.handleKey("\x1f");
       const shown = popup() as { rows: { text: string; annotation?: string }[] };
       expect(shown.rows.map((row) => row.text)).toEqual(["zz-lines-word"]);
       expect(shown.rows[0]!.annotation).toBe("first line");
@@ -307,7 +307,7 @@ describe("#807 piece 2 — the completion at point", () => {
     try {
       executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(zz-the-display 0)")');
       executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 15) (editor-set-status "") (editor-set-mode "insert"))'); // right after the word (it is 14 characters)
-      await editor.handleKey("M-/");
+      await editor.handleKey("\x1f");
       const shown = popup() as { rows: { text: string; annotation?: string }[] };
       expect(shown.rows.map((row) => row.text)).toEqual(["zz-the-display"]); // the row shows the display…
       expect(shown.rows[0]!.annotation).toBe("the doc of the row"); // the first line of the documentation, from the metadata
@@ -319,11 +319,11 @@ describe("#807 piece 2 — the completion at point", () => {
   });
 
   // ── the keys, the accept and the session (C-4) ──────────────────────────────────────────────────────────
-  test("C-4 the keys of the popup are C-n, C-p, Tab and M-/, each with the form of its session", async () => {
+  test("C-4 the keys of the popup are C-n, C-p, Tab and C-/, each with the form of its session", async () => {
     await atTheSymbol();
     executeTlisp(editor, "(completion-at-point)");
     const keys = keysOf();
-    expect(keys.map(([name]) => name)).toEqual(["C-n", "C-p", "Tab", "M-/"]);
+    expect(keys.map(([name]) => name)).toEqual(["C-n", "C-p", "Tab", "C-/"]);
     expect(keys[0]![1]).toBe("(completion-at-point-next 0)");
     expect(keys[1]![1]).toBe("(completion-at-point-prev 0)");
     expect(keys[2]![1]).toBe("(completion-at-point-accept 0)");
@@ -362,12 +362,12 @@ describe("#807 piece 2 — the completion at point", () => {
   test("C-4 a popup opened again begins at its first row and its first window, whatever the popup before selected", async () => {
     executeTlisp(editor, '(buffer-replace-range 1 0 1 99 "(buffer 0)")');
     executeTlisp(editor, '(progn (editor-set-mode "normal") (cursor-move 1 7) (editor-set-status "") (editor-set-mode "insert"))');
-    await editor.handleKey("M-/");
+    await editor.handleKey("\x1f");
     for (let i = 0; i < 12; i++) await editor.handleKey("C-n"); // the window has moved
     expect((popup() as { current: number }).current).toBeGreaterThan(0);
-    await editor.handleKey("M-/"); // closes
+    await editor.handleKey("\x1f"); // closes
     expect(popup()).toBeFalsy();
-    await editor.handleKey("M-/"); // opens again
+    await editor.handleKey("\x1f"); // opens again
     const again = popup() as { current: number; rows: { text: string }[] };
     expect(again.current).toBe(0);
     expect(again.rows[0]!.text).toBe(String((ev(editor, '(completion-at-point-hits "buffer")') as string[])[0]));
@@ -375,7 +375,7 @@ describe("#807 piece 2 — the completion at point", () => {
 
   test("C-4 the form of the accept, run while another buffer is current, closes the popup and puts nothing in either buffer (a popup is drawn over its buffer alone: piece 1 gives its key to nobody there, so the form is run by hand, as a script or a socket eval runs it)", async () => {
     await atTheSymbol();
-    await editor.handleKey("M-/");
+    await editor.handleKey("\x1f");
     expect(popup()).toBeTruthy();
     const acceptForm = keysOf()[2]![1]; // "(completion-at-point-accept N)": the form of the key Tab
     const opened = String(ev(editor, "(buffer-current)"));
@@ -405,13 +405,13 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(String(ev(editor, "(buffer-line 1)"))).toBe("(buffer-lin 0)");
   });
 
-  test("C-4 M-/ closes the popup when it is open and opens it when it is not (the toggle)", async () => {
+  test("C-4 the byte of C-/ closes the popup when it is open and opens it when it is not (the toggle)", async () => {
     await atTheSymbol();
-    await editor.handleKey("M-/"); // opens (nothing was open)
+    await editor.handleKey("\x1f"); // opens (nothing was open)
     expect(popup()).toBeTruthy();
-    await editor.handleKey("M-/"); // the popup's own M-/ closes it
+    await editor.handleKey("\x1f"); // the popup's own key, the byte of C-/, closes it
     expect(popup()).toBeFalsy();
-    await editor.handleKey("M-/"); // opens again
+    await editor.handleKey("\x1f"); // opens again
     expect(popup()).toBeTruthy();
   });
 
@@ -524,8 +524,8 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, "(completion-at-point-delay-set 120)");
     await atTheSymbol();
     executeTlisp(editor, "(completion-at-point-maybe-trigger)");
-    await editor.handleKey("M-/"); // opened by the key
-    await editor.handleKey("M-/"); // closed by its key: the user did not want it
+    await editor.handleKey("\x1f"); // opened by the key
+    await editor.handleKey("\x1f"); // closed by its key: the user did not want it
     expect(popup()).toBeFalsy();
     await sleep(400); // the pause would have ended
     expect(popup()).toBeFalsy();
@@ -536,7 +536,7 @@ describe("#807 piece 2 — the completion at point", () => {
     executeTlisp(editor, "(completion-at-point-delay-set 120)");
     await atTheSymbol();
     executeTlisp(editor, "(completion-at-point-maybe-trigger)"); // the pause armed by the character's handler
-    await editor.handleKey("M-/"); // the user opens the popup before the pause ends
+    await editor.handleKey("\x1f"); // the user opens the popup before the pause ends
     await editor.handleKey("C-n"); // the user moves the selection: the popup is theirs now
     expect((popup() as { current: number }).current).toBe(1);
     const sessionBefore = String(keysOf()[0]![1]);
@@ -609,7 +609,7 @@ describe("#807 piece 2 — the completion at point", () => {
     await editor.handleKey("e"); // the handler offers the hook; the buffer is of lisp mode
     await sleep(400);
     expect(popup()).toBeTruthy(); // fires in lisp
-    await editor.handleKey("M-/"); // close it
+    await editor.handleKey("\x1f"); // close it
     expect(popup()).toBeFalsy();
     executeTlisp(editor, '(progn (editor-set-mode "normal") (major-mode-set "markdown") (cursor-move 1 11) (editor-set-status "") (editor-set-mode "insert"))');
     await editor.handleKey("e"); // the same in a buffer of markdown mode
@@ -773,7 +773,7 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(entryOf("Command", "completion-at-point")).toBe(true);
     const manual = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.texinfo"), "utf8");
     expect(manual.includes("@section Completion at Point")).toBe(true);
-    expect(manual.includes("@item M-/")).toBe(true);
+    expect(manual.includes("@item C-/")).toBe(true);
   });
 
   test("C-9 the examples of the reference answer what the code answers", () => {
@@ -799,6 +799,6 @@ describe("#807 piece 2 — the completion at point", () => {
     }
     const manualInfo = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.info"), "utf8");
     expect(manualInfo.includes("Completion at Point")).toBe(true); // the node of the section of the manual is built
-    expect(manualInfo.includes("M-/")).toBe(true); // the key of the section is built
+    expect(manualInfo.includes("C-/")).toBe(true); // the key of the section is built
   });
 });

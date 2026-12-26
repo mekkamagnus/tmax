@@ -90,6 +90,18 @@ describe('parseKeys — control keys', () => {
     expect(compile('<C-z>')).toEqual(['\x1a']);
   });
 
+  // #905: Ctrl+/ is one control byte, 0x1f (the key of the popup of the completion in the insert state). The
+  // tokenizer knew a letter after C- alone: <C-/> was refused as an unsupported special key.
+  test('<C-/> compiles to byte 0x1f, and is ONE key', () => {
+    expect(compile('<C-/>')).toEqual(['\x1f']);
+    expect(tokens('<C-/>').length).toBe(1);
+  });
+
+  test('<C-/>a<C-/> is three keys: the byte, the letter, the byte; to tmux the key is C-/', () => {
+    expect(compile('<C-/>a<C-/>')).toEqual(['\x1f', 'a', '\x1f']);
+    expect(tmux('<C-/>a')).toEqual([{ kind: 'named', value: 'C-/' }, { kind: 'literal', value: 'a' }]);
+  });
+
   // BUG-59 contract: a C-w chord MUST be authored in the angle-bracket form so
   // the leading C-w compiles to the \x17 control byte. A bare "C-w s" (no
   // brackets) tokenizes to five literal characters and silently leaks into the
