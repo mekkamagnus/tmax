@@ -654,3 +654,10 @@ ancestor of the head — no rebase, no lighter set); the Status line of the spec
 ran at exit 0 just before the push (its line follows); the push is `issue-862:main` without force; the
 issue is closed by ONE comment that names what landed and the three points to file. The binary is not
 rebuilt and the tab is not closed: the lead does both.
+
+**The content check** (`bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD`, run as its own
+command that its exit be the check's own): **exit 0** on `3ab7bd3a4` — 26 commits, no conflict marker and no
+raw NUL byte (`GRADE/862/landing/content-check.log`, empty: the check says nothing when all is well). No
+subject of the line closes an issue by keyword and none names the issue: the issue is closed by the ONE
+comment of the landing. The check ran once more at exit 0 on the commit that carries this line, just before
+the push.
