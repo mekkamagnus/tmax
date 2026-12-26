@@ -112,6 +112,19 @@ describe("#839 piece 3, item 7 — through the real client", () => {
     return theRows();
   };
   const type = async (keys: string, ms = 400): Promise<void> => { tui!.write(keys); await sleep(ms); };
+  /**
+   * Waits for the prompt of the file to be open on the screen: the state M-x in the mode line, and the NAME of the folder of the files of the row
+   * among the rows (the input of the prompt begins with the folder of the current buffer: the name of the folder is read, for under a long temp
+   * folder the beginning of the path is scrolled out of the row, and the daemon names the same folder by its real path). The TEXT of the prompt is
+   * on the screen only when the folder is short enough for the row: under a long temp folder (the full unit suite: 125 bytes) the input scrolls
+   * it out of the row (the chain i7l2: two rows red by that, green alone; seen red alone too under `LONG_TMP=1`,
+   * `p3i7-long-tmp-red-before-1.log`).
+   */
+  const waitFilePrompt = async (): Promise<void> => {
+    const vaultName = vault!.split("/").pop()!;
+    await tui!.waitForFrame((f) => f.text.includes("--M-X--") && screenRows(f).some((row) => row.includes(vaultName)), "the prompt of the file", tui!.mark(), 20_000);
+    expect(await evalIn("(editor-mode)")).toBe("mx"); // the row proves its own setup: the prompt of the file is the state M-x
+  };
 
   test("C-6 (a) v j j $ then Z in a buffer of T-Lisp: the status line says the value of the last form, the selection is the same three lines, the editor stays in the visual state", async () => {
     const path = (await openFile("a.tlisp", FILE, "lisp"))!;
@@ -154,7 +167,7 @@ describe("#839 piece 3, item 7 — through the real client", () => {
     const loaded = join(vault!, "loaded.tlisp"); // a path typed is made absolute against the folder of the current buffer, as the buffer holds it
     expect(await evalIn("(if (fboundp 'zz-from-load-839) 1 0)")).toBe(0); // the row proves its own setup: nothing is loaded before
     await type(" lf", 700);
-    await tui!.waitForFrame((f) => screenRows(f).some((row) => row.includes("Load file: ")), "the prompt of the file", tui!.mark(), 20_000);
+    await waitFilePrompt();
     const buffersBefore = await evalIn("(buffer-list)");
     await type("loaded.tlisp", 300);
     await type("\r", 900);
@@ -178,7 +191,7 @@ describe("#839 piece 3, item 7 — through the real client", () => {
     expect(await evalIn("(editor-mode)")).toBe("normal"); // the row proves its own setup
     const buffersBefore = await evalIn("(buffer-list)");
     await type(" lf", 700);
-    await tui!.waitForFrame((f) => screenRows(f).some((row) => row.includes("Load file: ")), "the prompt of the file", tui!.mark(), 20_000);
+    await waitFilePrompt();
     await type("loaded.tlisp", 300);
     await type("\r", 900);
     await waitStatus("load-file: ");
