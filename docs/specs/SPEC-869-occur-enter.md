@@ -1,6 +1,6 @@
 # SPEC-869 — Enter in the `*Occur*` list goes to the line of the match (#869)
 
-Status: in grading, branch `issue-869` (the code at `ede0dc9d1`, from main `47bc8fb1a`)
+Status: in grading, branch `issue-869`, rebased on main `9ef7ce59f` at round 1 (the code at `5678fcc26`; the rows were seen red on main `47bc8fb1a`, the main the branch stood on, and again on `9ef7ce59f`)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-869-occur-enter.md` beside this file. This file changes only when the goal, a

@@ -64,3 +64,30 @@ lines of its log name the head and prove the tree (the `occur.tlisp` of the copy
 - **Classes:** (1) a run a criterion names and never made — F-1, MEMBER-1: the suite and the sweep under one take, the chain of the end; (2) a check vouched for on an older tree — F-2; (3) a sentence of the manual that the code contradicts, and one that no row holds — F-3, MEMBER-4: one door, the item of `SPC s o`, and two rows; (4) a number the command does not give — F-4; (5) lines of the record with no log or with the wrong log — MEMBER-2, MEMBER-3.
 - **Fix:** the class 3 and the class of MEMBER-5 in the commit `b15f1b47d`, "fix(occur): the manual says where Enter is bound to nothing (in any other buffer where neither a keymap nor a major mode binds it); two rows pin the sentences of the item; the playbook reads the file of the buffer and the whole line": the item says "in any other buffer where neither a keymap nor a major mode binds the Enter key"; the rows 14 and 15; the two steps of the playbook; the Info file built again (M-15). The class 2 in M-14; the class 4 in the census of the spec; the class 5 in M-15 and M-16; the class 1 is the chain of the end, made before round 2 (its rows are under "Evidence").
 - **Tokens (bytes / 4):** prompt 17271, spec 3704, verdict 843, coach 1827.
+
+## The rebase on main `9ef7ce59f` — 2026-12-27, 06:12 to 06:18
+
+Before the runs of the end (the suite and the sweep run once: on the head that lands), the branch was rebased from
+main `47bc8fb1a` on main `9ef7ce59f` (25 commits of #853, the saved views). The delta of main shares with the piece
+`docs/tmax/tmax.texinfo` and its build, and no file of code. Two stops, both in `docs/tmax/tmax.info`: the manual
+merged clean at each, and the Info file was BUILT again from the merged manual under its own name
+(`GRADE/869/info-build/rebase-1/`, `rebase-2/`) and compared byte for byte.
+
+The rebase renamed every commit of the branch. The subjects stand; the shas of the rows above are those before it:
+
+| Before | After | The subject (cut) |
+|---|---|---|
+| `ede0dc9d1` | `5678fcc26` | fix(occur): Enter on a line of *Occur* goes to the line of the match … |
+| `f4b350ff3` | `c748a003b` | docs(specs): the spec of the key Enter in the occur list and its record … |
+| `44cbb8606` | `79d9cbafd` | test(occur): a row — a key added to the keymap of the listing … |
+| `46a6668bd` | `b1b585bb6` | docs(specs): the spec … C-3 says the keymap is made ONCE … |
+| `a79a5bee9` | `386c0d7e4` | docs(specs): the record … the runs alone under the lock before round 1 … |
+| `b15f1b47d` | `5fa7a3596` | fix(occur): the manual says where Enter is bound to nothing … |
+| `0a4345d74` | `6c907aaaa` | docs(specs): the record … round 1 (grade 8 …) … |
+| `59430c7c0` | `fe3fddafe` | docs(specs): the record … the Status of the four findings of round 1 … |
+
+On the rebased head `fe3fddafe` (06:12 to 06:18): the file of rows and fourteen neighbours alone are green
+(`after-rebase-1.log`); the file of rows on a copy of the NEW main `9ef7ce59f` gives 3 pass, 12 fail, as on
+`47bc8fb1a` (`red-on-main-6-new-main.log`); the three typechecks exit 0 (`after-rebase-typecheck-*.log`);
+`bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` answers exit 0 (`git rebase --continue` runs
+no hook: docs/learnings.md, "The commit check").
