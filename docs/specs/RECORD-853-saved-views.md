@@ -133,6 +133,24 @@ text taken for a list of lines; an insert into a buffer read-only) and prove not
   paper of main was made again by the same probe on a disposable copy of main (M-15); the probe now refuses a paper
   that is there. The copy of the file of the user was never touched.
 
+- **M-20 What the rows of the pieces before found at the first head (`aeed2a118`; the batch of eleven files,
+  `GRADE/853/logs/batch-2.log`, run under a load of 300 to 394).** Twenty-eight rows were red by their time (the
+  bound of five seconds of bun under that load): every one was green when its file ran alone at a load under 30
+  (`GRADE/853/logs/batch-3.log`, `batch-4.log`). Four were red by what they received:
+  1. **A defect of the piece** (a row of piece 1: "a tag outside the list is a scope tag, never a state, until the
+     list names it"): with the default view OPEN, a change of the list of the state tags and a new opening left the
+     rows of the old list — the default view was built when the view took the module and kept as it was. The view is
+     read again at each build now (`markdown-datatable-render`), and THE GUARD has the row: the list changes while
+     the view is open, `g`, the rows are theirs.
+  2. The row of piece 0 (#826) that pins the signature of the command in the source: `(&optional name)`.
+  3. and 4. The two rows of the real terminal of #900: the view opened by M-x with ONE Enter; they wait for the frame
+     of the prompt of the view and press Enter again.
+  `markdown-module-boundaries` is red on main too (SPEC-852, "Out of this piece").
+- **M-21 After the repair, alone, at a load under 30** (the lock of DT907 still held): the unit file of the piece 38
+  pass; the files of pieces 0, 1, 2, 2b, 2c and of the list under the prompt green (`batch-3.log`: 55, 31; `batch-4.log`:
+  49, 31, 51, 72); the six playbooks of the pieces before, each with the Enter of the prompt of the view: green
+  (`GRADE/853/logs/e2e-r1e-826.log` … `e2e-r1e-900.log`, 7 to 15 s each).
+
 ## Round 1
 
 (not yet)
