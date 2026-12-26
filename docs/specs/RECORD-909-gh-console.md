@@ -39,6 +39,14 @@ was run by none of them. Every number below is read again from its log.
 | M-12 | the rows on the first head of the piece, 04:00:49 | 12 pass, 20 fail: every red row was a fault of the ROW (the stand-in answered "unknown command" to a line it was not told of; `send` returned before the answer came: a line sent is one line more by itself; a pid read by a regular expression that did not parse; `existsSync` not imported). None was a fault of the code. | `p909-green-1.log` |
 | M-13 | the rows on the head that lands, 04:08:09 to 04:12:25 | The editor of the process: 32 pass, 0 fail (81.9 s). The real client: 5 pass, 0 fail (20.1 s). | `p909-green-5.log`, `p909-green-client-2.log` |
 | M-14 | the readers that count the callables, on the first head | The callables are 1841 (1838 and the three of the piece: `gh`, `comint-at-input`, `comint-console`); the commands hold `gh` among them (311). | `p909-readers-a.log` |
+| M-15 | the rows of round 1 (42: 37 in the editor of the process and 5 through the real client) with the seven files of code of the piece as main holds them (`GRADE/909/red-on-main.sh`: six read from the base, `gh.tlisp` removed; `git diff --quiet f3f3c5e84 -- src` before a row ran), at head `c9d7926ff`, 04:53:56 to 04:59:08 | 42 rows: 40 red, 2 green by design (the two rows of C-8 that guard what must not change). The editor of the process: 35 red and 2 green in 20.6 s; the real client: 5 red in 312 s. | `p909-red-on-main-5.log`, `p909-red-on-main-5-client.log` (joined: `p909-red-on-main-5-both.log`) |
+| M-16 | the same 42 rows on the head `c9d7926ff`, 04:59:38 to 05:01:29 | The editor of the process: 37 pass, 0 fail (92.6 s). The real client: 5 pass, 0 fail (24.8 s). | `p909-green-9.log` |
+| M-17 | the readers the piece moves, on the tree of the piece, 04:22:56 to 04:29:30 | `command-docstrings-429`: 23 pass; `chore44-baseline-inventory`: 7 pass; `window-hygiene`: 6 pass; `tlisp-reference-469`: 30 pass (312 s); `gh-console-909`: 32 pass. | `p909-readers-d.log` |
+| M-18 | two readers red on the branch, run ALONE on a disposable copy of main `f3f3c5e84` (`GRADE/909/one-on-tree.ts`: its log names the tree and the head) | `test-core-bindings-split`: 4 pass, 1 fail on main too (the key `h`: `(cursor-move-visible -1)` where the row expects a form of `cursor-move`); `markdown-module-boundaries`: 3 pass, 2 fail on main too. Both are main's. | `p909-main-red-check-1.log`, `p909-readers-a.log` |
+| M-19 | `C-c C-c` on a command that started a process with an ampersand (the word `tree` of the stand-in) | The signal reached the group and ended nothing: after 15 s the buffer held its three lines and the command was `running`. A command a shell starts with `&` ignores `SIGINT` and `SIGQUIT` (POSIX: a shell without job control gives them to its asynchronous commands); the shell waits on. The row of the group gives `SIGTERM` with `comint-signal`. | `p909-green-6.log` |
+
+Correction: M-13 says "the head that lands"; it measured the first head on which every row was green (the tree before
+its commit), not the head that lands. The rows of the head before round 1 are M-16.
 
 Runs of this tab that prove nothing, kept under their names. `p909-red-on-main-1.log` and
 `p909-red-on-main-client-1.log` (03:44) are named reds and ran no row: the first file did not parse (a regular
@@ -48,7 +56,10 @@ the start of the process: M-3). `p909-green-2.log` (04:04) ran before a typechec
 wrong where the code was right (the eighth line of a buffer, a list not sorted on both sides, the cursor that follows
 the line of exit down, the output of the first command that lands above the input line after the second line was sent,
 a console whose arguments answer every line). `p909-green-client-1.log` (04:11) has 4 pass and 1 fail: the stand-in of
-that file had no word `tree`.
+that file had no word `tree`. In `p909-readers-c.log` (04:19 to 04:28) `window-hygiene` and `tlisp-reference-469` ran
+while `src/editor/editor.ts` stood between two edits of the tab (its method `onBufferKilled` was out of the file for a few
+seconds): VOID for those two files; both are green in `p909-readers-d.log`. `p909-readers-b` ran nothing: the runner
+refused twenty-one files (more than twenty is a heavy run).
 
 The witness of the stand-in, and why it is the door: the first witness of the hook asked `Bun.which("gh")` and
 received `/usr/local/Cellar/gh/2.69.0/bin/gh`, the REAL `gh`, with the folder of the stand-in first on the PATH. No
@@ -58,8 +69,59 @@ stand-in, asks it for a line, and reads its answer; the code gives a spawn the e
 
 ## The rows seen red on main
 
-(Made by `GRADE/909/red-on-main.ts` from two logs once the piece is committed: the two files of rows run with the
-files of code of main as the base of the branch holds them, and on the head.)
+Made by `GRADE/909/red-on-main.ts` from two logs of `GRADE/909/one.ts`: the two files of rows run with the
+seven files of code of the piece as main holds them at the base `f3f3c5e84` (`p909-red-on-main-5-both.log`, head `c9d7926ff`: `src/tlisp/core/commands/comint.tlisp`,
+`src/tlisp/core/bindings/normal.tlisp`, `src/editor/api/comint-ops.ts`, `src/editor/tlisp-api.ts`, `src/editor/editor.ts`,
+`src/editor/runtime/editor-api-context.ts` read
+from the commit by `git show`, and `src/tlisp/core/commands/gh.tlisp`, new in the piece, removed; by `GRADE/909/red-on-main.sh`), and the same two files on the head (`p909-green-9.log`).
+
+42 rows: 40 red on main and green on the head; 2 green on main by design (the rows of C-8 that
+guard what must not change in a buffer of another mode); 0 not green on the head.
+
+| Row | What it received on main | On the head |
+|---|---|---|
+| `gh-console-909.test.ts` — C-1: the gh the console runs is the stand-in: its log holds the call with the words of the line and nothing else (the hook proved the door before this row) | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-1: M-x gh opens one buffer *gh* in the major mode comint-mode, in the insert state, its cursor on the input line, and it is a buffer of comint | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-1: gh is a command of the editor: it has its page, and the status line says where its commands run | expect(received).not.toBeNull()  | pass |
+| `gh-console-909.test.ts` — C-2: a line then Enter: gh runs ONCE with the words of the line as its arguments, nothing added; its output is under the line; the cursor is on the next input line | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-2: the line stays in the buffer as it was typed; its words are split on blanks: two blanks give two words, and a quoted word is two words with their quotes | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-2: a second line runs after the first, and its output is under its own line | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-2: Enter on an empty input runs nothing: the buffer, the calls and the history are as they were | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-3: the command runs in the folder of the file of the buffer that was current when the console opened | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-3: from a buffer with no file the command runs in the folder of the editor (process-cwd) | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-3: the folder is the one at the opening: after another file is shown, a second M-x gh shows the console that is open, and a line still runs in the folder of the first buffer | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-4: a line [exit N] is under the output when the code is not 0, and there is none when the code is 0 | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-4: the line of exit is a line of the transcript: the cursor is on the input line under it, and it cannot be changed | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-5: what the program writes on its error output lands in the buffer too, and in the order it was written | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-5: a command that fails: its message on the error output, then its line of exit | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-6: an output of 200 lines lands in the buffer whole, and the cursor is on the input line under it | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-7: M-p puts the line before at the input line and M-n the line after; the input typed before the first M-p comes back after the last | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-7: a second M-x gh shows the console that is open: the same buffer, its transcript and its history kept, and no second console | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-7: the history is kept for the session only: after lines were sent and recalled, the private HOME holds no file it did not hold before | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-8: in a buffer of a file Enter in the insert state is a newline, as before | green by design (a row that guards what must not change) | pass |
+| `gh-console-909.test.ts` — C-8: in a buffer of a file M-p and M-n are bound to nothing, as before | green by design (a row that guards what must not change) | pass |
+| `gh-console-909.test.ts` — C-9: the console closed with buffer-kill while a command runs: the command and the process it started are ended, and comint-list no longer names the console | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: the console closed while a command runs: the lines that waited are not run | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: the console's buffer removed by a state set from outside (the door of the command kill-buffer of the protocol): the command is ended too | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: a workspace that does not hold the console is applied: the command is ended too, and the next M-x gh opens a new console | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: C-c C-c in the insert state ends the command that runs with its line [exit 130]; the console stays and takes the next line | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: C-c C-c in the normal state ends the command that runs too | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: a command that asks a question reads nothing of the editor: it gets no answer and ends at once | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: a line given while a command runs waits for it: the commands run one after the other, in the order of their lines | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: gh is not on the PATH: what the system said lands in the buffer with [exit 127], and the console stays | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: comint-kill ends the command that runs, the lines that waited, and forgets the console; Enter in its buffer then sends nothing | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-7: a console whose buffer was renamed is not the console that is open: the next M-x gh ends its command, forgets it, and opens a new console | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: a signal given with comint-signal reaches the command that runs AND the process it started (its group) | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: a state set from outside that KEEPS the console ends nothing: the command that runs goes on | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-9: a workspace that HOLDS the console is applied: the command that runs goes on, and the console is still the one open | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-909.test.ts` — C-10: the primitive comint-console takes a program, a list of strings, a buffer and a folder: a wrong count or a wrong type is refused, and nothing is started and no buffer is made | expect(received).toBe(expected)  | pass |
+| `gh-console-909.test.ts` — C-10: a console of another program: each line runs it with the words of the line AFTER the arguments it was given, in the folder it was given, in a buffer of comint | T-Lisp failed: (comint-console "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-KkyfdT/c909-home-rkMlj7/bin/gh" (list "zzz") "*c909-first*" "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-KkyfdT/c909-repo-Qcqzru"): EvalError/Undefi | pass |
+| `gh-console-909.test.ts` — C-10: comint-process-status of a console is running, with no command and with one; comint-buffer-p names it while it is open | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
+| `gh-console-client-909.test.ts` — C-2: through the real client: M-x gh, a line, Enter: the output of gh is on the screen under the line, and the cursor of the terminal is on the next input line | timed out waiting for the console in the insert state, in its major mode comint-mode; the screen when the wait ended:  | pass |
+| `gh-console-client-909.test.ts` — C-3: through the real client: the command runs in the folder of the file that was shown when M-x gh ran | timed out waiting for the console open from the buffer of the file; the screen when the wait ended:  | pass |
+| `gh-console-client-909.test.ts` — C-4: through the real client: a line that fails shows its message and [exit 1] on the screen under the line | timed out waiting for the console in the insert state, in its major mode comint-mode; the screen when the wait ended:  | pass |
+| `gh-console-client-909.test.ts` — C-7: through the real client: M-p puts the line before on the input line of the screen, and Enter sends it again | timed out waiting for the console in the insert state, in its major mode comint-mode; the screen when the wait ended:  | pass |
+| `gh-console-client-909.test.ts` — C-9: through the real client: the console closed by the command kill-buffer of the protocol while a command runs: the command and the process it started are ended | timed out waiting for the console in the insert state, in its major mode comint-mode; the screen when the wait ended:  | pass |
 
 ## Evidence (written once, at the end)
 
