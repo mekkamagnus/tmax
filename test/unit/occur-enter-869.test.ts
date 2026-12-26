@@ -9,7 +9,7 @@
  * alone (`occur-ensure-keymap` in src/tlisp/core/commands/occur.tlisp), as in the buffers of
  * grep and dired: it is bound in the normal state alone, and in no other buffer.
  *
- * Ten of the twelve rows were seen RED on main `47bc8fb1a`, where the fix is not (the record of
+ * Eleven of the thirteen rows were seen RED on main `47bc8fb1a`, where the fix is not (the record of
  * the spec names them). The two rows of the other states of the editor (the insert state, the
  * visual state) are green there too: they guard what must not change.
  */
@@ -161,5 +161,16 @@ describe("#869: Enter in the occur list", () => {
     const rows = page.slice(witness + 1).map((line) => /^\s*(\S+(?: \S+)*?)\s{2,}\[([^\]]+)\]/.exec(line)).filter((m) => m !== null);
     expect(rows.map((m) => m![1])).toContain("Enter"); // the witness: the row of the key is there
     expect(rows.filter((m) => m![1] === "Enter" || m![1] === "RET").map((m) => [m![1], m![2]])).toEqual([["Enter", "editor/commands/occur/occur-jump"]]);
+  });
+
+  test("a key added to the keymap of the listing is still there after a second occur: the keymap is made once, not again at each listing", async () => {
+    const { ed } = await listed();
+    const added = '(editor-set-status "the key x of the listing")';
+    executeTlisp(ed, `(editor/keymaps/keymap-set-key (editor/keymaps/buffer-keymap "*Occur*") "x" ${JSON.stringify(added)})`);
+    expect(ev(ed, '(editor/keymaps/key-binding-resolve "x")')).toEqual(["buffer", "occur", "command", added]); // the witness: the key is bound
+    executeTlisp(ed, '(occur "beta")');
+    expect(ev(ed, '(editor/keymaps/key-binding-resolve "x")')).toEqual(["buffer", "occur", "command", added]);
+    await ed.handleKey("x");
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-status)")]).toEqual(["*Occur*", "the key x of the listing"]);
   });
 });
