@@ -121,9 +121,10 @@ Every member is found by a search of the code on main `f3f3c5e84`.
 | The keys bound under `comint-mode` | 6 before and after the piece: the piece binds none | `rg -n 'key-bind .*comint' src`; `keymap-set-key` in `comint.tlisp` |
 | The modules of commands loaded by `normal.tlisp` | one more, `editor/commands/gh` | `(require-module editor/commands/gh)` in `src/tlisp/core/bindings/normal.tlisp` |
 | The doors by which a buffer leaves an editor, and those told | 3: `Editor.killBuffer` (the primitive `buffer-kill`), `Editor.setEditorState` (a state from outside), `Editor.applyWorkspace` (a workspace applied); the piece tells those subscribed in each | `rg -n 'buffers\.clear\(\)|buffers\.delete\(' src/editor/editor.ts` |
-| The callables of the editor, and its commands | 310 commands and 1838 callables at the base `f3f3c5e84` (SPEC-908): the names of the piece are counted by the readers after the code | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` |
-| The names in the inventory of the API | 506 on main | `.chore44-baseline/api-names-static.txt`; `test/unit/editor-api-registry.test.ts` |
-| The tests that name a command of comint on main | 5 files: `comint-mode.test.ts`, `comint-prompt-908.test.ts`, `comint-prompt-client-908.test.ts`, `run-commands-500.test.ts`, `tlisp-reference-469.test.ts` | `rg -ln comint test` |
+| The callables of the editor, and its commands | 310 commands and 1838 callables at the base `f3f3c5e84` (SPEC-908); 311 and 1841 after the piece (the command `gh`; the function `comint-at-input`; the primitive `comint-console`) | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` (`round-1-readers-a.log`) |
+| The names in the inventory of the API | 506 on main; 507 after the piece (`comint-console`) | `.chore44-baseline/api-names-static.txt`; `test/unit/editor-api-registry.test.ts` |
+| The methods of the Editor | two more after the piece: `onBufferKilled` (public) and `tellBuffersKilled` (private; the baseline lists the names of the prototype) | `.chore44-baseline/editor-methods.txt`; `test/unit/chore44-baseline-inventory.test.ts` |
+| The tests that name a command of comint | 5 files on main, 7 after the piece (`gh-console-909.test.ts`, `gh-console-client-909.test.ts`): `comint-mode.test.ts`, `comint-prompt-908.test.ts`, `comint-prompt-client-908.test.ts`, `run-commands-500.test.ts`, `tlisp-reference-469.test.ts` | `rg -ln comint test` |
 
 ## Open (proposals, until the user decides)
 
