@@ -195,7 +195,7 @@ describe("#931 — the word completion outside the buffers of T-Lisp, in an edit
     expect(rows()).toEqual(["zebra"]); // `zephyr` is in the other buffer: not offered; `zebra` once
   });
 
-  // ── what must not change: the buffers of T-Lisp (C-7) ──────────────────────────────────────────────────
+  // ── what must not change: the buffers of T-Lisp (C-6) ──────────────────────────────────────────────────
   test("W-8 the functions answer the two sources as built, the source of the words first, and the list of the modes of the trigger is the one of the decisions before", () => {
     expect(ev(editor, "(completion-at-point-functions)")).toEqual(["cap-source-words", "cap-source-callables"]);
     expect(ev(editor, "(completion-at-point-modes)")).toEqual(["lisp", "lisp-interaction", "tlisp-repl-mode"]);
@@ -260,7 +260,7 @@ describe("#931 — the word completion outside the buffers of T-Lisp, in an edit
     }
   });
 
-  // ── the contract of a source (C-4) ─────────────────────────────────────────────────────────────────────
+  // ── the contract of a source (C-7) ─────────────────────────────────────────────────────────────────────
   test("W-9 a source may match its candidates itself: a table that is a hashmap with `candidates` is shown as it is, in its order, with no match by the command; a hashmap whose candidates are not a list is skipped and the next source is asked", async () => {
     executeTlisp(editor, `
       (defvar w931-asked nil)
@@ -299,7 +299,7 @@ describe("#931 — the word completion outside the buffers of T-Lisp, in an edit
     }
   });
 
-  // ── the primitive (C-5) ─────────────────────────────────────────────────────────────────────────────────
+  // ── the primitive (C-8) ─────────────────────────────────────────────────────────────────────────────────
   test("W-10 string-match-unique answers the texts of the matches of a pattern, each once, in the order of the first; the flag false folds the case and makes two spellings one, with the text of the first (nil is no flag, as in string-match-spans: the case stands)", () => {
     expect(ev(editor, '(string-match-unique "[a-zA-Z]+" "b a b A a b")')).toEqual(["b", "a", "A"]);
     expect(ev(editor, '(string-match-unique "[a-zA-Z]+" "b a b A a b" t)')).toEqual(["b", "a", "A"]);
@@ -332,7 +332,7 @@ describe("#931 — the word completion outside the buffers of T-Lisp, in an edit
     expect(Math.min(...times)).toBeLessThan(150);
   });
 
-  // ── the texts (C-6) ─────────────────────────────────────────────────────────────────────────────────────
+  // ── the texts (C-10) ─────────────────────────────────────────────────────────────────────────────────────
   test("W-11 the manual and the reference say what a buffer of prose offers, name the source of the words and the primitive, and their examples answer what the code answers", () => {
     const manual = readFileSync(join(import.meta.dir, "../../docs/tmax/tmax.texinfo"), "utf8");
     const referenceLines = readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.texinfo"), "utf8").split("\n");
@@ -345,6 +345,47 @@ describe("#931 — the word completion outside the buffers of T-Lisp, in an edit
     for (const file of ["tmax.info", "tlisp.info"]) expect(readFileSync(join(import.meta.dir, "../../docs/tmax", file), "utf8"), file).toContain("cap-source-words");
     expect(readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.info"), "utf8")).toContain(" -- Function: string-match-unique pattern str ");
   });
+
+  test("W-12 the entry of the command in the reference keeps its prose out of the example, and no line of it is doubled; the entry of the table says whose names it holds", () => {
+    /** The lines of the entry of the function NAME in the reference, from its @deffn to its @end deffn. */
+    const entry = (name: string): string[] => {
+      const lines = referenceLines();
+      // the entry of the command is written `@deffn Command`; the others `@deffn Function`
+      const from = Math.max(lines.indexOf(`@deffn Command ${name}`), lines.indexOf(`@deffn Function ${name}`));
+      expect(from, `the entry of ${name}`).toBeGreaterThanOrEqual(0);
+      return lines.slice(from, lines.indexOf("@end deffn", from));
+    };
+    const command = entry("completion-at-point");
+    // the example holds its line alone: the two rules (what a buffer of T-Lisp offers, what every other buffer
+    // offers) are prose of the entry, before the example
+    expect(command.slice(command.indexOf("@example") + 1, command.indexOf("@end example"))).toEqual(["(completion-at-point)   ; => the popup opens at the point, or a message on the status line"]);
+    expect(command.filter((line) => line.startsWith("In a buffer of T-Lisp"))).toHaveLength(1);
+    expect(command.filter((line) => line.startsWith("REPL) those names are what the popup offers"))).toHaveLength(1);
+    expect(command.filter((line) => line.startsWith("of Markdown, a note, a file of text --- the symbol is a word of prose"))).toHaveLength(1);
+    expect(command.filter((line, i) => i > 0 && line === command[i - 1])).toEqual([]); // no line is written twice
+    expect(entry("completion-at-point-table").join("\n")).toContain("every callable of the\neditor and the names defined in the session that are not callables\n(@code{session-defined-names}), each once");
+  });
+
+  test("W-13 the examples of the entry of string-match-unique in the reference answer what they say: each line is read by the editor", () => {
+    const lines = referenceLines();
+    const from = lines.indexOf("@deffn Function string-match-unique pattern str @r{[}case-sensitive@r{]}");
+    expect(from).toBeGreaterThanOrEqual(0);
+    const examples = lines.slice(from, lines.indexOf("@end deffn", from)).filter((line) => line.startsWith("(string-match-unique "));
+    // each line is read first (a line that answers something else is the finding); then the count
+    for (const line of examples) {
+      const cut = line.indexOf("   ; => ");
+      expect(cut, line).toBeGreaterThan(0);
+      const form = line.slice(0, cut);
+      const said = line.slice(cut + "   ; => ".length);
+      // what the line says is a list of strings: quoted, since a list whose first element is a string is read as a call
+      expect(ev(editor, form), line).toEqual(ev(editor, `(quote ${said})`));
+    }
+    // no flag; a comparison that holds (the case stands); a comparison that does not hold (the case is folded)
+    expect(examples.length).toBe(3);
+  });
 });
+
+/** The lines of the reference of T-Lisp (docs/tmax/tlisp.texinfo), as the file holds them. */
+const referenceLines = (): string[] => readFileSync(join(import.meta.dir, "../../docs/tmax/tlisp.texinfo"), "utf8").split("\n");
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));

@@ -700,7 +700,8 @@ export function registerStdlibFunctions(interpreter: TLispInterpreter): void {
 
   // string-match-unique — the TEXT of each distinct match of a global pattern, in the order of the
   // first one. The pattern is written for the Unicode mode of the RegExp of JavaScript. Two matches
-  // that differ only in case are one when the match ignores the case (the flag nil), and the text is
+  // that differ only in case are one when the match ignores the case (the flag `false`; `nil` and no
+  // argument keep the case), and the text is
   // that of the first. A pattern that does not parse is the error of the builtin: nothing here reads
   // a pattern typed by a user, so there is no literal fallback (unlike `string-match-spans`).
   // Why a builtin: a run of T-Lisp over every match of a long buffer costs about 10 microseconds a

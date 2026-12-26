@@ -1525,7 +1525,8 @@ point is written with it: a walk of T-Lisp over every match of a long
 buffer is slow, and this reads them in one pass.
 @example
 (string-match-unique "b[a-z]+" "ba bo ba")   ; => ("ba" "bo")
-(string-match-unique "b[a-z]+" "ba Bo ba" (< 1 2))   ; => ("ba" "Bo")
+(string-match-unique "b[a-z]+" "ba Bo ba" (< 1 2))   ; => ("ba")
+(string-match-unique "b[a-z]+" "ba Bo ba" (< 2 1))   ; => ("ba" "Bo")
 @end example
 @end deffn
 
@@ -4395,16 +4396,13 @@ state is bound to it (Ctrl+_ and Ctrl+7 send the same byte: they are
 this key).  It says so on the status line when there is no
 symbol before the cursor, when no source answers, and when nothing
 matches.  An init file gives the key @kbd{M-/} back with @code{(key-bind "M-/" "(completion-at-point)" "insert")}.
-@example
 In a buffer of T-Lisp (a file of T-Lisp, @code{*scratch*} and the prompt of the
-In a buffer of T-Lisp (a file of T-Lisp, @code{*scratch*} and the prompt of the
-REPL) those names are what the popup offers.  In every other buffer --- a file
 REPL) those names are what the popup offers.  In every other buffer --- a file
 of Markdown, a note, a file of text --- the symbol is a word of prose, and the
 popup offers the words that are already written in the buffer and begin with
 the word, the case ignored, each once in the order of the buffer (the dynamic
 abbreviation of Emacs; @code{cap-source-words} is the source there).
-
+@example
 (completion-at-point)   ; => the popup opens at the point, or a message on the status line
 @end example
 @end deffn
@@ -4512,6 +4510,7 @@ ones that hold it somewhere else, alphabetical in each group.
 @deffn Function completion-at-point-table
 Answer the candidates of the source of the callables of the completion
 at point, the names a buffer of T-Lisp offers: every callable of the
+editor and the names defined in the session that are not callables
 (@code{session-defined-names}), each once, in one alphabetical order.
 The table is built once by the generation of the registry and by the
 names of the session, and read warm after that: a name defined by an

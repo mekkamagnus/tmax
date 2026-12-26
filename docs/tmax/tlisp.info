@@ -1255,7 +1255,8 @@ reads as one value under ‘equal’.
      T-Lisp over every match of a long buffer is slow, and this reads
      them in one pass.
           (string-match-unique "b[a-z]+" "ba bo ba")   ; => ("ba" "bo")
-          (string-match-unique "b[a-z]+" "ba Bo ba" (< 1 2))   ; => ("ba" "Bo")
+          (string-match-unique "b[a-z]+" "ba Bo ba" (< 1 2))   ; => ("ba")
+          (string-match-unique "b[a-z]+" "ba Bo ba" (< 2 1))   ; => ("ba" "Bo")
 
  -- Function: string-match-spans-all pattern str
      Return _all_ match spans (with capture groups) for a global
@@ -3785,16 +3786,14 @@ clear it.
      the same byte: they are this key).  It says so on the status line
      when there is no symbol before the cursor, when no source answers,
      and when nothing matches.  An init file gives the key ‘M-/’ back
-     with ‘(key-bind "M-/" "(completion-at-point)" "insert")’.
-          In a buffer of T-Lisp (a file of T-Lisp, *scratch* and the prompt of the
-          In a buffer of T-Lisp (a file of T-Lisp, *scratch* and the prompt of the
-          REPL) those names are what the popup offers.  In every other buffer --- a file
-          REPL) those names are what the popup offers.  In every other buffer --- a file
-          of Markdown, a note, a file of text --- the symbol is a word of prose, and the
-          popup offers the words that are already written in the buffer and begin with
-          the word, the case ignored, each once in the order of the buffer (the dynamic
-          abbreviation of Emacs; cap-source-words is the source there).
-
+     with ‘(key-bind "M-/" "(completion-at-point)" "insert")’.  In a
+     buffer of T-Lisp (a file of T-Lisp, ‘*scratch*’ and the prompt of
+     the REPL) those names are what the popup offers.  In every other
+     buffer -- a file of Markdown, a note, a file of text -- the symbol
+     is a word of prose, and the popup offers the words that are already
+     written in the buffer and begin with the word, the case ignored,
+     each once in the order of the buffer (the dynamic abbreviation of
+     Emacs; ‘cap-source-words’ is the source there).
           (completion-at-point)   ; => the popup opens at the point, or a message on the status line
 
  -- Function: completion-at-point-hide
@@ -3875,7 +3874,8 @@ clear it.
  -- Function: completion-at-point-table
      Answer the candidates of the source of the callables of the
      completion at point, the names a buffer of T-Lisp offers: every
-     callable of the (‘session-defined-names’), each once, in one
+     callable of the editor and the names defined in the session that
+     are not callables (‘session-defined-names’), each once, in one
      alphabetical order.  The table is built once by the generation of
      the registry and by the names of the session, and read warm after
      that: a name defined by an evaluation is offered at the next ask.
@@ -11374,26 +11374,26 @@ Index
 * assoc:                                 Standard Library.   (line  250)
 * association list:                      Standard Library.   (line  250)
 * AST:                                   Editor API --- AST. (line    6)
-* async-let:                             Standard Library.   (line 1258)
-* asynchronous value:                    Standard Library.   (line 1258)
+* async-let:                             Standard Library.   (line 1259)
+* asynchronous value:                    Standard Library.   (line 1259)
 * backtrace:                             Standalone Runtime. (line  340)
 * block comment:                         Lexical Structure.  (line   14)
-* boundp:                                Standard Library.   (line  843)
+* boundp:                                Standard Library.   (line  844)
 * browse-url:                            Editor API --- Browse URL.
                                                              (line    6)
 * buffer API:                            Editor API --- Buffer.
                                                              (line    6)
 * buffer operations:                     Editor API --- Buffer.
                                                              (line    6)
-* candidates:                            Standard Library.   (line 1141)
-* case:                                  Standard Library.   (line 1001)
+* candidates:                            Standard Library.   (line 1142)
+* case:                                  Standard Library.   (line 1002)
 * change:                                Editor API --- Text Editing.
                                                              (line    6)
 * clipboard:                             Editor API --- Kill Ring.
                                                              (line    6)
 * clipboard <1>:                         Editor API --- Clipboard.
                                                              (line    6)
-* code as data:                          Standard Library.   (line  939)
+* code as data:                          Standard Library.   (line  940)
 * code folding:                          Editor API --- Folds.
                                                              (line    6)
 * code navigation:                       Editor API --- LSP. (line    6)
@@ -11406,7 +11406,7 @@ Index
 * comments:                              Lexical Structure.  (line    6)
 * comments <1>:                          Editor API --- Text Editing.
                                                              (line  232)
-* completion:                            Standard Library.   (line 1141)
+* completion:                            Standard Library.   (line 1142)
 * confirmations:                         Editor API --- Confirmations.
                                                              (line    6)
 * copy-list:                             Standard Library.   (line  250)
@@ -11416,7 +11416,7 @@ Index
 * cursor operations:                     Editor API --- Cursor.
                                                              (line    6)
 * data types:                            Data Types.         (line    6)
-* decf:                                  Standard Library.   (line 1001)
+* decf:                                  Standard Library.   (line 1002)
 * defmacro:                              Macro System.       (line    6)
 * defmodule:                             Module System.      (line    6)
 * delete:                                Editor API --- Text Editing.
@@ -11430,12 +11430,12 @@ Index
 * doc:                                   Standalone Runtime. (line  289)
 * documentation:                         Editor API --- Miscellaneous.
                                                              (line    6)
-* dotimes:                               Standard Library.   (line 1001)
-* ecase:                                 Standard Library.   (line 1001)
+* dotimes:                               Standard Library.   (line 1002)
+* ecase:                                 Standard Library.   (line 1002)
 * editor mode:                           Editor API --- Modes.
                                                              (line    6)
-* error:                                 Standard Library.   (line  668)
-* eval:                                  Standard Library.   (line  939)
+* error:                                 Standard Library.   (line  669)
+* eval:                                  Standard Library.   (line  940)
 * evaluation:                            Evaluation.         (line    6)
 * evaluation, interactive:               Evaluation.         (line   21)
 * exponent:                              Lexical Structure.  (line   47)
@@ -11445,12 +11445,12 @@ Index
                                                              (line    6)
 * file operations:                       Editor API --- Files.
                                                              (line    6)
-* flet:                                  Standard Library.   (line 1001)
+* flet:                                  Standard Library.   (line 1002)
 * folds:                                 Editor API --- Folds.
                                                              (line    6)
 * for-each-line:                         Standalone Runtime. (line   87)
 * format:                                Standalone Runtime. (line  188)
-* gensym:                                Standard Library.   (line  843)
+* gensym:                                Standard Library.   (line  844)
 * ghost text:                            Editor API --- Text Editing.
                                                              (line  399)
 * GitHub remote:                         Editor API --- Browse URL.
@@ -11460,15 +11460,15 @@ Index
 * hooks:                                 Editor API --- Hooks.
                                                              (line    6)
 * identifiers:                           Lexical Structure.  (line    6)
-* idioms:                                Standard Library.   (line 1001)
-* incf:                                  Standard Library.   (line 1001)
+* idioms:                                Standard Library.   (line 1002)
+* incf:                                  Standard Library.   (line 1002)
 * incremental search:                    Editor API --- Search.
                                                              (line    6)
 * indentation:                           Editor API --- Indent.
                                                              (line    6)
 * inline completion:                     Editor API --- Text Editing.
                                                              (line  399)
-* intern:                                Standard Library.   (line  843)
+* intern:                                Standard Library.   (line  844)
 * introduction:                          Introduction.       (line    6)
 * JSON:                                  Editor API --- JSON.
                                                              (line    6)
@@ -11476,7 +11476,7 @@ Index
                                                              (line    6)
 * kill ring:                             Editor API --- Kill Ring.
                                                              (line    6)
-* labels:                                Standard Library.   (line 1001)
+* labels:                                Standard Library.   (line 1002)
 * lexical structure:                     Lexical Structure.  (line    6)
 * load:                                  Standalone Runtime. (line   87)
 * load <1>:                              Editor API --- Loading.
@@ -11484,7 +11484,7 @@ Index
 * loaded-modules:                        Standalone Runtime. (line  289)
 * LSP:                                   Editor API --- LSP. (line    6)
 * macro:                                 Quasiquote System.  (line    6)
-* macroexpand:                           Standard Library.   (line  939)
+* macroexpand:                           Standard Library.   (line  940)
 * macros:                                Macro System.       (line    6)
 * major modes:                           Editor API --- Major Modes.
                                                              (line    6)
@@ -11493,7 +11493,7 @@ Index
 * memq:                                  Standard Library.   (line  250)
 * messages:                              Editor API --- Miscellaneous.
                                                              (line    6)
-* minibuffer:                            Standard Library.   (line 1141)
+* minibuffer:                            Standard Library.   (line 1142)
 * minor modes:                           Editor API --- Minor Modes.
                                                              (line    6)
 * modes:                                 Editor API --- Modes.
@@ -11513,24 +11513,24 @@ Index
                                                              (line    6)
 * plugins:                               Editor API --- Plugins.
                                                              (line    6)
-* pop:                                   Standard Library.   (line 1001)
+* pop:                                   Standard Library.   (line 1002)
 * position:                              Standard Library.   (line  250)
 * prin1-to-string:                       Standalone Runtime. (line  188)
 * processes:                             Editor API --- Processes.
                                                              (line    6)
-* prog1:                                 Standard Library.   (line 1001)
-* prog2:                                 Standard Library.   (line 1001)
-* promise:                               Standard Library.   (line 1258)
+* prog1:                                 Standard Library.   (line 1002)
+* prog2:                                 Standard Library.   (line 1002)
+* promise:                               Standard Library.   (line 1259)
 * provide:                               Editor API --- Loading.
                                                              (line    6)
-* push:                                  Standard Library.   (line 1001)
+* push:                                  Standard Library.   (line 1002)
 * quasiquote:                            Quasiquote System.  (line    6)
 * query replace:                         Editor API --- Replace.
                                                              (line    6)
-* read-from-string:                      Standard Library.   (line  939)
+* read-from-string:                      Standard Library.   (line  940)
 * redo:                                  Editor API --- Undo/Redo.
                                                              (line    6)
-* reduce:                                Standard Library.   (line 1001)
+* reduce:                                Standard Library.   (line 1002)
 * registers:                             Editor API --- Registers.
                                                              (line    6)
 * regular expressions:                   Editor API --- Regular Expressions.
@@ -11550,7 +11550,7 @@ Index
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
                                                              (line  563)
-* signaling an error:                    Standard Library.   (line  668)
+* signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
 * special forms:                         Special Forms.      (line    6)
@@ -11560,7 +11560,7 @@ Index
 * standard library:                      Standard Library.   (line    6)
 * strings:                               Editor API --- Strings and Arrays.
                                                              (line    6)
-* symbols:                               Standard Library.   (line  843)
+* symbols:                               Standard Library.   (line  844)
 * syntax highlighting:                   Editor API --- Syntax.
                                                              (line    6)
 * syntax tree:                           Editor API --- AST. (line    6)
@@ -11608,49 +11608,49 @@ Node: Evaluation8992
 Node: Special Forms12004
 Node: Quasiquote System31980
 Node: Standard Library32636
-Node: Macro System102430
-Node: Tail Call Optimization103213
-Node: Standalone Runtime103895
-Node: Module System128574
-Node: Editor API --- Buffer130028
-Node: Editor API --- Cursor162957
-Node: Editor API --- Text Editing168369
-Node: Editor API --- Strings and Arrays208444
-Node: Editor API --- Search216649
-Node: Editor API --- Regular Expressions225166
-Node: Editor API --- Visual236579
-Node: Editor API --- Text Objects240277
-Node: Editor API --- Kill Ring283353
-Node: Editor API --- Undo/Redo284210
-Node: Editor API --- Modes299008
-Node: Editor API --- Files300197
-Node: Editor API --- JSON317374
-Node: Editor API --- Processes324200
-Node: Editor API --- Folds399014
-Node: Editor API --- Key Bindings409773
-Node: Editor API --- Modules410139
-Node: Editor API --- Hooks416918
-Node: Editor API --- Loading417708
-Node: Editor API --- Syntax419628
-Node: Editor API --- Major Modes440924
-Node: Editor API --- Minor Modes458513
-Node: Editor API --- Plugins464624
-Node: Editor API --- Windows465593
-Node: Editor API --- Registers466388
-Node: Editor API --- LSP467187
-Node: Editor API --- Navigation469356
-Node: Editor API --- Count Prefix487347
-Node: Editor API --- Dired487800
-Node: Editor API --- Replace498510
-Node: Editor API --- Indent499330
-Node: Editor API --- Miscellaneous499955
-Node: Editor API --- AST580852
-Node: Editor API --- Clipboard584421
-Node: Editor API --- Terminal & Viewport585158
-Node: Editor API --- Browse URL591245
-Node: Editor API --- Confirmations595593
-Node: Testing Framework612861
-Node: Index614240
+Node: Macro System102505
+Node: Tail Call Optimization103288
+Node: Standalone Runtime103970
+Node: Module System128649
+Node: Editor API --- Buffer130103
+Node: Editor API --- Cursor163032
+Node: Editor API --- Text Editing168444
+Node: Editor API --- Strings and Arrays208404
+Node: Editor API --- Search216609
+Node: Editor API --- Regular Expressions225126
+Node: Editor API --- Visual236539
+Node: Editor API --- Text Objects240237
+Node: Editor API --- Kill Ring283313
+Node: Editor API --- Undo/Redo284170
+Node: Editor API --- Modes298968
+Node: Editor API --- Files300157
+Node: Editor API --- JSON317334
+Node: Editor API --- Processes324160
+Node: Editor API --- Folds398974
+Node: Editor API --- Key Bindings409733
+Node: Editor API --- Modules410099
+Node: Editor API --- Hooks416878
+Node: Editor API --- Loading417668
+Node: Editor API --- Syntax419588
+Node: Editor API --- Major Modes440884
+Node: Editor API --- Minor Modes458473
+Node: Editor API --- Plugins464584
+Node: Editor API --- Windows465553
+Node: Editor API --- Registers466348
+Node: Editor API --- LSP467147
+Node: Editor API --- Navigation469316
+Node: Editor API --- Count Prefix487307
+Node: Editor API --- Dired487760
+Node: Editor API --- Replace498470
+Node: Editor API --- Indent499290
+Node: Editor API --- Miscellaneous499915
+Node: Editor API --- AST580812
+Node: Editor API --- Clipboard584381
+Node: Editor API --- Terminal & Viewport585118
+Node: Editor API --- Browse URL591205
+Node: Editor API --- Confirmations595553
+Node: Testing Framework612821
+Node: Index614200
 
 End Tag Table
 
