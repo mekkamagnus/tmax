@@ -333,7 +333,7 @@ make is written `none`, with its reason in a clause.
   the run `a2` has ended). Read in "The end".
 - **Sweep:** once under the lock, on `0fab8f152` (00:51:45 to 00:58:52; `landing/c1-sweep.log`): 71 passed, 1
   failed. The failure is #344, red from any linked worktree; the playbook alone in a plain clone of main: (written
-  when the run `a1` has ended).
+  when the run `a2` has ended).
 - **Mutations:** **33 of 33 killed by rows** on `0fab8f152` (`logs/mutations-w1/`, 00:19:11 to 00:51:45; read
   again by `read-walk.ts`): every kill is a red row in a run that ended whole, with the bindings loaded and no
   timeout; the fewest rows that kill a mutant is 1, the most 31.
