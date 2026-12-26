@@ -22,8 +22,9 @@ xterm.js by the issue, not measured on a keyboard; Open, Q-2). Nothing
 is bound for a keyboard without Ctrl (the decision of the user of 2026-12-25, "nothing for a keyboard
 without Ctrl"); the manual shows the one line of an init file that gives `M-/` back.
 
-TypeScript in this piece changes one line that names what a key IS (the table of names of the key
-handler, beside `C-\` and `C-]`); the binding is in T-Lisp, where it stood.
+In `src/editor` TypeScript changes one line that names what a key IS (the table of names of the key
+handler, beside `C-\` and `C-]`); the binding is in T-Lisp, where it stood. Two tokenizers outside the
+editor learn `<C-/>` (the playbooks, `tmaxclient --keys`).
 
 ## Decisions of the user
 

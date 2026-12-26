@@ -172,6 +172,40 @@ the test's own process and the real terminal client in a pseudo-terminal. The lo
   the keys `C-n`, `C-p`, `Tab`, `C-/`) and closes it — the option (b) of Q-1. A terminal of the editor sends 27
   of the 31 control bytes to its program and nothing for four: `0x1C` (the way out of the state, taken by the
   caller), `0x1D`, `0x1E` and `0x1F`.
+- **M-8 — the mutation walks before round 1** (`GRADE/905/mutations.ts`, fourteen mutants; each by
+  `walk-one.sh`, which refuses a tree with a tracked change, saves the file BEFORE the mutant, runs the rows under
+  `scripts/run-bounded.ts`, puts the saved file back and proves that it is at HEAD again; the head `d09a39f3b`):
+  - `walk-w1.log` (08:32:54 to 08:59:41): **twelve killed** — M3 (`Ran 77 tests across 3 files`, 57 pass, 20 fail),
+    M4 (31 tests, 26 pass, 5 fail), M5 (53, 51, 2), M6 (18, 16, 2), M7 (18, 16, 2), M8 (70, 63, 7), M9 (18, 15, 3),
+    M10 (18, 16, 2), M11 (18, 15, 3), M12 (18, 16, 2), M13 (18, 16, 2), M14 (18, 16, 2). **M1 and M2 were not
+    judged**: each run was ended by the limit of the runner (8 minutes; exit 124, no line `Ran N tests`) under the
+    load of the heavy runs of the other tabs (the load average read 97 at 08:25 and 47 at 08:32) — a fault of the
+    run, neither a kill nor a stand. Their logs are kept as `logs/walk1-ended-by-the-limit-M1.log` and
+    `logs/walk1-ended-by-the-limit-M2.log`.
+  - `walk-w2.log` (09:00:12 to 09:04:22, the load average 7): **M1 killed** (`Ran 78 tests across 3 files`, 56 pass,
+    22 fail). `walk-w3.log` (09:04:42 to 09:08:57): **M2 killed** (`Ran 77 tests across 3 files`, 56 pass, 21 fail).
+  - So fourteen of fourteen killed on `d09a39f3b`. One row of the file of rows changed after the walks (the commit
+    `20899e22a`, "one row of the sources reads the comment of the key": the row of C-5 that reads the sources and the
+    two comments). No file a mutant touches changed; the three mutants that row alone helps to kill (M12, M13, M14)
+    are walked again on the head that lands, under Evidence.
+- **M-9 — the evidence of round 1, each file ALONE through `GRADE/905/one-here.ts`** (the head `20899e22a`):
+  - `logs/building-1-piece.log` (09:09, on `d09a39f3b`): the nine files of the piece, 8 of 9 exit 0. The red is the
+    row of C-5 that reads the two comments of the tests: it said that neither file names `M-/` anywhere, and the cut
+    of the page of helpgrep (M-6, 4) names the line of the init file by its text. The row was corrected (it says that
+    the comment names `C-/` and that no comment binds `M-/` there), the commit `20899e22a`.
+  - `logs/round-1-piece.log` (09:09 to 09:13): the nine files, 9 of 9 exit 0 — `completion-key-905` 18 pass,
+    `completion-at-point-807` 46, `completion-at-point-client-807` 13, `repl-completion-839` 18, `key-names-448` 14,
+    `tmax-use/keys` 53, `help-text-424` 28, `variable-page-425` 32, `manual-keys-470` 6.
+  - `logs/round-1-neighbours.log` and `logs/round-1-neighbours-2.log` (09:13 to 09:37): thirty-two neighbouring
+    files, 29 of 32 exit 0. Three files were red there: `special-forms-428-real` (0 pass, 2 fail: two waits of a page
+    timed out), `alt-chord-399` (39 pass, 1 fail) and `at-point-popup-client-807` (8 pass, 1 fail: a popup belongs
+    to the frame that opened it). The two lists ran partly at the same time, beside the heavy chain of another tab:
+    the load average read 86 at the end of the second list and 24 at the end of the first; `tlisp-reference-469`
+    alone took 1389 s there against 291 s at 08:00.
+  - `logs/round-1-the-three-alone.log` (09:38, nothing else of this tab running, the load average 24): the three
+    files green alone — `special-forms-428-real` 2 pass (12.8 s), `alt-chord-399` 40 pass, `at-point-popup-client-807`
+    9 pass. The same three were green alone at 08:00 and 08:07 (`logs/green-3.log`, `logs/green-4.log`). Their red
+    was the red of a bound under a load; no source of the piece is read by them but the one line of the name.
 
 ## Evidence (written once, at the end)
 
