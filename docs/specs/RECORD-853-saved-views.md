@@ -151,6 +151,11 @@ text taken for a list of lines; an insert into a buffer read-only) and prove not
   49, 31, 51, 72); the six playbooks of the pieces before, each with the Enter of the prompt of the view: green
   (`GRADE/853/logs/e2e-r1e-826.log` … `e2e-r1e-900.log`, 7 to 15 s each).
 
+- **M-22 The rebase.** On 2026-12-26 at 18:40 the branch was rebased on `origin/main` `6dc3a200c` (one commit of
+  docs: RFC-065, #913; `git diff --name-only 9f819d8b4..6dc3a200c` names `docs/rfcs/` alone: no file of the piece).
+  The commits renamed: `aeed2a118` → `fb1827bfa`, `69e779a5c` → `c06725df3`, `f2d39b1ee` → `a2106fa1e`,
+  `c66ffe547` → `533541b9f`. The red on main (M-14) was read on `9f819d8b4`: the code of main did not change.
+
 ## Round 1
 
 (not yet)
