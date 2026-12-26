@@ -1,0 +1,179 @@
+# RECORD-905 — the record of the run of the completion key (#905)
+
+The history of the rounds of `SPEC-905-completion-key.md`. A section is added after each round, and a
+line by finding in the table; nothing that is written is reworded, but for the Status of a finding,
+which each round brings up to date. A correction is a new line that says what it corrects. This
+file is never read whole in a round: a round reads the spec, the section of the round before, and the
+table of findings. Rule: `rules/specs.md`.
+
+## Findings
+
+One line by finding. A finding that is fixed stays here with the round that closed it. The Status
+names rounds, never a sha: the commits of a fix are named, by sha and subject, in the section of
+their round.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+
+## Measured before round 1
+
+Every measure was taken on the branch at its start (from main `f87d1ea52`), before one line of the piece
+was written: the probe `GRADE/905/probe-keys.test.ts` (not committed), run alone through
+`scripts/run-bounded.ts` with a private HOME, TMPDIR and socket (`GRADE/905/one-here.ts`), in a daemon of
+the test's own process and the real terminal client in a pseudo-terminal. The logs are under
+`GRADE/905/logs/` (not committed).
+
+- **M-1 — the byte and the key, through the real client and in an editor of the process, BEFORE the
+  piece** (`logs/measure-2-before.log`, on `f87d1ea52`; the first run, `logs/measure-1-before.log`, ended
+  at its own setup: it waited for the word `buffer-line` on a screen that holds `(buffer-lin 0)`; the
+  wait was corrected and nothing else changed).
+  - **The name the handler gives.** In an editor of the process, `normalizeKey` keeps the byte `0x1F`
+    as the raw character (code point `1f`), as it keeps `0x1E`; `0x1C` is `C-\`, `0x1D` is `C-]`, `ESC`
+    `/` is `M-/`.
+  - **The resolver** (`(key-binding KEY STATE)`, an editor of the process): `M-/` answers
+    `("(completion-at-point)" "source" "insert")` in the insert state and nil in the normal, visual,
+    command and mx states; `C-/`, `C-_` and `C-7` answer nil in the five states.
+  - **A terminal of the editor:** `keyToPtyBytes` answers null for the byte (nothing is sent to the
+    program of a terminal for it).
+  - **The tokenizers.** The playbooks: `parseKeys("<C-/>")` is refused (`unsupported special key <C-/>
+    at offset 0`). `tmaxclient --keys`: `parseKeySequence("<C-/>")` gives the NAME `C-/` (the codes
+    `43 2d 2f`), and `parseSingleKey("<C-/>")` gives `<C-/>` with its brackets.
+  - **The real client, the insert state**, on the word `(buffer-lin` at its end (the column 11), in
+    four buffers: `probe.tlisp` (lisp), `probe.md` (markdown), `probe.txt` (text) and `*scratch*`
+    (lisp-interaction). The byte `0x1F`: the status line says `Unbound key: ` and the RAW CHARACTER;
+    the state stays `insert`; no popup stands (`popup-at-point-open-p` is nil); the line is the same,
+    code point by code point — in the four buffers. `ESC` `/` written as one key: the popup opens
+    (`popup-at-point-open-p` is `t`), the status line stays empty, the line is the same — in the four
+    buffers. `ESC` `/` twice: the popup opens, then closes.
+  - **`ESC` and `/` as two keys** in the insert state: `ESC` alone leaves for the normal state (the
+    status line empty); `/` then says `I-search: ` in the normal state; the line is the same.
+  - **The character of the report of the user:** `÷` written in the insert state is inserted — the
+    line reads `(buffer-lin÷ 0)` (the code point `f7`): what the iPad sent instead of the key.
+  - **The byte in the other states** (`probe.tlisp`): the normal state — the status line stays empty,
+    the state stays `normal`; the visual state — `Unbound key: ` and the raw character, the state stays
+    `visual`; the command state — the same message, the state stays `command`; the mx state — the
+    status line stays empty, the state stays `mx`. The line is the same in each.
+  - A line of the probe that is NO measure for the two raw bytes: `(key-press-name-p …)` answered false
+    for `0x1F` and for `0x1E`, because the probe wrote each raw byte into its literal as the six
+    characters `\u001f` and `\u001e`; for the three names (`C-\`, `C-]`, `M-/`) it answered true. The
+    names of a press are read by the rows of `test/unit/key-names-448.test.ts`: A1 holds the raw character
+    `0x1F` today among the names a press can carry.
+- **M-4 — the searches of the census of the spec** (2026-12-26, on `f87d1ea52`):
+  `git grep -c 'M-/' f87d1ea52 -- src docs/tmax test tmax-use bin scripts examples website ':!docs/specs'`
+  gives 46 lines in 11 files (the two sources of the manuals 3 and 1, their two builds 3 and 1,
+  `at-point.tlisp` 5, `normal.tlisp` 1, `completion-at-point-807.test.ts` 22,
+  `completion-at-point-client-807.test.ts` 6, `repl-completion-839.test.ts` 2, `help-text-424.test.ts` 1,
+  `variable-page-425.test.ts` 1); `git grep -c 'M-/' f87d1ea52 -- docs/specs` gives 31 lines in 7 files;
+  `git grep -nE '"(C-/|C-_|C-7)"' f87d1ea52 -- src` gives nothing; `git grep -n 'C-/' f87d1ea52 -- docs
+  website` gives the two copies of the example (the normal state); `rg -n 'C-\(\[a-zA-Z\]\)' src tmax-use`
+  gives the two tokenizers (`tmax-use/src/keys.ts:230`, `src/client/rpc-client.ts:319`).
+- **M-2 — the same probe AFTER the change** (`logs/measure-3-after.log`, 07:51; the worktree at `f87d1ea52`
+  with the files of the piece changed in it; the probe is the one of M-1, with the word `after`):
+  - **The name the handler gives.** `normalizeKey` names the byte `0x1F` `C-/`; `(key-press-name-p "C-/")`
+    answers true. `0x1E` keeps its character, `0x1C` is `C-\`, `0x1D` is `C-]`, `ESC` `/` is `M-/`: as before.
+    A terminal of the editor still sends nothing for the byte (`keyToPtyBytes` answers null).
+  - **The resolver:** `C-/` answers `("(completion-at-point)" "source" "insert")` in the insert state and nil
+    in the normal, visual, command and mx states; `M-/` answers nil in the five states; `C-_` and `C-7` answer
+    nil in the five states.
+  - **The tokenizers.** The playbooks: `<C-/>a<C-/> ` is four keys — `<C-/>` is the byte `0x1F` (its name for
+    tmux `C-/`), `a`, the byte again, the space. `tmaxclient --keys`: `parseKeySequence("<C-/>")` gives the byte
+    (the code `1f`); `parseSingleKey("<C-/>")` gives the byte.
+  - **The real client, the insert state**, in the four buffers of M-1: the byte `0x1F` opens the popup
+    (`popup-at-point-open-p` is `t`), the status line stays empty, the line is the same — in the four buffers;
+    the byte twice: the popup opens, then closes. `ESC` `/` written as one key: no popup stands, the status line
+    says `Unbound key: M-/`, the state stays `insert`, the line is the same — in the four buffers.
+  - **`ESC` and `/` as two keys:** as before the piece — `ESC` leaves for the normal state, `/` says
+    `I-search: `. **The character `÷`:** inserted, as before.
+  - **The byte in the other states** (`probe.tlisp`): the visual state says `Unbound key in visual mode: C-/`;
+    the command state `Unbound key in command mode: C-/`; the mx state says nothing; in each the line is the
+    same and the state stays. **The normal state** says `Unbound key: C-/` — on main the status line stayed
+    empty there. The probe read an empty status line in its own iteration of the normal state because the
+    popup of the iteration before stood and the byte closed it (a reading); `logs/probe-normal-1.log` (07:55)
+    measured the normal state alone, fresh, in four setups (the trigger on with the frame named, no frame
+    named, the trigger off, after a character typed): `Unbound key: C-/` at 60 ms, 200 ms, 500 ms and 1200 ms
+    after the byte, in the four.
+- **M-3 — the rows of the piece SEEN red on main, by name** (the final rows, run alone on a disposable copy of
+  main `f87d1ea52` made by `git archive`, the files of rows copied in: `logs/red-on-main-2.log`, 08:13:51 to
+  08:25:27, under the load of the heavy runs of two other tabs — the lock was taken by another tab and the
+  load average read 97 at the end; the names are in `GRADE/905/red-on-main-2.txt`, written from the log by
+  `GRADE/905/red-rows.ts`):
+  - `test/unit/completion-key-905.test.ts`: 2 pass, 16 fail. The two that pass are the rows that pin what the
+    piece must NOT change (the names of the other control bytes; a terminal of the editor sends nothing for the
+    byte) — green on main by their purpose. The sixteen red: C-1 (the name of the byte), C-2 (the resolver for
+    `C-/`; `M-/` in no state; the search of the sources; the byte in an editor of the process; the table of the
+    keys), C-4 (`tmaxclient`), the five rows of C-5 (the texts), and through the real client C-3 (the byte opens
+    and closes the popup; the four buffers; `ESC` `/` as one key) and C-6 (the byte in the other states).
+  - `test/unit/completion-at-point-807.test.ts`: 34 pass, 12 fail — nine rows that press the byte (read by
+    `GRADE/905/presses.ts` from the log and the file), the row of the keys of the popup, and the two rows of C-9
+    that read the item of the manual and its build. `test/unit/completion-at-point-client-807.test.ts`:
+    5 pass, 8 fail: the eight rows that open the popup by the key all press the byte (the same reader); the
+    five that pass are the trigger, its pause and its guards, which type. `test/unit/repl-completion-839.test.ts`:
+    17 pass, 1 fail (C-1, its one press is the byte).
+    `test/unit/tmax-use/keys.test.ts`: 51 pass, 2 fail (the two rows of `<C-/>`).
+  - `test/unit/key-names-448.test.ts`: A1 is red (the raw character is a name on main, `C-/` is not). In this
+    run A5 and A6 were red too: `this test timed out after 30000ms` and `after 5000ms` — their own bound, under
+    the load. The first run of the same file on the same copy of main (`logs/red-on-main-1.log`, 07:45 to 07:48,
+    the load average 6) gives 13 pass, 1 fail: A1 alone.
+  - `test/unit/help-text-424.test.ts` (28 pass) and `test/unit/variable-page-425.test.ts` (32 pass) are green on
+    main with their rows of this piece: the cut of the two matches of `key-bind` names nothing there (the page
+    of helpgrep is the record on main), and is the record on the head too (M-5).
+  - The first run of all the rows on main (`logs/red-on-main-1.log`) was made before six rows of the new file
+    were corrected (M-6, 1, 2 and 5): its counts for the files that did not change after it are the same.
+- **M-5 — the neighbours green on the head, each file ALONE** (`GRADE/905/one-here.ts`, the worktree with the
+  files of the piece changed in it):
+  - `logs/green-1.log` (07:52): `keys.test.ts` 53 pass; `key-names-448.test.ts` 14 pass;
+    `completion-at-point-807.test.ts` 46 pass; `repl-completion-839.test.ts` 18 pass (the new file had five
+    red there: the rows corrected in M-6).
+  - `logs/green-2.log` (07:57): `completion-key-905.test.ts` 18 pass; `completion-at-point-client-807.test.ts`
+    13 pass. `logs/green-3.log` (07:59 to 08:07), nineteen files, 19 of 19 exit 0: `help-text-424` 28 pass,
+    `variable-page-425` 32 pass, `manual-keys-470` 6, `manual-mode-keys-470` 6, `special-forms-428` 19,
+    `special-forms-428-real` 2, `tlisp-reference-469` 30, `tlisp-reference-473` 3, `command-docstrings-429`
+    23, `description-rules-447` 15, `interactive` 9, `architecture-boundaries` 7, `chore44-baseline-inventory`
+    7, `editor-api-registry` 12, `tlisp-repl-393` 25, `helpgrep` 5, `terminal-view-681` 21,
+    `terminal-view-manuals-681` 8, `at-point-popup-807` 37. `logs/green-4.log` (08:07 to 08:10), eighteen
+    files, 16 of 18 exit 0: `alt-chord-399` 40, `edit-units-typing` 68, `find-definition-839` 52,
+    `scratch-buffer-805` 8, `at-point-popup-client-807` 9, `repl-completion-client-839` 10, and the harness of
+    the playbooks; the two files red are `test/unit/tmax-use/client.test.ts` (9 pass, 1 fail) and
+    `test/unit/tmax-use/instance.test.ts` (16 pass, 3 fail).
+  - Those two files on a disposable copy of main `f87d1ea52` (`logs/neighbours-on-main-1.log`, 08:11): the same
+    four rows red (`TmaxClient — eval > eval sends --eval flag and trims result`; three rows of
+    `TmaxInstance.launch`): failures of main, outside the unit suite (the wrapper lists `test/unit/` one level
+    deep). Said under "Out of this piece" of the spec.
+  - **The typechecks** on the worktree with the files of the piece changed in it (`logs/typecheck-1-*.log`,
+    08:12 to 08:13): `typecheck:src` exit 0, `typecheck:test` exit 0, `typecheck` exit 0.
+- **M-6 — what the building taught before round 1** (each seen by a row that was red and is green; `logs/green-1.log`,
+  `logs/green-2.log`):
+  1. `(key-handler-name KEY)` names a key AS A LEVEL HOLDS IT (the one spelling of a key on a page): a control
+     character the handler renames is no name, and it answers nothing for the raw byte. The row asks the name
+     `C-/`.
+  2. The page of a mode (`help-mode-text`) in the insert state answers 14 lines and 4 rows of keys
+     (`logs/probe-page-1.log`, 07:56): it is no table of the keys of the state. The table is read by
+     `(editor/keymaps/keymap-all-keys)`.
+  3. In the normal state the byte was silent on main; it says `Unbound key: C-/` after the piece (M-2).
+  4. Two rows pin the page of `helpgrep` for `key-bind` to the record of main (`help-text-424` H-3,
+     `variable-page-425` V-8). The sentence of the manual and the sentence of the reference add two matches of
+     the word (9 on main, 11). They are cut in the two rows, and the count is read again without them: the
+     header is the record's only when exactly two lines were cut.
+  5. A file that is not on the disk: `find-file` of a name with no file opens a question, and the popup did not
+     open in the row of the four buffers. The three files of the rows are written before the client starts.
+  6. The rows of the reference RUN the lines of the `@example` of each entry (`test/unit/tlisp-reference-469.test.ts`,
+     `runEntry`): a line that binds a key is not put in an example of the reference. In the reference the line
+     of the init file is in the sentence (`@code`); in the manual it is an example, as the section "Custom Key
+     Bindings" shows its lines.
+  7. A script of edits typed a range of control bytes into a regular expression: raw NUL bytes came out, and the
+     tool of edits refused the file. It was removed by its exact name and written again, a control byte made by
+     its code; `GRADE/905/raw-bytes.sh` reads the bytes of every file the tab writes.
+  8. A probe was started once by hand, without `bun test` and without the private trio typed in front. Bun
+     refuses `test(` outside its runner ("Cannot use test outside of the test runner": measured on a file of
+     one line, in a private folder removed by its exact name), so nothing ran. The dates of the folder of the
+     configuration of the user were read (names and dates only): nothing of today.
+- **M-7 — two facts the spec says, measured in an editor of the process** (`logs/probe-facts-1.log`, 08:27): the
+  NAME `C-/`, three characters, handed to the handler in the insert state on a word, opens the popup (4 rows,
+  the keys `C-n`, `C-p`, `Tab`, `C-/`) and closes it — the option (b) of Q-1. A terminal of the editor sends 27
+  of the 31 control bytes to its program and nothing for four: `0x1C` (the way out of the state, taken by the
+  caller), `0x1D`, `0x1E` and `0x1F`.
+
+## Evidence (written once, at the end)
+
+The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not
+make is written `none`, with its reason in a clause.
