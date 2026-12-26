@@ -5673,18 +5673,29 @@ change nothing.
 The prompt completes over every tag the files the view scanned carry,
 the states first, and the list of the tags is under the input from the
 start, as for the filter: the prompt opens on the tags of the task and
-every tag is listed under them.  No row is under the cursor while the
-last word is a whole tag: @kbd{Tab} then adds the tag under the cursor
-as the next word, and Enter takes the words as typed.  While you type
-the last word, the list narrows.  The last word of the prompt alone is
-matched, fuzzy and case-insensitive; @kbd{Tab} puts the tag under the
-selection into the prompt in the place of that word, and Enter takes
-the tag under the selection, or the words as typed when no candidate
-is offered.  An empty prompt
-offers no candidate.  A word no file carries yet is a tag: a tag is
-made by writing it.  A @samp{#} typed before a word is dropped, a word
-given twice is written once, and the state tag stands first in the
-heading whatever the order typed.
+every tag is listed under them.  The whole list of tags is under the
+input while the input is empty: when you delete every character, the
+list is back.  No row is under the cursor while the list is whole ---
+when the last word is a whole tag, and while the input is empty.  While
+you type the last word, the list narrows.  The last word of the prompt
+alone is matched, fuzzy and case-insensitive; Enter takes the tag under
+the selection, or the words as typed when no row is under the cursor.
+
+A tag that already stands among the words is marked @samp{chosen} beside
+it in the list.  @kbd{Tab} toggles the tag under the cursor: a tag not
+chosen is put into the prompt, in the place of the word being typed or
+as the next word; a tag already chosen is taken out, wherever it stands,
+and the word being typed stays.  Enter does not take a tag out: with a
+row under the cursor it takes that tag into the words, and with no row
+it takes the words as typed.  Enter on an empty input writes nothing and
+closes the prompt.  A word no file carries yet is a tag: a tag is made
+by writing it.  A @samp{#} typed before a word is dropped, a word given
+twice is written once, and the state tag stands first in the heading
+whatever the order typed.
+
+The list ends with one more row, @samp{none}, which says
+@samp{remove every tag} beside it.  Taken like a tag, it clears every
+tag of the task; @samp{none} with other words is refused.
 
 Enter writes the tags to the line of the heading, and to that line
 alone: the indent, the marks and the text of the heading stay as they
@@ -5710,15 +5721,16 @@ file.  An answer that is already the tags of the heading writes
 nothing.  After the write the row shows its tags, and the task does not
 move: a task whose state changed stands with its new state.
 
-An answer with no state tag --- every tag taken off the task, or scope
-tags alone --- leaves the heading no task.  The editor asks once
+An answer with no state tag --- scope tags alone, or @samp{none} ---
+leaves the heading no task.  The editor asks once
 before it writes: @kbd{y} writes the answer and the row leaves the
 view; anything else changes nothing.  An answer with a word no tag can
 spell is refused with the word named, and the prompt opens again with
 the answer.
 
 The answers that were written are kept: @kbd{M-p} and @kbd{M-n} walk
-them in a later prompt.  An answer that wrote nothing is not kept: one
+them in a later prompt.  An answer that wrote nothing is not kept: an
+empty answer, one
 that was refused, one that was already the tags of the heading, one
 whose file refused the write, and one that was asked for and not
 confirmed.
@@ -5737,7 +5749,10 @@ marked rows are not shown.  @kbd{q} clears the marks with the view.
 
 With tasks marked, @kbd{t} asks their tags together, wherever the
 cursor stands: the prompt names their count and starts with the tags
-they share.  Enter writes that set to every marked task, so a tag a
+they share, or opens on an empty input with the whole list under it
+when they share none.  A tag that only some of them have is not marked
+chosen: @kbd{Tab} adds it to the set every marked task gets.  Enter
+writes that set to every marked task, so a tag a
 task had on its own is replaced.  Rows that a filter keeps out of the
 view are written too.  The marks are cleared after the write, and kept
 when the prompt is left.
