@@ -624,12 +624,13 @@ describe("#807 piece 2 — the completion at point", () => {
     expect(ev(editor, '(completion-at-point-modes-set (list "markdown"))')).toBeFalsy(); // nil, as the reference says
     expect(ev(editor, "(completion-at-point-modes)")).toEqual(["markdown"]);
     executeTlisp(editor, "(completion-at-point-delay-set 40)");
-    // in a buffer of markdown the popup offers the WORDS of the buffer: the line reads `alphabet alpha`, and the
-    // character typed makes `alpha`, which `alphabet` begins with
-    executeTlisp(editor, '(progn (buffer-replace-range 1 0 1 99 "alphabet alpha") (editor-set-mode "normal") (major-mode-set "markdown") (cursor-move 1 4) (editor-set-status "") (editor-set-mode "insert"))');
+    // in a buffer of markdown the popup offers the WORDS of the buffer: the line reads `alphabet alph`, and the
+    // character typed makes `alpha`, which `alphabet` begins with (the row reads what the popup offers)
+    executeTlisp(editor, '(progn (buffer-replace-range 1 0 1 99 "alphabet alph") (editor-set-mode "normal") (major-mode-set "markdown") (cursor-move 1 13) (editor-set-status "") (editor-set-mode "insert"))');
     await editor.handleKey("a");
     await sleep(400);
     expect(popup()).toBeTruthy(); // markdown is the only mode of the list now
+    expect((popup() as { rows: { text: string }[] }).rows.map((row) => row.text)).toEqual(["alphabet"]); // the word of the buffer, and no name of T-Lisp
     executeTlisp(editor, "(completion-at-point-delay-set 200)");
     executeTlisp(editor, `(completion-at-point-modes-set ${listOf(before as unknown[])})`);
     expect(ev(editor, "(completion-at-point-modes)")).toEqual(before);
