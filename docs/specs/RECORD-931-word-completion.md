@@ -280,8 +280,9 @@ Every log is under `GRADE/931/` (not committed). Each number is read from its lo
   run inside the tmax repo the github remote resolves`. `browse-git-github-remote` reads the `config` of the folder
   a linked worktree's `.git` names, which is not there. The same step failed in the sweep of #907 (71 passed, 1
   failed) and in those of the tab of #811, and #907 landed with it; this piece touches nothing of that function. The
-  playbook alone in this worktree and alone in a plain clone of main `1652d5ebd` whose origin is the GitHub URL:
-  (written when the run `a2` has ended).
+  **The playbook ALONE** (under the lock, 03:56:12 to 03:56:31): in this worktree **0 passed, 1 failed**, by that
+  step alone (`logs/a2-eval47-branch.log`); in a PLAIN clone of main `1652d5ebd` whose origin is the GitHub URL
+  **1 passed** (`logs/a2-eval47-main.log`). The first line of each log names its tree, its kind and its head.
 - **The 13 GONE** are names red in the baseline of `f87d1ea52` and green in the suite of the branch (rows of the
   real client, of the REPL and of the hscroll among them): a baseline is a measure under its own load, not a gate.
 - **The 33 red of the suite, by name:**
@@ -306,8 +307,21 @@ Every log is under `GRADE/931/` (not committed). Each number is read from its lo
     socket-drop fail-fast … on socket close, isConnected -> false …`. Two the compare could not match by its
     pattern on that tree, so their run alone was not made there: `#208 … a filter that throws … (attempt 2)` and
     `#807 piece 2 … the session: a stale C-/ closes the popup of its own frame …` (a row of the file that is this
-    piece's neighbour). On the branch, under the lock: (written when the run `a2` has ended); the two that were not
-    matched, alone on a copy of main `1652d5ebd`: (the same run).
+    piece's neighbour). **On the branch, each file ALONE, all eight GREEN** (`logs/a3-files.log`, 03:57 to 04:01,
+  the load 15 at the start and 7 at the end, no lock taken: eight files are not a heavy run):
+  `completion-at-point-client-807` 13 pass; `process-ops` 5; `remote-editor` 2; `markdown-tags-840` 52;
+  `reconnect-tui` 19; `definition-source-426-real` 2; `hscroll-497-client` 24; `repl-long-value-client-839` 4.
+  **The two that were not matched, ALONE on a copy of main `1652d5ebd`** (under the lock, `logs/a2-on-main.log`):
+  `completion-at-point-client-807` 13 pass and `process-ops` 5 pass. So each of the eleven is red inside the suite
+  under a load and green alone on both trees.
+- **A fault of the tab in the run under the lock.** `a2` was to run four steps under one take. It took the lock at
+  03:55:32 and **its first step ran NOTHING**: the inner script its launcher wrote named `/usr/bin/cat`, which is
+  not on this machine (`cat` is `/bin/cat`), and the step ended at once (`the files exit 2 … at 03:55:32`). The
+  take itself ended 0, the exit of its last line: read from ITS OWN line, the step had failed. The other three
+  steps stand (the two files on a copy of main; the playbook twice). The eight files were run then without the
+  lock, the load being low. The reader of the inner scripts (`probes/read-inner.sh`) read their variables and not
+  their programs: it reads every program named by its path now, and was seen to refuse the old text (`/usr/bin/cat:
+  NOT ON THIS MACHINE`) and to accept the corrected launcher.
 - **A fault of the tab, found by the chain.** `special-forms-428.test.ts` was in the list of forty of the handoff
   and among the twenty-two the tab set aside (M-8) as naming the popup at a point alone or the word otherwise. Two
   of its rows count what this piece adds. The tab had cut the list by a word the files name; a list of neighbours
@@ -329,11 +343,14 @@ make is written `none`, with its reason in a clause.
 - **Full unit suite:** once under the lock, on `0fab8f152` (2026-12-27, 00:58:52 to 01:48:43;
   `GRADE/931/landing/c1-suite.log`): 10,780 pass, 33 fail, 10 skip, 1 todo, 10,824 rows across 531 files in
   2,990 s. The 33 by name: 20 AS ON MAIN; 2 the piece's own rows, moved by `8813bd87b` and green alone after; 11
-  rows of the real client or of time, nine of them green alone on the tree of main (the compare), and (written when
-  the run `a2` has ended). Read in "The end".
+  rows of the real client or of time: red inside the suite under a load and green alone on both trees (nine on the
+  tree of main by the compare, two by `logs/a2-on-main.log`, the eight files on the branch by `logs/a3-files.log`).
+  Read in "The end".
 - **Sweep:** once under the lock, on `0fab8f152` (00:51:45 to 00:58:52; `landing/c1-sweep.log`): 71 passed, 1
-  failed. The failure is #344, red from any linked worktree; the playbook alone in a plain clone of main: (written
-  when the run `a2` has ended).
+  failed. The failure is #344, red from any linked worktree: the playbook alone in this worktree 0 passed, 1
+  failed (`logs/a2-eval47-branch.log`); alone in a plain clone of main, its origin at the GitHub URL, 1 passed
+  (`logs/a2-eval47-main.log`). The sweep left two files in the root of the worktree, written by playbooks at 00:56
+  (`daily/2026-12-27.md` and `test-markdown-full.tex`): never staged; removed at the clean by their exact names.
 - **Mutations:** **33 of 33 killed by rows** on `0fab8f152` (`logs/mutations-w1/`, 00:19:11 to 00:51:45; read
   again by `read-walk.ts`): every kill is a red row in a run that ended whole, with the bindings loaded and no
   timeout; the fewest rows that kill a mutant is 1, the most 31.
