@@ -191,6 +191,11 @@ const windowsShow = (ed: Editor): string[] => js(ed, "(mapcar (lambda (w) (nth 2
 /** The names the candidates of the prompt of the view answer for an input, through the table by its name. */
 const offered = (ed: Editor, text: string): unknown[] =>
   js(ed, `(mapcar (lambda (c) (hashmap-get c "value")) (editor/completion/completion-all-completions ${lit(text)} "markdown-datatable-view-table" nil))`) as unknown[];
+/** In the buffer NAME by buffer-switch ALONE, the cursor on LINE: no key of the view passed since the switch, so the state of the module is still that of the view before. */
+const bare = (ed: Editor, name: string, line: number): void => {
+  executeTlisp(ed, `(buffer-switch ${lit(name)})`);
+  executeTlisp(ed, `(cursor-move ${line} 0)`);
+};
 /** A key of the view in ANOTHER buffer of a view: the state follows the buffer (C-l is a key of the view that changes no row). */
 const turnTo = (ed: Editor, name: string): Promise<void> => {
   executeTlisp(ed, `(buffer-switch ${lit(name)})`);
@@ -883,6 +888,99 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     await press(ed, "Enter");
     expect(buffer(ed)).toBe(join(folder, "daily.md"));
     expect(cursorText(ed)).toBe(DAILY[0]!);
+  });
+
+  test("a key that opens a file, pressed at once after a switch by code, opens the file of the row the buffer SHOWS: Enter, Tab and Space follow the buffer themselves", async () => {
+    // one editor by key: after a split a turn redraws the view at the width of a half window and its rows wrap
+    const ready = async (): Promise<Editor> => {
+      const one = await editor();
+      defineAll(one);
+      openCode(one); // the default view: line 3 is note.md:2
+      openCode(one, "gtd"); // line 3 is daily.md:0: the state of the module is gtd's
+      return one;
+    };
+    const a = await ready();
+    bare(a, VIEW, 3);
+    await press(a, "Enter");
+    expect(buffer(a)).toBe(join(folder, "note.md"));
+    expect(cursorText(a)).toBe(NOTE[2]!);
+    const b = await ready();
+    bare(b, VIEW, 3);
+    await press(b, "Tab");
+    expect(windowsShow(b)).toEqual([VIEW, join(folder, "note.md")]);
+    expect(cursorText(b)).toBe(NOTE[2]!);
+    const c = await ready();
+    bare(c, VIEW, 3);
+    await press(c, " ");
+    expect(buffer(c)).toBe(VIEW);
+    expect(windowsShow(c)).toEqual([VIEW, join(folder, "note.md")]);
+    executeTlisp(c, "(window-next)");
+    expect(cursorText(c)).toBe(NOTE[2]!);
+  }, 90_000); // three editors: the bound of five seconds of bun is for one
+
+  test("a key that moves, pressed at once after a switch by code, moves among the rows the buffer SHOWS: j, k, Home and End follow the buffer themselves", async () => {
+    const ed = await editor();
+    defineAll(ed);
+    openCode(ed); // its last row is on line 8
+    openCode(ed, "gtd"); // its rows stand on lines 3, 4, 7, 8, 11: line 8 is a row here
+    bare(ed, VIEW, 8);
+    await press(ed, "j");
+    expect(cursorLine(ed)).toBe(8); // after the last row, the cursor stays
+    await press(ed, "k");
+    expect(cursorLine(ed)).toBe(7);
+    bare(ed, GTD_VIEW, 8); // and the other way: in gtd, line 8 is a row and j goes to 11
+    await press(ed, "j");
+    expect(cursorLine(ed)).toBe(11);
+    await turnTo(ed, VIEW);
+    await turnTo(ed, GTD_VIEW);
+    bare(ed, VIEW, 7);
+    await press(ed, "k");
+    expect(cursorLine(ed)).toBe(6); // in gtd, line 7 is the first line of a row: k would go to 4
+    await turnTo(ed, GTD_VIEW);
+    bare(ed, VIEW, 5);
+    await press(ed, "Home");
+    expect(cursorLine(ed)).toBe(2);
+    await press(ed, "End");
+    expect(cursorLine(ed)).toBe(8);
+  });
+
+  test("a key that changes the state or draws, pressed at once after a switch by code, works on the view the buffer SHOWS: x, X, t, the filter, g and q follow the buffer themselves", async () => {
+    const ed = await editor();
+    defineAll(ed);
+    openCode(ed); // line 3 is note.md:2, of the tags todo and learning
+    openCode(ed, "gtd");
+    bare(ed, VIEW, 3);
+    await press(ed, "x");
+    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([[join(folder, "note.md"), 2]]);
+    expect(shown(ed)[0]).toBe("Marked: 1 row");
+    bare(ed, GTD_VIEW, 3);
+    await turnTo(ed, VIEW); // the cursor is on the first line of the buffer after the turn
+    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([[join(folder, "note.md"), 2]]); // the mark stayed in its view
+    executeTlisp(ed, `(cursor-move ${lineOfTask(ed, "note.md", 2)} 0)`); // as the view is drawn with its line of the marks
+    await press(ed, "X");
+    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([]);
+    await turnTo(ed, GTD_VIEW);
+    bare(ed, VIEW, 3);
+    await press(ed, "t");
+    expect(promptOpen(ed)).toBe(true);
+    expect(input(ed)).toBe("todo learning");
+    await press(ed, "Escape");
+    await turnTo(ed, GTD_VIEW);
+    bare(ed, VIEW, 3);
+    await press(ed, "/");
+    await type(ed, "todo");
+    await press(ed, "Enter");
+    expect(shown(ed)[0]).toBe("Filter: todo (2 of 7 tasks)");
+    await press(ed, "\\");
+    await turnTo(ed, GTD_VIEW);
+    bare(ed, VIEW, 3);
+    await press(ed, "g");
+    expect(shown(ed)[0]).toBe(`Datatable: ${folder} (7 tasks)`);
+    expect(namedByView(ed)).toEqual(pairs(DEFAULT_ORDER));
+    await press(ed, "q");
+    expect(buffers(ed)).not.toContain(VIEW);
+    expect(buffer(ed)).toBe("*scratch*");
+    expect(buffers(ed)).toContain(GTD_VIEW); // the other view stays
   });
 
   test("the filter of one view stands in that view alone", async () => {
