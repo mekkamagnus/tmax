@@ -4097,15 +4097,13 @@ keys the mode binds after it: in a Markdown buffer ‘,’ lists ‘b’
 7.7 Completion at Point
 =======================
 
-While you type in insert mode, the editor can complete the symbol before
-the cursor against the names of the editor itself (its functions, its
-commands and the exports of its modules), in the popup at a point, drawn
-the way the which-key popup is: ‘C-/’ opens the popup for the symbol
-before the cursor (‘completion-at-point’), and pressing ‘C-/’ again
-closes it.  ‘Tab’ puts the row selected into the buffer in the place of
-the symbol; ‘C-n’ and ‘C-p’ move the selection (the window of ten rows
-scrolls when the selection leaves it); any other key closes the popup
-before it runs.
+While you type in insert mode, the editor can complete the word before
+the cursor in the popup at a point, drawn the way the which-key popup
+is: ‘C-/’ opens the popup for the symbol before the cursor
+(‘completion-at-point’), and pressing ‘C-/’ again closes it.  ‘Tab’ puts
+the row selected into the buffer in the place of the word; ‘C-n’ and
+‘C-p’ move the selection (the window of ten rows scrolls when the
+selection leaves it); any other key closes the popup before it runs.
 
    A terminal sends one control byte for ‘C-/’, so the key needs no
 setting of the terminal.  Before it the popup was opened by ‘M-/’, which
@@ -4113,10 +4111,25 @@ types a character instead on the keyboards of Apple (on an iPad in
 Blink, the division sign).  A line of the init file gives that key back:
      (key-bind "M-/" "(completion-at-point)" "insert")
 
-   The names that begin with the typed symbol come first, then the ones
-that hold it somewhere else; both groups are in alphabetical order.  The
-second column of a row is the first line of the documentation of the
-function, and a last row says how many rows do not fit.
+   What the popup offers depends on the buffer.  In a buffer of T-Lisp
+-- a file of T-Lisp, ‘*scratch*’ and the prompt of the REPL -- it offers
+the names of the editor itself.  The names that begin with the typed
+symbol come first, then the ones that hold it somewhere else; both
+groups are in alphabetical order.  The second column of a row is the
+first line of the documentation of the function, and a last row says how
+many rows do not fit.
+
+   In every other buffer -- a file of Markdown, a note, a file of text
+-- the popup offers the words that are already written in the buffer, as
+the list form of the dynamic abbreviation of Emacs does: the words that
+begin with the one being typed, whatever their case, and are longer than
+it, each once in the order of the buffer from its first line down, shown
+as it is written the first time.  A word is a run of letters, digits and
+‘_’; a hyphen, a point, a slash and the marks of Markdown end a word.  A
+word that holds the typed one in its middle is not offered, a word that
+is nowhere else in the buffer offers nothing, and the status line says
+so.  The other buffers of the session are not read.  So ‘tma’ offers
+‘tMax’ in a buffer that holds ‘tMax’.
 
    The popup opens by itself too: after a character is inserted, a short
 pause (200 milliseconds, as corfu does it;
@@ -4131,24 +4144,30 @@ arms only in a buffer whose major mode is in the list
 ‘tlisp-repl-mode’: a buffer of T-Lisp and the prompt of the REPL;
 ‘completion-at-point-modes-set’ sets it).
 
-   The names offered are the names of the editor itself -- its
-functions, its commands and the exports of its modules -- AND the names
-you define in the session: a ‘defvar’ or a ‘defmacro’ typed at the
-prompt of the REPL, run by ‘eval-buffer’ or ‘eval-defun’, or by your
-init file, is offered as soon as it is defined, with no command to
-refresh anything (‘session-defined-names’ answers them).  A name defined
-again shows its new documentation.
+   The names offered in a buffer of T-Lisp are the names of the editor
+itself -- its functions, its commands and the exports of its modules --
+AND the names you define in the session: a ‘defvar’ or a ‘defmacro’
+typed at the prompt of the REPL, run by ‘eval-buffer’ or ‘eval-defun’,
+or by your init file, is offered as soon as it is defined, with no
+command to refresh anything (‘session-defined-names’ answers them).  A
+name defined again shows its new documentation.
 
-   The sources of the names are pluggable:
-‘completion-at-point-functions’ answers the list of the functions that
-are asked for the symbol (the first that answers wins), and
-‘completion-at-point-sources-set’ sets it.  Each source is asked with
-the start, the end and the text of the symbol and answers a list of the
-three: the start, the end and the table of the candidates, or nothing.
-The default source is the table of ‘completion-at-point-table’: the
-callables of the editor and the names of the session, in one
-alphabetical order, cached by the generation of the registry and by the
-names of the session.
+   The sources are pluggable: ‘completion-at-point-functions’ answers
+the list of the functions that are asked for the word (the first that
+answers wins), and ‘completion-at-point-sources-set’ sets it.  Each
+source is asked with the start, the end and the text of the word and
+answers a list of the three: the start, the end and the table, or
+nothing.  As built the list names two.  ‘cap-source-words’ answers
+nothing in a buffer of T-Lisp and the words of the buffer in every other
+one.  ‘cap-source-callables’ answers the table of
+‘completion-at-point-table’: the callables of the editor and the names
+of the session, in one alphabetical order, cached by the generation of
+the registry and by the names of the session.  A table that is a list
+holds candidates, and the command matches them with the word; a table
+that is a hashmap with the key ‘candidates’ was matched by its source,
+and the command shows its candidates in their order (the source of the
+words is written with ‘string-match-unique’, which reads the distinct
+matches of a pattern in one pass).
 
 
 File: tmax.info,  Node: Operators and Text Objects,  Next: Search and Replace,  Prev: Key Bindings,  Up: Top
@@ -6773,6 +6792,7 @@ Index
 * which-key <1>:                         Minor Modes.        (line   10)
 * which-key <2>:                         Key Bindings.       (line 2005)
 * wiki links:                            Markdown.           (line  215)
+* word completion:                       Key Bindings.       (line 2017)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -6808,24 +6828,24 @@ Node: The Prompt Buffer of a Program82963
 Node: Pages of Help86334
 Node: Minor Modes100151
 Node: Key Bindings101252
-Node: Operators and Text Objects213737
-Node: Search and Replace216059
-Node: Kill Ring217653
-Node: Buffer Management219424
-Node: Dired222284
-Node: Markdown228861
-Node: The Markdown Datatable260826
-Node: The filter of the view268923
-Node: The edit of the tags272154
-Node: The marks of the view276107
-Node: The refile277602
-Node: The ADW View283225
-Node: Configuration290136
-Node: Plugin System297883
-Node: Frontends300083
-Node: Troubleshooting302157
-Node: Command Reference304626
-Node: Index311240
+Node: Operators and Text Objects215075
+Node: Search and Replace217397
+Node: Kill Ring218991
+Node: Buffer Management220762
+Node: Dired223622
+Node: Markdown230199
+Node: The Markdown Datatable262164
+Node: The filter of the view270261
+Node: The edit of the tags273492
+Node: The marks of the view277445
+Node: The refile278940
+Node: The ADW View284563
+Node: Configuration291474
+Node: Plugin System299221
+Node: Frontends301421
+Node: Troubleshooting303495
+Node: Command Reference305964
+Node: Index312578
 
 End Tag Table
 
