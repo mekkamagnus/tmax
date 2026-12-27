@@ -519,6 +519,10 @@ describe("#447 (M3): the patterns are run on every docstring and their matches a
       ["markdown-find-code-block", "a function of the markdown mode: (start end lang), or nil"],
       ["project-root", "the root of the project, for a configuration that reads it"],
       ["replace-string", "the number of replacements, for a configuration that counts them"],
+      // SPEC-870: the three commands around occur return their number to a call from T-Lisp (the issue asks it of how-many)
+      ["how-many", "the number of the matches, for a configuration that counts them"],
+      ["flush-lines", "the number of the lines deleted, for a configuration that counts them"],
+      ["keep-lines", "the number of the lines deleted, for a configuration that counts them"],
       // functions of the markdown mode: their commands call them for what they give (round 1 of the repair of RFC-054)
       ["markdown-link-at-point", "the URL at the cursor, or nil: the commands of the links call it"],
       ["markdown-wiki-link-at-point", "the target of a wiki link, or nil: the commands of the links and of the knowledge call it"],
