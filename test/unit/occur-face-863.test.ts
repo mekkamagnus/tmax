@@ -1,0 +1,508 @@
+/**
+ * @file occur-face-863.test.ts
+ * @description The row engine (SPEC-863), piece 2: occur is a FACE on the engine — its finder makes records, the
+ * engine lists them, jumps, marks and takes the keys over.
+ *
+ * The rows drive an editor of the process, each key by the name the key handler gives it (`handleKey`): `Enter`,
+ * never `RET`; the space bar is one blank.
+ *
+ * THE LINE FORMAT of a row of occur (C-15): the indent of 2 cells, the name of the buffer searched in 15 cells
+ * with its colon, the number of its line right-aligned in 6 cells with its colon, then its text — the text on
+ * column 25 (the 26th cell). `rowOf` below builds it for a row; nothing else in the file builds a row.
+ *
+ * The content of the buffer searched has five lines; three hold the pattern `TARGET`, each with its first match
+ * on another column:
+ *
+ *   0  alpha TARGET one            the first match on column 6
+ *   1  beta
+ *   2  TARGET two TARGET three     the first match on column 0; a line that matches twice is ONE row
+ *   3  gamma
+ *   4  last TARGET                 the first match on column 5
+ *
+ * The rows are written before the face is built and are seen RED on main `c27dfe93e` (the record names them).
+ */
+
+import { afterEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createEditorFixture, executeTlisp, type EditorFixture } from "../helpers/editor-fixture.ts";
+
+type Editor = EditorFixture["editor"];
+const HERE = dirname(fileURLToPath(import.meta.url));
+const R = "editor/commands/rows";
+const O = "editor/commands/occur";
+const LIST = "*Occur*";
+const SRC = join(HERE, "..", "..", "src", "tlisp", "core", "commands");
+
+/** A form evaluated in the global scope; its answer as a plain value (nil is null, a list an array, a hashmap an object), or the words of its error. */
+const ev = (ed: Editor, form: string): unknown => {
+  const r = ed.getInterpreter().execute(form) as { _tag: "Left" | "Right"; left?: { message: string }; right?: { type: string; value?: unknown } };
+  if (r._tag === "Left") return `ERROR ${r.left?.message}`;
+  const plain = (v: unknown): unknown => {
+    if (v === null || v === undefined || typeof v !== "object") return v;
+    const x = v as { type?: string; value?: unknown };
+    if (x.type === "list" && Array.isArray(x.value)) return x.value.map(plain);
+    if (x.type === "hashmap" && x.value instanceof Map) return Object.fromEntries([...x.value.entries()].map(([k, w]) => [k, plain(w)]));
+    if (x.type === "nil") return null;
+    if ("value" in x) return x.value;
+    return v;
+  };
+  return plain(r.right);
+};
+const str = (ed: Editor, form: string): string => String(ev(ed, form));
+const num = (ed: Editor, form: string): number => Number(ev(ed, form));
+
+const LINES = ["alpha TARGET one", "beta", "TARGET two TARGET three", "gamma", "last TARGET"];
+const NL = String.fromCharCode(10);
+const SOURCE = LINES.join(NL);
+
+/** The line of a row of the list of the buffer NAME whose record is the line LINE (from 0) of the buffer and whose text is TEXT. */
+const rowOf = (name: string, line: number, text: string): string =>
+  "  ".concat(`${name}:`.padEnd(15), " ", `${line + 1}:`.padStart(6), " ", text);
+
+/** The lines of the buffer that is current. */
+const linesOf = (ed: Editor): string[] => {
+  const count = num(ed, "(buffer-line-count)");
+  return Array.from({ length: count }, (_, i) => str(ed, `(buffer-line ${i})`));
+};
+
+/** The prompt that is open, or null when none is. */
+const prompt = (ed: Editor): { prompt: string; input: string } | null => {
+  const view = ed.getEditorState().minibufferView as unknown as { prompt?: string; input?: string } | undefined;
+  return view === undefined ? null : { prompt: view.prompt ?? "", input: view.input ?? "" };
+};
+
+/** `SPC s o`: the door of occur. */
+const door = async (ed: Editor): Promise<void> => {
+  await ed.handleKey(" ");
+  await ed.handleKey("s");
+  await ed.handleKey("o");
+};
+/** Type TEXT at the prompt that is open, then Enter. */
+const answer = async (ed: Editor, text: string): Promise<void> => {
+  for (const ch of text) await ed.handleKey(ch);
+  await ed.handleKey("Enter");
+};
+/** The body of the function NAME of the module FILE: from its defun to the next blank line. */
+const bodyOf = (file: string, name: string): string => {
+  const source = readFileSync(join(SRC, file), "utf8");
+  const at = source.indexOf(`(defun ${name} `);
+  if (at < 0) throw new Error(`${file} holds no defun ${name}`);
+  return source.slice(at, source.indexOf("\n\n", at));
+};
+
+let fixture: EditorFixture | undefined;
+afterEach(() => { fixture?.dispose(); fixture = undefined; });
+
+/** An editor on CONTENT, the name of its buffer, and the listing of TARGET (by the command, as a config calls it). */
+async function listed(content = SOURCE): Promise<{ ed: Editor; source: string }> {
+  fixture = await createEditorFixture({ initialContent: content });
+  const ed = fixture.editor;
+  const source = str(ed, "(buffer-current)");
+  executeTlisp(ed, '(occur "TARGET")');
+  return { ed, source };
+}
+
+/** The twenty-two keys of the list and the one command each is bound to (the commands of the engine as they stand; `g` and `?` are occur's own). */
+const KEYS: ReadonlyArray<readonly [string, string]> = [
+  ["Enter", `${R}/rows-jump`],
+  ["Tab", `${R}/rows-display-other-window`],
+  [" ", `${R}/rows-show`],
+  ["j", `${R}/rows-next-row`],
+  ["k", `${R}/rows-previous-row`],
+  ["n", `${R}/rows-next-row`],
+  ["N", `${R}/rows-previous-row`],
+  ["q", `${R}/rows-close`],
+  ["g", `${O}/occur-refresh`],
+  ["l", `${R}/rows-recentre`],
+  ["x", `${R}/rows-mark`],
+  ["X", `${R}/rows-unmark`],
+  ["C-d", `${R}/rows-half-page-down`],
+  ["C-u", `${R}/rows-half-page-up`],
+  ["C-f", `${R}/rows-page-right`],
+  ["C-b", `${R}/rows-page-left`],
+  ["H", `${R}/rows-first-column`],
+  ["L", `${R}/rows-last-column`],
+  ["Home", `${R}/rows-first-row`],
+  ["End", `${R}/rows-last-row`],
+  ["G", `${R}/rows-last-row`],
+  ["?", `${O}/occur-help`],
+];
+
+describe("SPEC-863 piece 2: occur is a face on the engine of the rows", () => {
+  // ── C-13: the door ─────────────────────────────────────────────────────────────────────────────────────────
+
+  test("C-13 SPC s o opens the prompt of occur in the minibuffer: its text, the history of occur; no error stands", async () => {
+    fixture = await createEditorFixture({ initialContent: SOURCE });
+    const ed = fixture.editor;
+    expect(str(ed, '(editor/keymaps/key-binding-resolve "SPC s o")')).toContain("occur-prompt"); // the witness: the key is the door of occur
+    await door(ed);
+    expect([str(ed, "(editor-mode)"), str(ed, "(editor-status)"), prompt(ed), str(ed, '(hashmap-get (minibuffer-state-get) "history")')])
+      .toEqual(["mx", "", { prompt: "Occur: ", input: "" }, "occur-history"]);
+  });
+
+  test("C-13 Enter on a pattern typed at the prompt lists the lines of the buffer that match: the list the command makes", async () => {
+    fixture = await createEditorFixture({ initialContent: SOURCE });
+    const ed = fixture.editor;
+    const source = str(ed, "(buffer-current)");
+    await door(ed);
+    await answer(ed, "TARGET");
+    expect([str(ed, "(buffer-current)"), str(ed, "(editor-mode)"), num(ed, "(cursor-line)")]).toEqual([LIST, "normal", 1]);
+    expect(linesOf(ed)).toEqual([`3 matches for "TARGET" in ${source}:`, rowOf(source, 0, LINES[0]!), rowOf(source, 2, LINES[2]!), rowOf(source, 4, LINES[4]!)]);
+  });
+
+  test("C-13 the prompt of occur comes with the last pattern of the search in it, and Enter lists that pattern", async () => {
+    fixture = await createEditorFixture({ initialContent: SOURCE });
+    const ed = fixture.editor;
+    await ed.handleKey("/");
+    await answer(ed, "beta");
+    expect(str(ed, "(search-pattern-get)")).toBe("beta"); // the witness: the search holds its pattern
+    await door(ed);
+    expect(prompt(ed)).toEqual({ prompt: "Occur: ", input: "beta" });
+    await ed.handleKey("Enter");
+    expect([str(ed, "(buffer-current)"), linesOf(ed), str(ed, "(editor-status)")])
+      .toEqual([LIST, ['1 matches for "beta" in ' + source + ':', rowOf(source, 1, "beta")], "1 matches"]);
+  });
+
+  // ── C-14: the finder makes records, and the engine takes them ─────────────────────────────────────────────
+
+  test("C-14 the finder makes ONE record by line that holds a match: the buffer searched, the line from 0, the column of the FIRST match from 0, the text; in the order of the buffer", async () => {
+    const { ed, source } = await listed();
+    const records = (ev(ed, `(${R}/rows-rows "${LIST}")`) as unknown[][]).map((row) => row![2]);
+    expect(records).toEqual([
+      { target: source, line: 0, col: 6, text: "alpha TARGET one" },
+      { target: source, line: 2, col: 0, text: "TARGET two TARGET three" },
+      { target: source, line: 4, col: 5, text: "last TARGET" },
+    ]);
+  });
+
+  test("C-14 *Occur* is a list of the engine: its rows are the records, and a key reads the record of the row under the cursor, never the text of the list", async () => {
+    const { ed, source } = await listed();
+    expect(ev(ed, `(${R}/rows-list)`)).not.toBe(null); // the witness: the buffer current is a list of the engine
+    expect([num(ed, `(length (${R}/rows-rows "${LIST}")`), ev(ed, `(${R}/rows-record "${LIST}")`)])
+      .toEqual([3, { target: source, line: 0, col: 6, text: "alpha TARGET one" }]);
+    executeTlisp(ed, "(cursor-move 2 0)");
+    expect((ev(ed, `(${R}/rows-record "${LIST}")`) as Record<string, unknown>)["line"]).toBe(2);
+  });
+
+  test("C-14 occur holds no copy of what the engine owns: the names main had for the finding of the lines and the clearing of the buffer are gone, and no key reads a number out of the text of the list", () => {
+    const source = readFileSync(join(SRC, "occur.tlisp"), "utf8");
+    const defined = [...source.matchAll(/^\(defun ([a-z0-9-]+)/gm)].map((m) => m[1]);
+    expect(defined.filter((n) => n!.startsWith("occur--"))).toEqual([]); // occur--matching-lines, occur--clear-buffer on main
+    expect(source).not.toMatch(/string-match/); // the number of a row was read back out of its text
+    expect(source).not.toContain("buffer-insert-at-position"); // the rows were written by occur
+    expect(source).not.toContain("keymap-all-keys"); // the take-over of the keys is the engine's
+    expect(defined).toContain("occur-ensure-keymap"); // the keymap of the face is its own
+  });
+
+  test("C-14 occur-jump is one step: the guard of its buffer and ONE call of the jump of the engine", async () => {
+    const { ed, source } = await listed();
+    const jump = bodyOf("occur.tlisp", "occur-jump");
+    expect(jump.match(new RegExp(`${R}/rows-jump`, "g"))?.length).toBe(1);
+    expect(jump).not.toContain("match-string"); // the line was parsed on main
+    executeTlisp(ed, "(occur-jump)");
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line"), num(ed, "(cursor-column)")]).toEqual([source, 0, 6]);
+    executeTlisp(ed, "(occur-jump)"); // outside the list: nothing opens
+    expect([str(ed, "(buffer-current)"), str(ed, "(editor-status)")]).toEqual([source, "Not in the occur list"]);
+  });
+
+  // ── C-15: the line format ──────────────────────────────────────────────────────────────────────────────────
+
+  test("C-15 each row is the line format with the band of the number of the line: the buffer in 15 cells with its colon, the number right-aligned in 6 with its colon, the text on column 25; the first line names the count, the pattern and the buffer", async () => {
+    const { ed, source } = await listed();
+    const page = linesOf(ed);
+    expect(page).toEqual([
+      `3 matches for "TARGET" in ${source}:`,
+      rowOf(source, 0, LINES[0]!),
+      rowOf(source, 2, LINES[2]!),
+      rowOf(source, 4, LINES[4]!),
+    ]);
+    for (const line of page.slice(1)) expect(LINES, line).toContain(line.slice(25)); // the text begins at column 25, whole
+    for (const line of page.slice(1)) expect(line.slice(0, 2), line).toBe("  "); // the indent
+    expect(str(ed, "(editor-status)")).toBe("3 matches");
+  });
+
+  test("C-15 the name of the buffer is cut at a character boundary in its band, and the text stands on the same column with a long name and with a number of four digits", async () => {
+    fixture = await createEditorFixture({ initialContent: "" });
+    const ed = fixture.editor;
+    const long = Array.from({ length: 1233 }, (_, i) => `line ${i + 1}`).join(NL);
+    executeTlisp(ed, `(buffer-insert-at-position 0 0 ${JSON.stringify(`TARGET first\n${long}\nTARGET the last\n`)})`);
+    executeTlisp(ed, '(progn (buffer-rename "a-name-longer-than-the-band-of-the-file.txt") t)');
+    executeTlisp(ed, '(occur "TARGET")');
+    const page = linesOf(ed);
+    expect(page).toEqual([
+      '2 matches for "TARGET" in a-name-longer-than-the-band-of-the-file.txt:',
+      "  a-name-longer-than:     1: TARGET first",
+      "  a-name-longer-than:  1235: TARGET the last",
+    ]);
+  });
+
+  test("C-15 a text longer than its room wraps under its column and is ONE row to the keys: Enter on a line of its wrap goes to its record", async () => {
+    const long = Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ");
+    const { ed, source } = await listed([long, "beta TARGET", "gamma"].join(NL));
+    const page = linesOf(ed);
+    const first = page.findIndex((line) => line.includes("word0"));
+    const last = page.findIndex((line) => line.includes("word29"));
+    expect(first).toBe(1);
+    expect(last).toBeGreaterThan(first + 1); // the witness: the row takes several lines
+    for (const line of page.slice(first + 1, last + 1)) expect(line.length - line.trimStart().length, line).toBe(25); // indented under the title column
+    expect(num(ed, `(length (${R}/rows-rows "${LIST}")`)).toBe(2);
+    executeTlisp(ed, `(cursor-move ${first + 1} 0)`); // a line of the wrap
+    expect((ev(ed, `(${R}/rows-record "${LIST}")`) as Record<string, unknown>)["line"]).toBe(0);
+    await ed.handleKey("Enter");
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line"), num(ed, "(cursor-column)")]).toEqual([source, 0, 0]);
+  });
+
+  test("C-15 the band of the number is the engine's, as the band of the state and the band of the file are", async () => {
+    const { ed } = await listed();
+    expect(ev(ed, `(${R}/rows-line-band (hashmap "line" 4))`)).toEqual(["line", "    5:", 6]);
+    expect(ev(ed, `(${R}/rows-line-band (hashmap "line" 1234))`)).toEqual(["line", "  1235:", 6]);
+    expect(ev(ed, `(${R}/rows-line-band (hashmap "line" 123456))`)).toEqual(["line", "1234567:", 7]); // wider than its band: never cut
+    expect(ev(ed, `(${R}/rows-line-band (hashmap))`)).toBe(null);
+    expect(ev(ed, `(${R}/rows-row-lines (list (${R}/rows-file-band "test") (${R}/rows-line-band (hashmap "line" 4))) "text" (list) 60 nil)`)).toEqual(["  test:                5: text"]);
+  });
+
+  test("C-15 when no line matches, the first line says so with the count, the status line says the pattern was not found, and the cursor stands on that line", async () => {
+    fixture = await createEditorFixture({ initialContent: SOURCE });
+    const ed = fixture.editor;
+    const source = str(ed, "(buffer-current)");
+    executeTlisp(ed, '(occur "NOTHING")');
+    expect([linesOf(ed), num(ed, "(cursor-line"), str(ed, "(editor-status)")]).toEqual([[`0 matches for "NOTHING" in ${source}:`], 0, "Pattern 'NOTHING' not found"]);
+  });
+
+  // ── C-16: the three jumps ──────────────────────────────────────────────────────────────────────────────────
+
+  test("C-16 Enter lands in the buffer searched on the line AND ON THE COLUMN of the match, for each row", async () => {
+    const { ed, source } = await listed();
+    const landed = async (): Promise<unknown[]> => {
+      await ed.handleKey("Enter");
+      const at = [str(ed, "(buffer-current)"), num(ed, "(cursor-line"), num(ed, "(cursor-column")];
+      executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(LIST)})`);
+      return at;
+    };
+    expect(await landed()).toEqual([source, 0, 6]);
+    await ed.handleKey("j");
+    expect(await landed()).toEqual([source, 2, 0]);
+    await ed.handleKey("j");
+    expect(await landed()).toEqual([source, 4, 5]);
+  });
+
+  test("C-16 on the first line of the list, which is no row, Enter, Tab and the space bar say so and open nothing", async () => {
+    const { ed } = await listed();
+    executeTlisp(ed, "(cursor-move 0 0)");
+    for (const key of ["Enter", "Tab", " "]) {
+      await ed.handleKey(key);
+      expect([str(ed, "(buffer-current)"), num(ed, "(window-count)"), str(ed, "(editor-status)")], key).toEqual([LIST, 1, "No row on this line"]);
+    }
+  });
+
+  test("C-16 Tab shows the place of the match in the OTHER window and goes there: the list stays open in its window, drawn again for the width of that window", async () => {
+    const long = Array.from({ length: 30 }, (_, i) => `word${i}`).join(" ");
+    const { ed, source } = await listed([long, "beta TARGET", "gamma"].join(NL));
+    const rowsBefore = num(ed, `(length (${R}/rows-rows "${LIST}")`);
+    const linesBefore = num(ed, "(buffer-line-count)");
+    const widthBefore = num(ed, "(window-text-width)");
+    await ed.handleKey("j"); // the second row: TARGET beta (line 1, column 0)
+    await ed.handleKey("Tab");
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line"), num(ed, "(cursor-column"), num(ed, "(window-count)")]).toEqual([source, 1, 0, 2]); // the witness: two windows, the source is current
+    executeTlisp(ed, "(window-prev)");
+    const widthAfter = num(ed, "(window-text-width)");
+    expect([str(ed, "(buffer-current)"), num(ed, `(length (${R}/rows-rows "${LIST}")`)]).toEqual([LIST, rowsBefore]);
+    expect(widthAfter).toBeLessThan(widthBefore); // the witness: the window of the list is narrower
+    expect(num(ed, "(buffer-line-count)")).toBeGreaterThan(linesBefore); // its rows were drawn again for it
+    expect(str(ed, "(buffer-line 1)").slice(0, 25)).toBe(rowOf(source, 0, "").slice(0, 25));
+  });
+
+  test("C-16 the space bar shows the place of the match in the other window WITHOUT going there: the cursor stays in the list, on its row", async () => {
+    const { ed, source } = await listed();
+    await ed.handleKey("j");
+    await ed.handleKey("j"); // the third row: last TARGET (line 4, column 5)
+    expect(num(ed, "(cursor-line)")).toBe(3);
+    await ed.handleKey(" ");
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), num(ed, "(window-count)"), num(ed, "(window-current)")]).toEqual([LIST, 3, 2, 0]);
+    executeTlisp(ed, "(window-prev)"); // to the other window
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line"), num(ed, "(cursor-column)")]).toEqual([source, 4, 5]);
+  });
+
+  // ── C-17: a mode of its own ────────────────────────────────────────────────────────────────────────────────
+
+  test("C-17 *Occur* is in the major mode occur, with a keymap of its own built once for its buffer", async () => {
+    const { ed, source } = await listed();
+    expect(str(ed, "(major-mode-get)")).toBe("occur");
+    const kmap = ev(ed, `(editor/keymaps/buffer-keymap "${LIST}")`);
+    expect(kmap).not.toBe(null); // the witness: the buffer has its keymap
+    executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(source)})`);
+    expect([str(ed, "(major-mode-get)"), ev(ed, `(editor/keymaps/buffer-keymap ${JSON.stringify(source)})`)]).toEqual(["fundamental", null]);
+    executeTlisp(ed, '(occur "beta")');
+    expect(ev(ed, `(editor/keymaps/buffer-keymap "${LIST}")`)).toEqual(kmap); // what it holds did not change
+  });
+
+  test("C-17 each of the twenty-two keys of the list is bound, under the name the key handler gives it, to ONE command", async () => {
+    const { ed } = await listed();
+    const keys = (ev(ed, `(${O}/occur-keys)`) as string[][]).map(([key]) => key);
+    expect(keys).toEqual(KEYS.map(([key]) => key));
+    expect(new Set(keys).size).toBe(KEYS.length);
+    for (const [key, command] of KEYS) {
+      expect(ev(ed, `(editor/keymaps/keymap-ref (editor/keymaps/buffer-keymap "${LIST}") ${JSON.stringify(key)})`), `keymap ${JSON.stringify(key)}`).toBe(`(${command})`);
+      expect((ev(ed, `(editor/keymaps/key-binding-resolve ${JSON.stringify(key)})`) as unknown[] | null)?.[3], `resolve ${JSON.stringify(key)}`).toBe(`(${command})`);
+    }
+  });
+
+  test("C-17 every other key the lookup would hold in the buffer answers that it is no key of the list", async () => {
+    const { ed } = await listed();
+    const own = new Set(["SPC", ...KEYS.map(([key]) => key)]);
+    const all = (ev(ed, "(editor/keymaps/keymap-all-keys)") as string[]).filter((key) => !key.includes(" "));
+    const others = ["i", "d", "v", "r", "u", "z", "m", "C-o", "C-t", ";", "'", "/", "0"].filter((key) => all.includes(key) && !own.has(key));
+    expect(others.length).toBeGreaterThanOrEqual(8); // the witness: the sample is of the keys the lookup holds
+    for (const key of others) {
+      expect(ev(ed, `(editor/keymaps/keymap-ref (editor/keymaps/buffer-keymap "${LIST}") ${JSON.stringify(key)})`), key).toBe(`(${R}/rows-not-a-key)`);
+    }
+  });
+
+  test("C-17 no key of the normal state fires in the list: i enters no insert state, d deletes nothing, v no visual state, and each says it is no key of the list", async () => {
+    const { ed } = await listed();
+    const before = linesOf(ed).join(NL);
+    for (const key of ["i", "d", "v", "r", "u"]) {
+      await ed.handleKey(key);
+      expect([str(ed, "(editor-mode)"), linesOf(ed).join(NL), str(ed, "(buffer-current)")], key).toEqual(["normal", before, LIST]);
+      expect(str(ed, "(editor-status)"), key).toBe("Not a key of this list: ? shows its keys");
+    }
+    await ed.handleKey("x");
+    expect(linesOf(ed).join(NL)).not.toBe(before); // x is a key of the list (the mark): the witness that keys arrive
+  });
+
+  test("C-17 q closes the list and begins no macro (#944): the buffer of the list is gone and the buffer searched is shown", async () => {
+    const { ed, source } = await listed();
+    await ed.handleKey("q");
+    expect([str(ed, "(buffer-current)"), ev(ed, "(buffer-list)"), str(ed, "(editor-mode)")]).toEqual([source, expect.not.arrayContaining([LIST]), "normal"]);
+    expect(str(ed, "(editor-status)")).toBe("");
+  });
+
+  // ── C-18: q ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  test("C-18 q gives the buffer the user came from back BY ITS IDENTITY, with its cursor where it was; the status line is cleared", async () => {
+    const { ed, source } = await listed();
+    executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(source)})`);
+    executeTlisp(ed, "(cursor-move 3 2)");
+    executeTlisp(ed, '(occur "TARGET")');
+    await ed.handleKey("j");
+    expect(str(ed, "(editor-status)")).toBe("3 matches"); // the witness: a message of the list stands
+    await ed.handleKey("q");
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line"), num(ed, "(cursor-column"), str(ed, "(editor-status)"), ev(ed, "(buffer-list)")])
+      .toEqual([source, 3, 2, "", expect.not.arrayContaining([LIST])]);
+  });
+
+  test("C-18 when the buffer the user came from is gone, q shows *scratch*", async () => {
+    const { ed, source } = await listed();
+    executeTlisp(ed, `(progn (buffer-kill ${JSON.stringify(source)}) t)`);
+    executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(LIST)})`);
+    await ed.handleKey("q");
+    expect(str(ed, "(buffer-current)")).toBe("*scratch*");
+  });
+
+  test("C-18 a list opened from another buffer gives THAT buffer back: occur asked again with the list current lists the buffer it was run in", async () => {
+    const { ed } = await listed();
+    executeTlisp(ed, '(progn (buffer-create "t863-another") (buffer-switch "t863-another") (buffer-insert "TARGET here\\n") (cursor-move 0 3) t)');
+    executeTlisp(ed, '(occur "TARGET")');
+    expect(linesOf(ed)).toEqual(['1 matches for "TARGET" in t863-another:', "  t863-another:      1: TARGET here"]);
+    await ed.handleKey("q");
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-column)")]).toEqual(["t863-another", 3]);
+  });
+
+  // ── C-19 and C-20: g, and the marks ────────────────────────────────────────────────────────────────────────
+
+  test("C-19 g runs the search again with the pattern of the list, in the buffer it was run in; the cursor stays on its row, a row still there keeps its mark and a row gone loses it", async () => {
+    const { ed, source } = await listed();
+    await ed.handleKey("x"); // the row of line 0
+    await ed.handleKey("j");
+    await ed.handleKey("x"); // the row of line 2: the cursor is on it
+    expect(ev(ed, `(${R}/rows-marks "${LIST}")`)).toEqual([[source, 0], [source, 2]]);
+    // the buffer searched changes: its line 2 no longer matches, and a line that matches is added at its end
+    executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(source)})`);
+    executeTlisp(ed, '(progn (buffer-replace-range 2 0 2 23 "beta now") t)');
+    executeTlisp(ed, `(buffer-insert-at-position 5 0 "TARGET new\\n")`);
+    executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(LIST)})`);
+    expect(num(ed, "(cursor-line)")).toBe(2);
+    await ed.handleKey("g");
+    expect(linesOf(ed)).toEqual([
+      `3 matches for "TARGET" in ${source}:`,
+      `* ${rowOf(source, 0, LINES[0]!).slice(2)}`,
+      rowOf(source, 4, LINES[4]!),
+      rowOf(source, 5, "TARGET new"),
+    ]);
+    expect([num(ed, "(cursor-line"), ev(ed, `(${R}/rows-marks "${LIST}")`), str(ed, "(editor-status)")]).toEqual([2, [[source, 0]], "3 matches"]);
+  });
+
+  test("C-19 with no pattern kept, g says so and nothing is searched", async () => {
+    const { ed } = await listed();
+    await ed.handleKey("q");
+    expect(ev(ed, "(buffer-list)")).not.toContain(LIST); // the witness: the list was closed, and its pattern dropped
+    executeTlisp(ed, `(progn (buffer-create ${JSON.stringify(LIST)}) (buffer-switch ${JSON.stringify(LIST)}) (buffer-insert "TARGET of a buffer that is no list\\n") t)`);
+    const before = linesOf(ed).join(NL);
+    executeTlisp(ed, `(${O}/occur-refresh)`);
+    expect([linesOf(ed).join(NL), str(ed, "(editor-status)"), str(ed, "(buffer-current)")]).toEqual([before, "occur: no pattern to search again", LIST]);
+  });
+
+  test("C-19 g outside the list says so and searches nothing", async () => {
+    const { ed, source } = await listed();
+    executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(source)})`);
+    executeTlisp(ed, `(${O}/occur-refresh)`);
+    expect([str(ed, "(buffer-current)"), str(ed, "(editor-status)"), ev(ed, "(buffer-list)")]).toEqual([source, "Not in the occur list", expect.arrayContaining([LIST])]);
+  });
+
+  test("C-20 x marks the row under the cursor (a star in the first cell) and X unmarks it; the marks are the engine's", async () => {
+    const { ed, source } = await listed();
+    await ed.handleKey("x");
+    expect([str(ed, "(buffer-line 1)"), ev(ed, `(${R}/rows-marks "${LIST}")`), num(ed, "(cursor-line"), str(ed, "(editor-status)")])
+      .toEqual([`* ${rowOf(source, 0, LINES[0]!).slice(2)}`, [[source, 0]], 1, "Marked: 1 row"]);
+    await ed.handleKey("X");
+    expect([str(ed, "(buffer-line 1)"), ev(ed, `(${R}/rows-marks "${LIST}")`)]).toEqual([rowOf(source, 0, LINES[0]!), []]);
+  });
+
+  // ── C-21: the help ─────────────────────────────────────────────────────────────────────────────────────────
+
+  test("C-21 ? opens a page of the help with ONE line by key of the list; q on the page returns to the list, in its mode, on its row", async () => {
+    const { ed } = await listed();
+    await ed.handleKey("j");
+    await ed.handleKey("?");
+    expect([str(ed, "(buffer-current)"), str(ed, "(major-mode-get)")]).toEqual(["*Help*", "help"]);
+    const page = linesOf(ed);
+    expect(page[0]).toBe("The occur list: every key of the list");
+    const rowsOfKeys = page.filter((line) => KEYS.some(([key]) => line.startsWith(key.padEnd(13))));
+    expect(rowsOfKeys.length).toBe(KEYS.length);
+    expect(page.at(-1)).toBe("Every other key answers that it is no key of this list.");
+    expect(page.length).toBe(KEYS.length + 2);
+    await ed.handleKey("q");
+    expect([str(ed, "(buffer-current)"), str(ed, "(major-mode-get)"), num(ed, "(cursor-line)")]).toEqual([LIST, "occur", 2]);
+  });
+
+  test("C-21 the text of a page of keys is ONE function of the engine: the page of the datatable calls it, and its page shows what it showed", async () => {
+    const { ed } = await listed();
+    expect(ev(ed, `(${R}/rows-help-text (list (list "j" "the row after")) (list "Every other key answers."))`)).toEqual("j             the row after\nEvery other key answers.");
+    const page = bodyOf("markdown/datatable.tlisp", "markdown-datatable-help-text");
+    expect(page).toContain(`${R}/rows-help-text`);
+    expect(page).not.toContain("string-join"); // the text is made by the engine alone
+  });
+
+  // ── C-22: the count ────────────────────────────────────────────────────────────────────────────────────────
+
+  test("C-22 a count typed before a key of the list is dropped: it leaks into no buffer the user goes to", async () => {
+    const { ed, source } = await listed();
+    await ed.handleKey("3");
+    expect(num(ed, "(count-get)")).toBe(3); // the witness: the count is pending
+    await ed.handleKey("Enter");
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), num(ed, "(count-get)")]).toEqual([source, 0, 0]);
+  });
+
+  // ── the keys that move ─────────────────────────────────────────────────────────────────────────────────────
+
+  test("j, k, n, N, G, End and Home move by row; l leaves the cursor on the first line of its row", async () => {
+    const { ed } = await listed();
+    const at = async (key: string): Promise<number> => { await ed.handleKey(key); return num(ed, "(cursor-line)"); };
+    expect([await at("j"), await at("j"), await at("k"), await at("n"), await at("N"), await at("G"), await at("Home"), await at("End"), await at("k"), await at("k"), await at("k")])
+      .toEqual([2, 3, 2, 3, 2, 3, 1, 3, 2, 1, 1]);
+    executeTlisp(ed, "(cursor-move 2 7)");
+    expect([await at("l"), str(ed, "(editor-mode)")]).toEqual([2, "normal"]);
+  });
+});
