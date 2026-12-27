@@ -1,7 +1,6 @@
 # SPEC-870 — `keep-lines`, `flush-lines` and `how-many`: the three commands around occur (#870)
 
-Status: at round 0 (the spec and its record before the rows and the fix; nothing is built yet). The branch
-`issue-870` stands on main `ab7f61a35`.
+Status: before round 1 (2026-12-28 at 00:50): the spec, the rows (55), the fix, the manual and its build, and the readers that count are committed — seven commits from main `ab7f61a35` to the head `4077975cb`, pushed under the name of the branch. The runs of the end (the walk, the suite once, the sweep once, the compare by name) are NOT made yet: the lock of the machine is held by another tab.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-870-keep-lines.md` beside this file. This file changes only when the goal, a
@@ -137,14 +136,17 @@ of its own that says why.
 
 ## The census of each class
 
-Written after the fix, from its commands (the record names each run).
-
 | Class | Count | Where the list comes from |
 |---|---|---|
-| The places under `src` that bind one of the three names to a key | 0 after the piece | `git grep -nE 'key-(bind\|map-set-key) "[^"]*" "\\((editor/commands/replace/)?(keep-lines\|flush-lines\|how-many)' HEAD -- src` |
-| The commands of `M-x` | 314 after the piece, 311 on main | `(length (callable-command-details t))` in an editor of the process |
-| The names the module of replace exports | 10 after the piece, 6 on main | the `export` row of `src/tlisp/core/commands/replace.tlisp` |
-| The primitives, the modules, the lines of TypeScript the piece adds | 0, 0, 0 | `git diff ab7f61a35..HEAD --stat -- src` |
+| The places under `src` that bind one of the three names to a key | 0 after the piece (a guard, green on main too) | the row "C-1 no file under src binds one of the three to a key" (`test/unit/keep-lines-870.test.ts`: every file `.tlisp` and `.ts` under `src` is read) |
+| The commands of `M-x` | 314 after the piece, 311 on main | the list `COMMANDS` of `test/unit/command-docstrings-429.test.ts` (23 pass on the head; the record, M-13) |
+| The callables | 1857 after the piece, 1850 on main: the three commands, their three accept functions and `replace-regexp-case-sensitive-p` | the list `ALL` of the same file; `test/unit/tlisp-repl-393.test.ts` (25 pass) |
+| The names the module of replace exports | 13 after the piece, 6 on main | the `export` row of `src/tlisp/core/commands/replace.tlisp` |
+| The primitives, the modules, the lines of TypeScript the piece adds | 0, 0, 0 | `git diff ab7f61a35..HEAD --stat -- src` (one file of T-Lisp) |
+| The rows of the piece | 55: 52 in an editor of the process (`test/unit/keep-lines-870.test.ts`) and 3 through the real client (`test/unit/keep-lines-client-870.test.ts`); 54 red on main `ab7f61a35`, 1 green there (the guard of the bindings) | the record, M-8 |
+| The mutants of the list | 25, each found once in its file and each leaving it one that parses | `GRADE/870/kit/mutations.ts`, `check-mutations.ts` (not committed); the walk, under Evidence |
+| The lines the manual adds | 55 in `docs/tmax/tmax.texinfo` (one section of the chapter of search and replace) and its build | `git diff ab7f61a35..HEAD --stat -- docs/tmax` |
+| The files of the piece | 10 at the head `4077975cb`: the change (8 — one module of T-Lisp, two files of rows, one new, three readers that count, the manual and its build) and its two papers (the spec and the record) | `git diff --stat ab7f61a35..HEAD` |
 
 ## Open (proposals, until the user decides)
 
