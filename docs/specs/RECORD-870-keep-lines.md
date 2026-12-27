@@ -112,3 +112,5 @@ The criteria marked `(record)` in the spec are judged from these lines. Every li
 - **For the row of round 2:** the file of rows alone again at `9a2667374`: 57 pass (`logs/round-2-rows.log`); the real client 3 pass (`logs/round-2-client.log`); the typechecks of the fix before its commit: exit 0 (`logs/round-2-typecheck-*.log`).
 
 **At the bar of round 2 (after `c2`):** the two rows F-6 and F-7 amended and one added (`9e11a3012`); the file of rows alone at the head: 58 pass (`logs/at-the-bar-rows-4.log`, at a load of 44); the typecheck of the tests exit 0. `git diff f4699f147..HEAD -- src tmax-use bin scripts docs/tmax` is empty: no run of the chain is owed for it.
+
+- **The set of the landing (2026-12-28 at 05:12, at `e16a90d5d`, after the commit of the learnings):** main `ab7f61a35` had not moved, so no rebase; the three typechecks exit 0 (`logs/landing-typecheck-*.log`); the rows of the real client 3 pass (`logs/landing-client.log`, at a load of 55); the file of rows 58 pass at the bar (above). `git diff f4699f147..HEAD -- src tmax-use bin scripts docs/tmax` is empty.
