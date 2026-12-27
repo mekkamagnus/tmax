@@ -7630,7 +7630,8 @@ my-seen                         ; => t
 A comint buffer is an editor buffer behind which a program runs and stays
 running: a REPL, a build tool.  @code{comint-run} starts the program; what it
 writes on its output and on its errors goes into the buffer, one line at a
-time; @code{comint-send} writes to what the program reads.  The program is
+time; @code{comint-send} writes to what the program reads, and
+@code{comint-send-eof} closes what it reads (the end of its input).  The program is
 started with pipes, not with a terminal.  A console is a comint buffer whose
 program is run once by each input line (@code{comint-console}); where an
 entry below says what holds for a console, it says it apart.  What the
@@ -7749,15 +7750,16 @@ argument, and it does not change the editor.
 
 @deffn Function comint-send name data &optional not-an-input
 Write @var{data} to what the program of the comint buffer @var{name} reads, and
-give @code{nil}.  Only a program that still runs is written to: one that has
-ended, a buffer that is not a comint buffer, and a buffer whose name is
-misspelled give @code{nil} in the same way, and nothing is written.  What is
+give @code{t} when the text was written.  It is not written, and the answer is
+@code{nil}, for a program that has ended, for a buffer that is not a comint
+buffer or whose name is misspelled, and for a program whose input
+@code{comint-send-eof} closed.  What is
 given is kept as an input of that buffer as it stood, without the line break
 that ends it and with its blanks, whether or not it was written: it is kept
 also for a program that has ended; for a buffer that never was a comint
 buffer nothing is kept.  With @var{not-an-input} @code{t} nothing is kept:
-the byte that @code{comint-eof} sends is not an input, nor is the empty
-line that @code{comint-send-input} sends on an empty input line.
+the empty line that @code{comint-send-input} sends on an empty input line is
+not an input either.
 The inputs kept are read with @code{comint-history-prev} and
 @code{comint-history-next}.  What the program writes back goes into its
 buffer when it writes it.  To a console the words of @var{data} are the
@@ -7766,7 +7768,7 @@ one runs.
 @example
 (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
 (comint-run "cat" (list))
-(comint-send "*cat*" "hello\n")               ; => nil
+(comint-send "*cat*" "hello\n")               ; => t
 (comint-send "no-such-buffer" "hello\n")      ; => nil
 (comint-send "*cat*")                         ; => error "comint-send requires 2 or 3 arguments: optional not-an-input"
 (comint-send "*cat*" "hello\n" 1)            ; => error "comint-send requires t or nil for argument at position 3"
@@ -7789,18 +7791,52 @@ An input is kept as it stood, an empty one is an input, and a text given
 with @code{t} as the third argument is not kept:
 @example
 (comint-run "cat" (list))
-(comint-send "*cat*" "  spaced  \n")            ; => nil
-(comint-send "*cat*" " ")                       ; => nil
+(comint-send "*cat*" "  spaced  \n")            ; => t
+(comint-send "*cat*" " ")                       ; => t
 (buffer-switch "*cat*")
 (comint-history-prev)            ; => " "
 (comint-history-prev)            ; => "  spaced  "
-(comint-send "*cat*" "" t)                      ; => nil
+(comint-send "*cat*" "" t)                      ; => t
 (comint-history-prev)            ; => "  spaced  "
-(comint-send "*cat*" "")                       ; => nil
+(comint-send "*cat*" "")                       ; => t
 (comint-history-prev)            ; => ""
 (comint-history-prev)            ; => " "
+@end example
+The end of the input closes the pipe the program reads (@code{comint-send-eof}):
+nothing is written after it, and the answer says so:
+@example
+(comint-send-eof "*cat*")                       ; => "sent"
+(comint-send "*cat*" "after the end\n")         ; => nil
+(comint-send-eof "*cat*")                       ; => "closed"
 (comint-kill "*cat*")
 (buffer-switch "a.txt")
+@end example
+@end deffn
+
+@deffn Function comint-send-eof name
+Send the end of the input to the program of the comint buffer @var{name}: the
+pipe it reads is closed.  A REPL (@code{run-python}, @code{run-node}) ends by
+itself with the code 0; a program that reads nothing of its input stays
+running; nothing more can be written to the program.  The answer is one word:
+@code{"sent"} when the end was written now, @code{"closed"} when it was sent
+before, @code{"exited"} when the program has ended, @code{"console"} for a
+console, whose program reads nothing of the editor.  For a buffer that is not
+a comint buffer the answer is @code{nil}.  @var{name} is a string; nothing else
+is accepted.  The command @code{comint-eof} asks this door: @kbd{C-d} in the
+insert state of a prompt buffer sends the end from an empty input line.
+@example
+(comint-send-eof "no-such-buffer")             ; => nil
+(comint-run "sleep" (list "30"))
+(comint-send-eof "*sleep*")                    ; => "sent"
+(comint-send-eof "*sleep*")                    ; => "closed"
+(comint-kill "*sleep*")
+(comint-send-eof "*sleep*")                    ; => "exited"
+(comint-console "echo" (list) "*console*" (process-cwd))
+(comint-send-eof "*console*")                  ; => "console"
+(comint-kill "*console*")
+(comint-send-eof)                              ; => error "comint-send-eof requires exactly 1 argument"
+(comint-send-eof "*sleep*" "*console*")        ; => error "comint-send-eof requires exactly 1 argument"
+(comint-send-eof 1)                            ; => error "comint-send-eof requires a string for argument at position 1"
 @end example
 @end deffn
 
@@ -7938,7 +7974,7 @@ is made.
 (comint-buffer-p "*console*")                 ; => t
 (comint-process-status "*console*")           ; => "running"
 (comint-list)                                 ; => ("*console*")
-(comint-send "*console*" "hello\n")           ; => nil
+(comint-send "*console*" "hello\n")           ; => t
 (buffer-switch "*console*")
 (comint-history-prev)                         ; => "hello"
 (comint-console 5 (list "said:") "*console*" (process-cwd))  ; => error "comint-console requires a string for argument at position 1"

@@ -6678,7 +6678,8 @@ process with pid N’ for it, where N is the number.
 A comint buffer is an editor buffer behind which a program runs and
 stays running: a REPL, a build tool.  ‘comint-run’ starts the program;
 what it writes on its output and on its errors goes into the buffer, one
-line at a time; ‘comint-send’ writes to what the program reads.  The
+line at a time; ‘comint-send’ writes to what the program reads, and
+‘comint-send-eof’ closes what it reads (the end of its input).  The
 program is started with pipes, not with a terminal.  A console is a
 comint buffer whose program is run once by each input line
 (‘comint-console’); where an entry below says what holds for a console,
@@ -6783,23 +6784,23 @@ is read with ‘comint-buffer-p’.
 
  -- Function: comint-send name data &optional not-an-input
      Write DATA to what the program of the comint buffer NAME reads, and
-     give ‘nil’.  Only a program that still runs is written to: one that
-     has ended, a buffer that is not a comint buffer, and a buffer whose
-     name is misspelled give ‘nil’ in the same way, and nothing is
-     written.  What is given is kept as an input of that buffer as it
-     stood, without the line break that ends it and with its blanks,
-     whether or not it was written: it is kept also for a program that
-     has ended; for a buffer that never was a comint buffer nothing is
-     kept.  With NOT-AN-INPUT ‘t’ nothing is kept: the byte that
-     ‘comint-eof’ sends is not an input, nor is the empty line that
-     ‘comint-send-input’ sends on an empty input line.  The inputs kept
-     are read with ‘comint-history-prev’ and ‘comint-history-next’.
-     What the program writes back goes into its buffer when it writes
-     it.  To a console the words of DATA are the arguments of one
-     command, which runs then, after the command before it if one runs.
+     give ‘t’ when the text was written.  It is not written, and the
+     answer is ‘nil’, for a program that has ended, for a buffer that is
+     not a comint buffer or whose name is misspelled, and for a program
+     whose input ‘comint-send-eof’ closed.  What is given is kept as an
+     input of that buffer as it stood, without the line break that ends
+     it and with its blanks, whether or not it was written: it is kept
+     also for a program that has ended; for a buffer that never was a
+     comint buffer nothing is kept.  With NOT-AN-INPUT ‘t’ nothing is
+     kept: the empty line that ‘comint-send-input’ sends on an empty
+     input line is not an input either.  The inputs kept are read with
+     ‘comint-history-prev’ and ‘comint-history-next’.  What the program
+     writes back goes into its buffer when it writes it.  To a console
+     the words of DATA are the arguments of one command, which runs
+     then, after the command before it if one runs.
           (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
           (comint-run "cat" (list))
-          (comint-send "*cat*" "hello\n")               ; => nil
+          (comint-send "*cat*" "hello\n")               ; => t
           (comint-send "no-such-buffer" "hello\n")      ; => nil
           (comint-send "*cat*")                         ; => error "comint-send requires 2 or 3 arguments: optional not-an-input"
           (comint-send "*cat*" "hello\n" 1)            ; => error "comint-send requires t or nil for argument at position 3"
@@ -6818,18 +6819,49 @@ is read with ‘comint-buffer-p’.
      An input is kept as it stood, an empty one is an input, and a text
      given with ‘t’ as the third argument is not kept:
           (comint-run "cat" (list))
-          (comint-send "*cat*" "  spaced  \n")            ; => nil
-          (comint-send "*cat*" " ")                       ; => nil
+          (comint-send "*cat*" "  spaced  \n")            ; => t
+          (comint-send "*cat*" " ")                       ; => t
           (buffer-switch "*cat*")
           (comint-history-prev)            ; => " "
           (comint-history-prev)            ; => "  spaced  "
-          (comint-send "*cat*" "" t)                      ; => nil
+          (comint-send "*cat*" "" t)                      ; => t
           (comint-history-prev)            ; => "  spaced  "
-          (comint-send "*cat*" "")                       ; => nil
+          (comint-send "*cat*" "")                       ; => t
           (comint-history-prev)            ; => ""
           (comint-history-prev)            ; => " "
+     The end of the input closes the pipe the program reads
+     (‘comint-send-eof’): nothing is written after it, and the answer
+     says so:
+          (comint-send-eof "*cat*")                       ; => "sent"
+          (comint-send "*cat*" "after the end\n")         ; => nil
+          (comint-send-eof "*cat*")                       ; => "closed"
           (comint-kill "*cat*")
           (buffer-switch "a.txt")
+
+ -- Function: comint-send-eof name
+     Send the end of the input to the program of the comint buffer NAME:
+     the pipe it reads is closed.  A REPL (‘run-python’, ‘run-node’)
+     ends by itself with the code 0; a program that reads nothing of its
+     input stays running; nothing more can be written to the program.
+     The answer is one word: ‘"sent"’ when the end was written now,
+     ‘"closed"’ when it was sent before, ‘"exited"’ when the program has
+     ended, ‘"console"’ for a console, whose program reads nothing of
+     the editor.  For a buffer that is not a comint buffer the answer is
+     ‘nil’.  NAME is a string; nothing else is accepted.  The command
+     ‘comint-eof’ asks this door: ‘C-d’ in the insert state of a prompt
+     buffer sends the end from an empty input line.
+          (comint-send-eof "no-such-buffer")             ; => nil
+          (comint-run "sleep" (list "30"))
+          (comint-send-eof "*sleep*")                    ; => "sent"
+          (comint-send-eof "*sleep*")                    ; => "closed"
+          (comint-kill "*sleep*")
+          (comint-send-eof "*sleep*")                    ; => "exited"
+          (comint-console "echo" (list) "*console*" (process-cwd))
+          (comint-send-eof "*console*")                  ; => "console"
+          (comint-kill "*console*")
+          (comint-send-eof)                              ; => error "comint-send-eof requires exactly 1 argument"
+          (comint-send-eof "*sleep*" "*console*")        ; => error "comint-send-eof requires exactly 1 argument"
+          (comint-send-eof 1)                            ; => error "comint-send-eof requires a string for argument at position 1"
 
  -- Function: comint-sends-empty-line-p name
      Give ‘t’ when ‘comint-send-input’, the command of ‘RET’ in a prompt
@@ -6951,7 +6983,7 @@ is read with ‘comint-buffer-p’.
           (comint-buffer-p "*console*")                 ; => t
           (comint-process-status "*console*")           ; => "running"
           (comint-list)                                 ; => ("*console*")
-          (comint-send "*console*" "hello\n")           ; => nil
+          (comint-send "*console*" "hello\n")           ; => t
           (buffer-switch "*console*")
           (comint-history-prev)                         ; => "hello"
           (comint-console 5 (list "said:") "*console*" (process-cwd))  ; => error "comint-console requires a string for argument at position 1"
@@ -11673,7 +11705,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  667)
+                                                             (line  699)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11694,7 +11726,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  667)
+                                                             (line  699)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11750,31 +11782,31 @@ Node: Editor API --- Modes298968
 Node: Editor API --- Files300157
 Node: Editor API --- JSON317334
 Node: Editor API --- Processes324160
-Node: Editor API --- Folds407597
-Node: Editor API --- Key Bindings418356
-Node: Editor API --- Modules418722
-Node: Editor API --- Hooks425501
-Node: Editor API --- Loading426291
-Node: Editor API --- Syntax428211
-Node: Editor API --- Major Modes449507
-Node: Editor API --- Minor Modes467096
-Node: Editor API --- Plugins473207
-Node: Editor API --- Windows474176
-Node: Editor API --- Registers474971
-Node: Editor API --- LSP475770
-Node: Editor API --- Navigation477939
-Node: Editor API --- Count Prefix495930
-Node: Editor API --- Dired496383
-Node: Editor API --- Replace507093
-Node: Editor API --- Indent507913
-Node: Editor API --- Miscellaneous508538
-Node: Editor API --- AST589435
-Node: Editor API --- Clipboard593004
-Node: Editor API --- Terminal & Viewport593741
-Node: Editor API --- Browse URL599828
-Node: Editor API --- Confirmations604176
-Node: Testing Framework621444
-Node: Index622823
+Node: Editor API --- Folds409733
+Node: Editor API --- Key Bindings420492
+Node: Editor API --- Modules420858
+Node: Editor API --- Hooks427637
+Node: Editor API --- Loading428427
+Node: Editor API --- Syntax430347
+Node: Editor API --- Major Modes451643
+Node: Editor API --- Minor Modes469232
+Node: Editor API --- Plugins475343
+Node: Editor API --- Windows476312
+Node: Editor API --- Registers477107
+Node: Editor API --- LSP477906
+Node: Editor API --- Navigation480075
+Node: Editor API --- Count Prefix498066
+Node: Editor API --- Dired498519
+Node: Editor API --- Replace509229
+Node: Editor API --- Indent510049
+Node: Editor API --- Miscellaneous510674
+Node: Editor API --- AST591571
+Node: Editor API --- Clipboard595140
+Node: Editor API --- Terminal & Viewport595877
+Node: Editor API --- Browse URL601964
+Node: Editor API --- Confirmations606312
+Node: Testing Framework623580
+Node: Index624959
 
 End Tag Table
 

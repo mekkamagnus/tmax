@@ -164,7 +164,9 @@ lead brings the questions to the user. Points 1 to 8 are those the order of the 
   (#948: `SPEC-948-empty-line.md`).
 - **Q-5 (asks)** The end of file and the interrupt. `C-c C-c` interrupts (in the piece). `C-d` on an empty
   input line is not bound here: on a pipe the end of file is a byte, not an end of file (#523).
-  Recommended: not bound. State: open; built so.
+  Recommended: not bound. State: open; built so. **AMENDED by #523 (2026-12-27):** the end of the input of a program
+  is the closing of the pipe it reads (the primitive `comint-send-eof`), and `C-d` is bound to `comint-eof` in the
+  `insert` state of `comint-mode` (`SPEC-523-comint-bugs.md`).
 - **Q-6** The prompt of Python held back until an interrupt (#525). No cue of the mode's own is drawn: the
   program prints its prompt. Before the first interrupt the buffer of Python shows no `>>> `; the prompts
   held arrive on one line with the first line of the traceback when the program writes an end of line on

@@ -1751,8 +1751,9 @@ refused, and the status line gives the reason.  What was sent never
 comes back with ‘u’.  ‘M-x’ ‘comint-mode’ puts the buffer that is
 current in this mode.
 
-   Node.js started with no file is not a REPL on the pipe the editor
-gives it: its buffer stays empty.
+   Node.js started with no file is a REPL (it is started as ‘node -i’):
+it prints its banner, and each input is answered under it.  With a file,
+Node.js runs the file and exits.
 
    With Python the prompt ‘>>> ’ does not reach the buffer before the
 first interrupt: the inputs you sent and the answers of Python stand
@@ -1794,10 +1795,18 @@ running it.
      REPL runs a block of several lines after one, and the empty line is
      not kept in the history.  In a console (*note The GitHub Console::)
      an empty input line runs nothing.  When the program has exited
-     nothing is sent and the status line says so.
+     nothing is sent and the status line says so; after ‘C-d’ sent the
+     end of the input, nothing is sent either and the text stays on the
+     input line.
 ‘C-j’
      Add a line to the input (‘buffer-insert’).  A line the program
      writes goes above the input, whatever was typed on it.
+‘C-d’
+     Send the end of the input to the program (‘comint-eof’), from an
+     empty input line: a REPL (‘run-python’, ‘run-node’) ends by itself,
+     and nothing more can be sent to it.  With text on the input line
+     nothing is sent and the status line says so.  In a console the
+     program reads no input: ‘C-d’ runs nothing.
 
    ‘M-p’, ‘M-n’ and ‘C-c C-c’ act in the insert state too.  ‘ESC’ goes
 to the normal state, as in any buffer; ‘G’ then ‘A’ come back to the end
@@ -6978,29 +6987,29 @@ Node: Mode Detection41548
 Node: Buffers of the Tools44454
 Node: The Buffer of the REPL73987
 Node: The Prompt Buffer of a Program83221
-Node: The GitHub Console86860
-Node: Pages of Help88725
-Node: Minor Modes102530
-Node: Key Bindings103723
-Node: Operators and Text Objects217613
-Node: Search and Replace219935
-Node: Kill Ring224017
-Node: Buffer Management225788
-Node: Dired228648
-Node: Markdown235225
-Node: The Markdown Datatable267190
-Node: The filter of the view275572
-Node: The edit of the tags278803
-Node: The marks of the view282756
-Node: The refile284251
-Node: Saved views289894
-Node: The ADW View292308
-Node: Configuration299219
-Node: Plugin System306966
-Node: Frontends309166
-Node: Troubleshooting311240
-Node: Command Reference313709
-Node: Index320323
+Node: The GitHub Console87409
+Node: Pages of Help89274
+Node: Minor Modes103079
+Node: Key Bindings104272
+Node: Operators and Text Objects218162
+Node: Search and Replace220484
+Node: Kill Ring224566
+Node: Buffer Management226337
+Node: Dired229197
+Node: Markdown235774
+Node: The Markdown Datatable267739
+Node: The filter of the view276121
+Node: The edit of the tags279352
+Node: The marks of the view283305
+Node: The refile284800
+Node: Saved views290443
+Node: The ADW View292857
+Node: Configuration299768
+Node: Plugin System307515
+Node: Frontends309715
+Node: Troubleshooting311789
+Node: Command Reference314258
+Node: Index320872
 
 End Tag Table
 

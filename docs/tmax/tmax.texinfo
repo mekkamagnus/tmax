@@ -1916,8 +1916,9 @@ a command that would change one is refused, and the status line gives
 the reason.  What was sent never comes back with @kbd{u}.  @kbd{M-x}
 @code{comint-mode} puts the buffer that is current in this mode.
 
-Node.js started with no file is not a REPL on the pipe the editor gives
-it: its buffer stays empty.
+Node.js started with no file is a REPL (it is started as @code{node -i}): it
+prints its banner, and each input is answered under it.  With a file, Node.js
+runs the file and exits.
 
 With Python the prompt @samp{>>> } does not reach the buffer before the
 first interrupt: the inputs you sent and the answers of Python stand
@@ -1961,10 +1962,17 @@ On an empty input line, @kbd{RET} sends an empty line: a REPL runs a
 block of several lines after one, and the empty line is not kept in the
 history.  In a console (@ref{The GitHub Console}) an empty input line
 runs nothing.  When the program has exited nothing is sent and the status
-line says so.
+line says so; after @kbd{C-d} sent the end of the input, nothing is sent
+either and the text stays on the input line.
 @item C-j
 Add a line to the input (@code{buffer-insert}).  A line the program
 writes goes above the input, whatever was typed on it.
+@item C-d
+Send the end of the input to the program (@code{comint-eof}), from an empty
+input line: a REPL (@code{run-python}, @code{run-node}) ends by itself, and
+nothing more can be sent to it.  With text on the input line nothing is sent
+and the status line says so.  In a console the program reads no input:
+@kbd{C-d} runs nothing.
 @end table
 
 @kbd{M-p}, @kbd{M-n} and @kbd{C-c C-c} act in the insert state too.
