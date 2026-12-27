@@ -226,6 +226,35 @@ measure; every log is under `GRADE/912/logs/`.
   its runs were made on `66f31b669`, "the head that goes to round 3": the head of round 3 is `b8705e320`, which
   differs from `66f31b669` in its two files of docs alone, so the runs stand for the head of the round and for the
   head that lands.
+- **M-22 THE REBASE AND THE LIGHTER SET** (after round 3). Main had moved from `9ef7ce59f` to `e936bf670` (fifteen
+  commits: the landing of #869, the key Enter in the occur list). Its delta shares NO file with the piece: by
+  `git diff --name-only 9ef7ce59f e936bf670`, `src/tlisp/core/commands/occur.tlisp`, six files of rows
+  (`description-rules-447`, `key-names-448`, `keymap-local`, `manual-mode-keys-470`, `mode-page-445`,
+  `occur-enter-869`), one playbook and the papers of that piece. So the piece lands on the LIGHTER SET and not on the
+  whole suite again (the decision of the lead of 2026-12-18, word 28 of MANUALS-ORDER.md, as the order of this tab
+  gives it: the tab's without asking when the delta of main shares no file of code with the piece). The branch was
+  rebased on `e936bf670` at 11:36: fifteen commits, no conflict; the code of the piece is that of before the rebase
+  (`git diff 836582cbc HEAD -- src/editor/editor.ts src/frontend/render/horizontal-scroll.ts` is empty). A rebase
+  renames the commits; by the order of the branch, the sha before → the sha after: `ffd53c500` → `8adcdb5dc`, `cb8b99542` → `3416003ca`, `b5ae143bc` → `aebee3c32`, `3b78009e7` → `e60df2f49`, `90f80ffac` → `7b3dc2543`, `fd954a86f` → `e54b02cfb`, `347eaa836` → `c23e83b39`, `46cb0d4f0` → `3dabf224e`, `c04664c35` → `27cfe1750`, `4138b574a` → `d1277a677`, `66f31b669` → `34c550bc4`, `4be428f45` → `73e6ab2d9`, `b8705e320` → `1921025ee`, `162379e11` → `05ede071b`, `836582cbc` → `ae515f1ba`.
+  The remote branch, stale after the rebase, was deleted by a lease at its sha read first (`b8705e320`) and pushed
+  again under its own name. **The lighter set on the rebased head `ae515f1ba`**, each file ALONE through
+  `one-here.ts` (the load of the machine 75 to 170 from 11:38 to 12:47: the chain of another tab held the lock):
+  the seven files of rows of the piece (`lighter-piece.log`): **END GREEN: 7 of 7 files exit 0** — viewport-follow-912 0 fail, wire-window-449 0 fail, capture-size-411 0 fail, markdown-datatable-851 0 fail, pick-a-heading-690 0 fail, preview-of-a-list-690 0 fail, terminal-view-681 0 fail;
+  the six files of rows the delta of main touched (`lighter-delta.log`): **END GREEN: 6 of 6 files exit 0** —
+  description-rules-447 0 fail, key-names-448 0 fail, keymap-local 0 fail, manual-mode-keys-470 0 fail, mode-page-445 0 fail, occur-enter-869 0 fail; the forty files that read what the piece changes (`lighter-readers-1.log`, `-2.log`:
+  the twenty nearest, the six of F-7, the nine that read the top, the five of the primitive and of comint):
+  **END RED: 17 of 20 files exit 0** and **END RED: 16 of 20 files exit 0** under that load — seven files red, every
+  red row BY TIME (`this test timed out after 5000ms`, or a hook of the file): `definition-source-426`,
+  `languages`, `preview-of-a-list-690`, `terminal-view-tui-681`, `tlisp-reference-469` (a row of 300 s),
+  `vim-dispatch`, `workspace-keep-saved-text-504`. The seven alone AGAIN at 12:50 to 13:08, the load at 11:
+  **on the rebased head (`lighter-again-branch.log`): 6 of 7 files exit 0** — definition-source-426 0 fail, languages 1 fail (31236 ms), preview-of-a-list-690 0 fail, terminal-view-tui-681 0 fail, tlisp-reference-469 0 fail, vim-dispatch 0 fail, workspace-keep-saved-text-504 0 fail;
+  **on a disposable copy of the new main `e936bf670` (`lighter-again-main.log`: its first line names the tree of
+  the run, and the copy's `editor.ts` holds neither name of the piece): 6 of 7 files exit 0** — definition-source-426 0 fail, languages 2 fail (37113 ms), preview-of-a-list-690 0 fail, terminal-view-tui-681 0 fail, tlisp-reference-469 0 fail, vim-dispatch 0 fail, workspace-keep-saved-text-504 0 fail.
+  The one red of each is `languages`, its rows `SPEC-423 F2-3` BY TIME (five seconds) — red by time on main and on
+  the branch alike, as in M-17 and in the record of #853. So every file that reads what the piece changes is green
+  alone on the rebased head but for rows red by time on both trees. The file of the piece under a temp folder of 133
+  bytes: **END GREEN: 1 of 1 files exit 0** (`lighter-long.log`). **The three typechecks at `ae515f1ba`: exit 0 each**
+  (`lighter-typechecks.txt`: typecheck:src exit 0 at 12:44:11; typecheck:test exit 0 at 12:45:10; typecheck exit 0 at 12:46:12). The sweep once under one take is the line of the Evidence that names it.
 - **M-9 The neighbours — not yet run when round 1 began.** The files of rows that read the top of
   the viewport are 64 (`rg -l 'viewport-top-get\|viewportTop\|getVisibleViewportTop\|getWrappedViewportTop'
   test/unit --glob '*.test.ts'`): a list of more than twenty test files is heavy (rules/machine.md
@@ -300,4 +329,5 @@ All the runs below were made on `66f31b669` (the code of `347eaa836`), the head 
 - **Mutations:** **18 of 18 killed** (the walk `w2`, M-20). Log: `GRADE/912/logs/walk-w2-<id>.log`, read by `read-walk.ts w2`.
 - **Typechecks:** under the take: `typecheck:src` exit 0, `typecheck:test` exit 0, `typecheck` exit 0 (at 11:00:57, 11:01:17 and 11:01:51). Logs: `GRADE/912/landing/c1-chain-typecheck-*.log`.
 - **The chain:** ONE take, from 09:58:24 to 11:01:53; suite start 09:58:24; suite exit 1 at 10:53:48; sweep start 10:53:48; sweep exit 1 at 11:00:51; the compare by name start 11:01:53; the compare exit 1 at 11:01:53. Log: `GRADE/912/landing/c1-chain.log`.
-- **Landing:** not yet.
+- **The rebase and the lighter set (M-22):** main moved to `e936bf670` after the runs above; the delta shares no file with the piece. On the rebased head `ae515f1ba`: the thirteen files of rows of the piece and of the delta, and the forty that read what the piece changes, each ALONE: every one green but rows red BY TIME (`languages`, `SPEC-423 F2-3`), which are red by time on a copy of the new main too; the three typechecks exit 0 (`lighter-typechecks.txt`). NOT the whole suite again: the decision of the lead of 2026-12-18 for a delta that does not touch the piece, as the order of this tab gives it. Logs: `GRADE/912/logs/lighter-*.log`.
+- **Landing:** by the tab, on main `e936bf670` rebased: the head that lands is named in the comment on the issue.
