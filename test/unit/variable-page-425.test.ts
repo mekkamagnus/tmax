@@ -760,6 +760,9 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
       // the blank before it, its name, its docstring — is named here and cut with the row of window-text-width)
       const row851 = apropos.indexOf("[markdown-datatable-display-other-window]");
       expect(apropos.slice(row851 - 1, row851 + 2)).toEqual(["", "[markdown-datatable-display-other-window]", "  Show the file of the task under the cursor on its heading in the OTHER window and go to it (Tab): the list stays open in its window, with its mode. With one window, the window is split on the right."]);
+      // (SPEC-863 (the row engine, piece 1): the one row the module of the engine adds, whose name holds the word — the last block of the page now: the blank before it, its name, its docstring — is named here and cut the same way)
+      const row863 = apropos.indexOf("[rows-display-other-window]");
+      expect(apropos.slice(row863 - 1, row863 + 2)).toEqual(["","[rows-display-other-window]","  Show the place of the record under the cursor in the OTHER window and go to it: the list stays open in its window. With one window, the window is split on the right. On a line that is no row, nothing is opened."]);
       // (#447, RFC-054: the row of balance-windows no longer names two changes; it is read apart — its text is on
       // the page without a reference — and the rest of the page is the rest of the record)
       const balance = apropos.indexOf("[balance-windows]");
@@ -769,7 +772,7 @@ describe("SPEC-425 V-7 and V-8: a program reads the page; the other pages do not
       // is the last block of the page now: the blank before it, its name, its docstring, and no line after — named and cut the same way)
       const row839 = apropos.indexOf("[find-definition-other-window]");
       expect(apropos.slice(row839 - 1, row839 + 2)).toEqual(["", "[find-definition-other-window]", "  Go to the definition of the name at the cursor in the other window: with one window, the window is split on the right first. The file that holds the definition is opened on the line that defines it, and the cursor goes there. When no file can be opened, the status line says why and no window is split."]);
-      expect({ rest: withoutBalance(apropos.filter((_, i) => (i < row! || i > row! + 2) && (i < row851 - 1 || i > row851 + 1) && (i < row839 - 1 || i > row839 + 1))).join("\n") }).toEqual({ rest: withoutBalance(MAIN_PAGE("apropos-run window").split("\n")).join("\n") }); // a row is three lines: its name, its docstring, an empty line
+      expect({ rest: withoutBalance(apropos.filter((_, i) => (i < row! || i > row! + 2) && (i < row851 - 1 || i > row851 + 1) && (i < row839 - 1 || i > row839 + 1) && (i < row863 - 1 || i > row863 + 1))).join("\n") }).toEqual({ rest: withoutBalance(MAIN_PAGE("apropos-run window").split("\n")).join("\n") }); // a row is three lines: its name, its docstring, an empty line
       // the page of a mode (SPEC-445): one row for each key that acts in the buffer shown (*Help*: the
       // major mode help). The key v is the key this spec binds in help mode (its row is written here by
       // itself: the first sentence of the docstring), and the v of the normal mode is on no row: it does

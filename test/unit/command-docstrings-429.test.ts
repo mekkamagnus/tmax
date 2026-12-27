@@ -197,6 +197,14 @@ const OF_948 = ["comint-sends-empty-line-p"];
  *  callables that are not commands. With them the callables are the 1857 and the commands the 314. */
 const COMMANDS_OF_870 = ["flush-lines", "how-many", "keep-lines"];
 const OF_870 = [...COMMANDS_OF_870, "flush-lines-accept", "how-many-accept", "keep-lines-accept", "replace-regexp-case-sensitive-p"];
+/** The row engine (SPEC-863, piece 1): ONE module holds what the lists of rows share and the datatable stands on it.
+ *  The forty-two functions the module of the engine exports (sixteen are commands: a list of rows binds them on its
+ *  buffer alone; the datatable keeps the names of the commands of its keys) and the five names of the datatable that
+ *  are functions now (its rows and its marks were variables; the three the engine calls by name are exported). The
+ *  twenty-four functions that left the datatable were not exported: they were no callables. With them the callables
+ *  are the 1904 (the 1857 of main `fb6a7e321`) and the commands the 330 (the 314). */
+const COMMANDS_OF_863_P1 = ["rows-display-other-window", "rows-first-column", "rows-first-row", "rows-half-page-down", "rows-half-page-up", "rows-jump", "rows-last-column", "rows-last-row", "rows-mark", "rows-next-row", "rows-page-left", "rows-page-right", "rows-previous-row", "rows-recentre", "rows-show", "rows-unmark"];
+const OF_863_P1 = ["markdown-datatable-ensure-keymap", "markdown-datatable-forget", "markdown-datatable-marks", "markdown-datatable-redraw", "markdown-datatable-rows", "rows-buffers-holding", "rows-close", "rows-col", "rows-cut", "rows-draw", "rows-ellipsis-toggle", "rows-file-band", "rows-index-of-line", "rows-line", "rows-list", "rows-mark-key", "rows-marked-p", "rows-marks", "rows-marks-set", "rows-open", "rows-open-record", "rows-pad", "rows-row-faces", "rows-row-lines", "rows-row-of-line", "rows-rows", "rows-same-record-p", "rows-state-band", "rows-take-over", "rows-target", "rows-top-line", ...COMMANDS_OF_863_P1];
 const OF_851 = [...COMMANDS_OF_851, "markdown-tag-face-of",
   "markdown-datatable-states", "markdown-datatable-ordered", "markdown-datatable-row-lines", "markdown-datatable-fields-of",
   "markdown-datatable-first-lines", "markdown-datatable-keys", "markdown-datatable-row-of-line",
@@ -234,7 +242,7 @@ const OF_811F = [...COMMANDS_OF_811F, "agent-buffer-end-accept", "agent-tick", "
 const COMMANDS_OF_839_P3I6 = ["find-definition", "find-definition-other-window", "macroexpand-at-point"];
 /** #839 p3, item 7 (evaluate a region, and load a file that is not open): two commands, `eval-region` and `load-file`. */
 const COMMANDS_OF_839_P3I7 = ["eval-region", "load-file"];
-const COMMANDS = [...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, "tlisp-repl-history-search", "tlisp-repl-clear", "tlisp-repl-pretty-print-toggle", ...RELOAD_COMMANDS, "help-filter", "help-escape", ...OF_407_COMMANDS, ...COMMANDS_OF_497, ...COMMANDS_OF_641, ...COMMANDS_OF_681, "buffer-index-pick", ...COMMANDS_OF_826, ...COMMANDS_OF_805, ...COMMANDS_OF_839, ...COMMANDS_OF_807P2, ...COMMANDS_OF_840, ...COMMANDS_OF_811C, ...COMMANDS_OF_851, ...COMMANDS_OF_852, ...COMMANDS_OF_860, ...COMMANDS_OF_811D, ...COMMANDS_OF_839_P3I6, ...COMMANDS_OF_811F, ...COMMANDS_OF_862, ...COMMANDS_OF_839_P3I7, ...COMMANDS_OF_908, ...COMMANDS_OF_909, ...COMMANDS_OF_870].sort();/** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
+const COMMANDS = [...COMMANDS_OF_863_P1, ...MAIN.commands, "help-source-bury", "help-view-source", ...REPL_COMMANDS, "tlisp-repl-history-search", "tlisp-repl-clear", "tlisp-repl-pretty-print-toggle", ...RELOAD_COMMANDS, "help-filter", "help-escape", ...OF_407_COMMANDS, ...COMMANDS_OF_497, ...COMMANDS_OF_641, ...COMMANDS_OF_681, "buffer-index-pick", ...COMMANDS_OF_826, ...COMMANDS_OF_805, ...COMMANDS_OF_839, ...COMMANDS_OF_807P2, ...COMMANDS_OF_840, ...COMMANDS_OF_811C, ...COMMANDS_OF_851, ...COMMANDS_OF_852, ...COMMANDS_OF_860, ...COMMANDS_OF_811D, ...COMMANDS_OF_839_P3I6, ...COMMANDS_OF_811F, ...COMMANDS_OF_862, ...COMMANDS_OF_839_P3I7, ...COMMANDS_OF_908, ...COMMANDS_OF_909, ...COMMANDS_OF_870].sort();/** SPEC-445 (#445): the page of the mode lists the keys that act, so `describe-binding-line` leaves the
  *  callables, and nine names enter: the one function of the lookup, the two primitives of the table of the
  *  key mappings, the functions of the levels and the list of the references of a page. No command of M-x
  *  changes (the 252). */
@@ -335,7 +343,7 @@ const OF_853 = ["markdown-datatable-define-view", "markdown-datatable-view-of", 
 /** The callables of the list: those of main after RFC-054 (the 1616), the ten of #407, the seventeen of #497, the two
  *  of #503, the two of #504, the two of #624 and the one of #641: the 1650 (the 1647 measured in an editor at the rebase of #504 onto
  *  main `446a6fd7`, and the two of #624; measured in the suite of the branch of #624 on 2026-12-20: 1649) and the one of #641 (shell-resume): the 1650. */
-const ALL = [...OF_931, ...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_839_P2, ...OF_839_P3, ...OF_839_P3I2, ...OF_839_P3I3, ...OF_839_P3I4, ...OF_839_P3I5, ...OF_839_P3I6, ...OF_839_P3I7, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_811C, ...OF_805, ...OF_807, ...OF_807P2, ...OF_840, ...OF_499, ...OF_851, ...OF_852B, ...OF_860, ...OF_811D, ...OF_811F, ...OF_862, ...OF_907, ...OF_908, ...OF_853, ...OF_909, ...OF_948, ...OF_870].sort();
+const ALL = [...OF_863_P1, ...OF_931, ...MAIN.all.filter((name) => !GONE_OF_445.includes(name) && !GONE_OF_805.includes(name)), ...OF_839_P2, ...OF_839_P3, ...OF_839_P3I2, ...OF_839_P3I3, ...OF_839_P3I4, ...OF_839_P3I5, ...OF_839_P3I6, ...OF_839_P3I7, ...OF_431, ...OF_423_P2, ...OF_426, ...OF_435, ...OF_436, ...OF_445, ...OF_437, ...OF_448, ...OF_438, ...OF_452, ...OF_393, ...OF_406, ...OF_RFC054, ...OF_407, ...OF_497, ...OF_503, ...OF_504, ...OF_624, ...OF_641, ...OF_681, ...OF_691, ...OF_713, ...OF_690, ...OF_826, ...OF_811, ...OF_811C, ...OF_805, ...OF_807, ...OF_807P2, ...OF_840, ...OF_499, ...OF_851, ...OF_852B, ...OF_860, ...OF_811D, ...OF_811F, ...OF_862, ...OF_907, ...OF_908, ...OF_853, ...OF_909, ...OF_948, ...OF_870].sort();
 /** A T-Lisp form evaluated as a program evaluates it: in the global scope. Its answer as a plain value (a list
  *  of lists of strings becomes an array of arrays of strings), or `ERROR …` when it fails. */
 const evalRaw = (ed: Editor, form: string): unknown => {
@@ -438,7 +446,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1857 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {    fixture = await createEditorFixture({ initialContent: "" });
+  test("S-4 for each of the 1904 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {    fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);
     const wrong: string[] = [];

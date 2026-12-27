@@ -333,7 +333,10 @@ describe("SPEC-424 H-3: the pages a person sees are those of main", () => {
           // word, is the last block of the page now: the blank before it, its name, its docstring, and no line after
           const row839 = lines.indexOf("[find-definition-other-window]");
           expect({ name, row: row839 >= 0 ? lines.slice(row839 - 1, row839 + 2) : null }).toEqual({ name, row: ["", "[find-definition-other-window]", "  Go to the definition of the name at the cursor in the other window: with one window, the window is split on the right first. The file that holds the definition is opened on the line that defines it, and the cursor goes there. When no file can be opened, the status line says why and no window is split."] });
-          text = lines.filter((_, i) => (i < row || i > row + 2) && (i < row851 - 1 || i > row851 + 1) && (i < row839 - 1 || i > row839 + 1)).join("\n");
+          // SPEC-863 (the row engine, piece 1): the one row the module of the engine adds, whose name holds the word — the last block of the page now: the blank before it, its name, its docstring — is named here and cut the same way
+          const row863 = lines.indexOf("[rows-display-other-window]");
+          expect({ name, row: row863 >= 0 ? lines.slice(row863 - 1, row863 + 2) : null }).toEqual({ name, row: ["","[rows-display-other-window]","  Show the place of the record under the cursor in the OTHER window and go to it: the list stays open in its window. With one window, the window is split on the right. On a line that is no row, nothing is opened."] });
+          text = lines.filter((_, i) => (i < row || i > row + 2) && (i < row851 - 1 || i > row851 + 1) && (i < row839 - 1 || i > row839 + 1) && (i < row863 - 1 || i > row863 + 1)).join("\n");
         }
         // SPEC-445 (#445) added lines to the manual above the matches of `key-bind` (the page of the mode is described
         // there): the text of the page of helpgrep is the same and its line numbers moved, so with "file:NNN:" cut

@@ -934,6 +934,9 @@
   (setq markdown-datatable-given nil)
   (setq markdown-datatable-filter nil)
   (setq markdown-datatable-width 80)
+  ;; the list of that buffer is the engine's: a buffer a saved workspace brought back has none yet, and its keys
+  ;; must answer in the words of the datatable (no task on the line), not move a cursor by rows that are not there
+  (editor/commands/rows/rows-open name markdown-datatable-face)
   t)
 
 (defun markdown-datatable-recall (name view)
@@ -1065,7 +1068,6 @@
 
 (defun markdown-datatable-display-other-window ()
   "Show the file of the task under the cursor on its heading in the OTHER window and go to it (Tab): the list stays open in its window, with its mode. With one window, the window is split on the right."
-  (interactive)
   (progn (markdown-datatable-enter)
       (if (not (markdown-datatable-in-view-p))
         (message "Not in the datatable")
@@ -1073,7 +1075,6 @@
 
 (defun markdown-datatable-show ()
   "Show the file of the task under the cursor on its heading in the OTHER window, without going there (the space bar): the cursor stays in the list, so j and k glance at each task in turn."
-  (interactive)
   (progn (markdown-datatable-enter)
       (if (not (markdown-datatable-in-view-p))
         (message "Not in the datatable")
@@ -1115,67 +1116,56 @@
 
 (defun markdown-datatable-next-row ()
   "The row after the task under the cursor, on its first line (j). Over the rows, the first row; on a line that is no row and no task — the header of a block, a blank line between two blocks — the first row after it; after the last, the cursor stays."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-next-row)))
 
 (defun markdown-datatable-previous-row ()
   "The row before the task under the cursor, on its first line (k). On a line of the wrap of a task, the first line of that task; on a line that is no row — the header of a block, a blank line between two blocks, a line after the last row — the last row before it; before the first, the cursor stays."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-previous-row)))
 
 (defun markdown-datatable-first-row ()
   "The cursor on the first task, on its first line (Home)."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-first-row)))
 
 (defun markdown-datatable-last-row ()
   "The cursor on the last task, on its first line (End, G)."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-last-row)))
 
 (defun markdown-datatable-half-page-down ()
   "Half a page down (C-d); the cursor ends on the first line of a task when one is on the page."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-half-page-down)))
 
 (defun markdown-datatable-half-page-up ()
   "Half a page up (C-u); the cursor ends on the first line of a task when one is on the page."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-half-page-up)))
 
 (defun markdown-datatable-page-right ()
   "A page to the right, the width of the text of the window (C-f): for a row wider than the window."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-page-right)))
 
 (defun markdown-datatable-page-left ()
   "A page to the left, the width of the text of the window (C-b), never left of the first column."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-page-left)))
 
 (defun markdown-datatable-first-column ()
   "The first column of the rows in the window (H). The primitive moves the cursor into the text the window shows: the cursor is put back on the first column after it, where the keys of the view leave it."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-first-column)))
 
 (defun markdown-datatable-last-column ()
   "The last columns of the widest row in the window (L): the widest line ends on the last column of the window."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-last-column)))
 
 (defun markdown-datatable-recentre ()
   "The row under the cursor in the middle of the window (C-l)."
-  (interactive)
   (progn (markdown-datatable-enter)
       (editor/commands/rows/rows-recentre)))
 

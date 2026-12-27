@@ -58,6 +58,9 @@
 (defvar rows-handlers-keys (list "C-g" "Escape")
   "The keys the key handler takes before it asks the levels (C-g is read of the keymap of the buffer first, and Escape cancels what is pending): the take-over of a list leaves them to the handler, bound nowhere by the list.")
 
+(defvar rows-face-words (hashmap)
+  "How each face names a row in its messages, under the major mode of its buffers (the datatable says task, occur says row). A buffer of a face whose list is gone — one a saved workspace brought back — still speaks like its face.")
+
 (defun rows-list-alive-p (list name)
   "Whether LIST is the list of the buffer NAME that is there now: the buffer it began for is alive and still has that name."
   (let ((now (buffer-id-name (hashmap-get list "id"))))
@@ -312,13 +315,16 @@
       ;; the list is open: the buffer it goes back to is the one the user comes from, unless the list is that buffer
       (if (not (string= from name))
         (rows-list-replace name (hashmap-set (hashmap-set open "back" from-id) "cursor" at)))
-      (rows-list-replace name (hashmap "id" (buffer-id)
+      (progn
+        ;; the words of the face are known by its mode from now on
+        (setq rows-face-words (hashmap-set rows-face-words (hashmap-get face "mode") (hashmap-get face "noun")))
+        (rows-list-replace name (hashmap "id" (buffer-id)
                                        "face" face
                                        "rows" (list)
                                        "lines" (hashmap)
                                        "marks" (list)
                                        "back" (if (string= from name) nil from-id)
-                                       "cursor" (if (string= from name) nil at)))))
+                                       "cursor" (if (string= from name) nil at))))))
   t)
 
 (defun rows-draw (pieces keep)
@@ -492,11 +498,11 @@
       (if at-place (car at-place) (rows-top-line name)))))
 
 (defun rows-noun ()
-  "How the face of the list whose buffer is the buffer current names a row in its messages (a task, a row); `row` when no face does."
-  (let ((list (rows-list)))
-    (if (and list (hashmap-get (hashmap-get list "face") "noun"))
-      (hashmap-get (hashmap-get list "face") "noun")
-      "row")))
+  "How the face of the list whose buffer is the buffer current names a row in its messages (a task, a row): the word of its face; when no list of that buffer is open, the word the face of the major mode of the buffer gave; `row` when no face did."
+  (let ((held (rows-list)))
+    (or (if held (hashmap-get (hashmap-get held "face") "noun") nil)
+        (hashmap-get rows-face-words (major-mode-get))
+        "row")))
 
 (defun rows-say-no-record ()
   "Say that the line under the cursor is no row, in the words of the face."
@@ -697,7 +703,7 @@
       (viewport-left-set (rows-room (buffer-current)))))
 
 (defun rows-recentre ()
-  "Put the row under the cursor in the middle of the window."
+  "Scroll the row under the cursor to the middle of the window."
   (interactive)
   (progn (rows-enter)
       (editor/commands/motions/scroll-cursor-center)))

@@ -405,7 +405,7 @@ describe("SPEC-863 piece 1: the freeze of the datatable (C-3)", () => {
     const frozen = readFileSync(FIXTURE, "utf-8");
     const theirs = snaps(frozen);
     const mine = snaps(text);
-    expect(mine.map((one) => one.name)).toEqual(theirs.map((one) => one.name)); // the same scenes under the same names
+    expect(mine.map((one) => `${one.group} / ${one.scene} / ${one.label}`)).toEqual(theirs.map((one) => `${one.group} / ${one.scene} / ${one.label}`)); // the same snaps under the same names, in the same order
     const wrong: string[] = [];
     const changed = new Set<string>();
     mine.forEach((one, i) => {
