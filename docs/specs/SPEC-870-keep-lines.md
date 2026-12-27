@@ -1,6 +1,6 @@
 # SPEC-870 — `keep-lines`, `flush-lines` and `how-many`: the three commands around occur (#870)
 
-Status: before round 1 (2026-12-28 at 02:50): the spec, the rows (55), the fix, the manual and its build, the readers that count and the runs of the end are committed and pushed under the name of the branch (main `ab7f61a35` has not moved). The chain of the end `c1` ran under the lock at `e3b9355a9` on 2026-12-28 (01:05 to 02:16): the walk of the mutants 25 of 25 killed, the full unit suite once, the sweep once, the three typechecks, the compare by name with the baseline `f87d1ea52` and the runs alone on both trees. No file of code changed after it. The lines are under Evidence in the record.
+Status: before round 2 (2026-12-28 at 04:44). Round 1 was graded 7 (glm-5.4[1m], 02:52): five findings, all fixed in `f4699f147` (the record, its section of round 1). The chain of the end ran twice under the lock: `c1` at `e3b9355a9` (01:05 to 02:16, before round 1) and `c2` on the head that lands (`f4699f147` for the code, 03:04 to 04:29) — the walk 28 of 28 killed, the full unit suite once, the sweep once, the three typechecks, the compare by name with the baseline `f87d1ea52` and the runs alone on both trees. Main `ab7f61a35` has not moved.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-870-keep-lines.md` beside this file. This file changes only when the goal, a
@@ -143,10 +143,10 @@ of its own that says why.
 | The callables | 1857 after the piece, 1850 on main: the three commands, their three accept functions and `replace-regexp-case-sensitive-p` | the list `ALL` of the same file; `test/unit/tlisp-repl-393.test.ts` (25 pass) |
 | The names the module of replace exports | 13 after the piece, 6 on main | the `export` row of `src/tlisp/core/commands/replace.tlisp` |
 | The primitives, the modules, the lines of TypeScript the piece adds | 0, 0, 0 | `git diff ab7f61a35..HEAD --stat -- src` (one file of T-Lisp) |
-| The rows of the piece | 55: 52 in an editor of the process (`test/unit/keep-lines-870.test.ts`) and 3 through the real client (`test/unit/keep-lines-client-870.test.ts`); 54 red on main `ab7f61a35`, 1 green there (the guard of the bindings) | the record, M-8 |
-| The mutants of the list | 25, each found once in its file and each leaving it one that parses | `GRADE/870/kit/mutations.ts`, `check-mutations.ts` (not committed); the walk, under Evidence |
+| The rows of the piece | 60: 57 in an editor of the process (`test/unit/keep-lines-870.test.ts`) and 3 through the real client (`test/unit/keep-lines-client-870.test.ts`). 54 of the 55 before round 1 were red on main `ab7f61a35` (1 green there: the guard of the bindings); the 5 that round 1 added were red on the head before its fix | the record, M-8 and M-17 |
+| The mutants of the list | 28, each found once in its file and each leaving it one that parses: 25 of the first list and 3 of the fix of round 1 | `GRADE/870/kit/mutations.ts`, `check-mutations.ts` (not committed); the walk, under Evidence |
 | The lines the manual adds | 55 in `docs/tmax/tmax.texinfo` (one section of the chapter of search and replace) and its build | `git diff ab7f61a35..HEAD --stat -- docs/tmax` |
-| The files of the piece | 10 at the head `4077975cb`: the change (8 — one module of T-Lisp, two files of rows, one new, three readers that count, the manual and its build) and its two papers (the spec and the record) | `git diff --stat ab7f61a35..HEAD` |
+| The files of the piece | 10 at the head that lands: the change (8 — one module of T-Lisp, two files of rows, one new, three readers that count, the manual and its build) and its two papers (the spec and the record) | `git diff --stat ab7f61a35..HEAD` |
 
 ## Open (proposals, until the user decides)
 
