@@ -250,6 +250,26 @@ describe("#909 — the GitHub console over gh from the keyboard, through the rea
       await sleep(30);
     }
   };
+  /**
+   * Waits until a row of the screen BEGINS with PREFIX and is the start of TEXT cut where the screen ends it (the
+   * screen holds the first cells of a row: under the long private folder of the whole suite a path is cut at the edge
+   * of the screen, and the whole of it is never a row — the lesson of #506 round 7, seen again in the suite of c1);
+   * answers with the number of that row.
+   */
+  const rowOfStart = async (text: string, prefix: string, what: string): Promise<number> => {
+    const deadline = Date.now() + 90_000;
+    for (;;) {
+      const rows = screenRows(tui!.frame());
+      const at = rows.findIndex((row) => row.startsWith(prefix));
+      if (at >= 0) {
+        // the row is the start of TEXT as the screen cut it: nothing else
+        expect(text.startsWith(rows[at]!)).toBe(true);
+        return at;
+      }
+      if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}: no row of the screen begins with ${JSON.stringify(prefix)}; the screen:\n${rows.filter((r) => r).join("\n")}`);
+      await sleep(30);
+    }
+  };
   const rowsNow = (): string[] => screenRows(tui!.frame());
   /**
    * Waits until the cursor of the terminal of the client is at the row and the column given (the terminal counts from 1).
@@ -306,7 +326,9 @@ describe("#909 — the GitHub console over gh from the keyboard, through the rea
     tui!.write("cwd\r");
     const lines = await waitForBuffer((ls) => ls.length >= 3 && ls[0] === "cwd", "the answer of gh to cwd");
     expect(lines).toEqual(["cwd", realpathSync(folder), ""]);
-    await rowOf(realpathSync(folder), "the folder of the file on the screen");
+    // the folder is on the screen as the screen holds it: its start (the screen cuts a long path at its edge)
+    const shown = await rowOfStart(realpathSync(folder), realpathSync(folder).slice(0, 40), "the folder of the file on the screen");
+    expect(shown).toBeGreaterThan(0);
   });
 
   test("C-4: through the real client: a line that fails shows its message and [exit 1] on the screen under the line", { timeout: 180_000 }, async () => {
