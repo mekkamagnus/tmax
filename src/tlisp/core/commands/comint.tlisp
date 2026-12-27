@@ -14,7 +14,9 @@
 ;; a binding of the major mode in the table of the editor.
 ;;
 ;; The primitive comint-run makes the buffer of a program through comint-buffer-open, and
-;; gives each line the program writes to comint-output.
+;; gives each line the program writes to comint-output. The program is started with pipes: the
+;; end of its input is the closing of the pipe (the primitive comint-send-eof), which comint-eof
+;; sends from an empty input line (#523).
 
 (defvar comint-keymap nil)
 
@@ -24,7 +26,8 @@
 ;; program of the first. Two files with one name in two folders have ONE buffer,
 ;; and the second ends the first. The path is made absolute first, and `~` counts
 ;; from the home folder: the program itself would not read `~`. Without FILE the
-;; program starts with REPL-ARGS in the buffer REPL-BUFFER.
+;; program starts with REPL-ARGS in the buffer REPL-BUFFER: the arguments that make it a REPL
+;; on a pipe (node -i, python3 -i), where it would print no prompt.
 ;; A file that is not on the disk is refused: a mistyped path starts nothing.
 ;; The buffer opens in the insert state, the cursor on its input line.
 (defun comint-run-program (label program repl-args repl-buffer file)
@@ -45,9 +48,11 @@
       (message (concat label ": " buf)))))
 
 (defun run-node (&optional file)
-  "Start Node.js with a file in a comint buffer, or start Node.js without a file."
+  "Start Node.js with a file in a comint buffer, or start a Node.js REPL without a file."
   (interactive)
-  (comint-run-program "node" "node" (list) "*node-repl*" file))
+  ;; #523: Node without -i reads a whole script from a pipe and is no REPL; with -i it evaluates
+  ;; each line as it comes, and prints its banner and each answer (measured, RECORD-523 M-2).
+  (comint-run-program "node" "node" (list "-i") "*node-repl*" file))
 
 (defun run-python (&optional file)
   "Start python3 with a file in a comint buffer, or start a Python REPL without a file."
@@ -153,27 +158,38 @@
 
 (defvar comint-not-comint "Not a comint buffer")
 (defvar comint-program-exited "The program of this buffer has exited: nothing was sent")
+;; The end of the input (#523): what the status line says of each answer of comint-send-eof.
+(defvar comint-eof-sent "The end of the input is sent to the program of this buffer: a REPL ends by itself, and nothing more can be sent to it")
+(defvar comint-eof-again "The end of the input was sent to the program of this buffer already: nothing was sent")
+(defvar comint-eof-not-empty "The end of the input is sent from an empty input line: nothing was sent")
+(defvar comint-console-no-input "This is a console: its program reads no input, so there is no input to end; nothing was sent")
+(defvar comint-not-sent "Nothing was sent: the input of the program is closed (its end was sent) or the program has exited")
 
 ;; INPUT is sent with a line break. It becomes a line of the transcript, an empty input line
 ;; opens under it with the cursor at its start, and the editor is in the state it was in. An empty
-;; line is no input of the history: it is given to comint-send as the byte of comint-eof is.
+;; line is no input of the history: comint-send is given t as its third argument then. When the
+;; text did not reach the program (#523: its input is closed, or it has ended meanwhile), nothing is
+;; written in the buffer: the input stays on the input line and the status line says so.
 (defun comint-send-line (input)
   (let ((state (editor-mode)))
     (unwind-protect
       (progn
         ;; the visit of the typing ends before the input is a line of the transcript
         (if (string= state "insert") (editor-set-mode "normal"))
-        (comint-send (buffer-name) (concat input "\n") (string= input ""))
-        (buffer-insert-at-position (comint-last-line) (length (buffer-line (comint-last-line))) "\n")
-        (buffer-set-fixed-lines (comint-last-line))
-        (comint-draft-forget)
-        (undo-history-forget))
+        (if (comint-send (buffer-name) (concat input "\n") (string= input ""))
+            (progn
+              (buffer-insert-at-position (comint-last-line) (length (buffer-line (comint-last-line))) "\n")
+              (buffer-set-fixed-lines (comint-last-line))
+              (comint-draft-forget)
+              (undo-history-forget))
+            (editor-set-status comint-not-sent)))
       (progn
         (if (string= state "insert") (editor-set-mode "insert"))
-        (cursor-move (comint-last-line) 0)))))
+        ;; sent: the cursor is at the start of the new empty input line; not sent: on the input that stayed
+        (comint-cursor-at-input)))))
 
 (defun comint-send-input ()
-  "Send the input line of this buffer to its program with a line break: the input becomes a line of the transcript, an empty input line opens under it, and the cursor is at its start. On an empty input line what is sent is the program's: an empty line to a program that waits on its input (a REPL: Python runs a block after one), nothing to a console where a line is one call. An empty line is not kept in the history. When the program has exited nothing is sent and the status line says so."
+  "Send the input line of this buffer to its program with a line break: the input becomes a line of the transcript, an empty input line opens under it, and the cursor is at its start. On an empty input line what is sent is the program's: an empty line to a program that waits on its input (a REPL: Python runs a block after one), nothing to a console where a line is one call. An empty line is not kept in the history. When the program has exited nothing is sent and the status line says so; when the input of the program is closed (comint-eof sent its end) the text stays on the input line and the status line says so."
   (if (not (comint-buffer-p (buffer-name)))
       (message comint-not-comint)
       (let ((input (comint-input-text)))
@@ -236,14 +252,22 @@
       (message comint-not-comint)))
 
 (defun comint-eof ()
-  "Send EOF (C-d) to the comint process."
-  (if (comint-buffer-p (buffer-name))
-      ;; the third argument t: the byte is not an input, and the history keeps nothing of it
-      (comint-send (buffer-name) "\x04" t)
-      (message comint-not-comint)))
+  "Send the end of the input to the program of this buffer: a REPL (run-python, run-node) ends by itself, and nothing more can be sent to it. The end is sent from an empty input line: with text on the input line nothing is sent. In a console the program reads no input, so nothing runs. When the program has exited, when the end was sent before, or in a buffer that is not of comint, nothing is sent; the status line says which."
+  (cond
+   ((not (comint-buffer-p (buffer-name))) (message comint-not-comint))
+   ((not (string= (comint-input-text) "")) (editor-set-status comint-eof-not-empty))
+   (t
+    ;; the program is on a pipe: a byte is never an end of file there (before #523 the byte went
+    ;; to the program, and in a console it was one word of a line). The primitive answers one word.
+    (let ((answer (comint-send-eof (buffer-name))))
+      (cond
+       ((string= answer "sent") (editor-set-status comint-eof-sent))
+       ((string= answer "closed") (editor-set-status comint-eof-again))
+       ((string= answer "exited") (progn (comint-cursor-at-input) (editor-set-status comint-program-exited)))
+       (t (editor-set-status comint-console-no-input)))))))
 
 (major-mode-register "comint-mode" '() nil)
-(major-mode-doc "comint-mode" "The prompt buffer of a program (run-python, run-node): Enter sends the input line to the program, M-p and M-n recall the inputs before and after, C-c C-c interrupts the program, and Enter in the normal state copies a line of the transcript to the input line. The lines the program writes go above the input line, and the cursor stays on the input.")
+(major-mode-doc "comint-mode" "The prompt buffer of a program (run-python, run-node): Enter sends the input line to the program, M-p and M-n recall the inputs before and after, C-c C-c interrupts the program, C-d sends the end of the input from an empty input line, and Enter in the normal state copies a line of the transcript to the input line. The lines the program writes go above the input line, and the cursor stays on the input.")
 ;; Enter in the insert state sends: the handler of that state takes Enter before it asks any
 ;; keymap, and gives it to a binding of the major mode in the table. In the normal state the
 ;; keymap of the buffer binds Enter (comint-copy-input).
@@ -251,6 +275,10 @@
 ;; C-j adds a line to the input. With no binding of the mode in the table, the handler of a
 ;; key gives C-j to Enter, which sends here (the way of tlisp-repl-mode).
 (key-bind "C-j" "(buffer-insert \"\\n\")" "insert" "comint-mode")
+;; C-d in the insert state sends the end of the input, from an empty input line (#523; the decision of
+;; the user of 2026-12-17 on the keys of comint, which #908 left unbound while a pipe had no end of
+;; file to send). In the normal state C-d is half a page down, as in any buffer.
+(key-bind "C-d" "(comint-eof)" "insert" "comint-mode")
 
 (provide "comint")
 )

@@ -1,8 +1,9 @@
 /**
  * @file comint-ops.ts
  * @description Command-interpreter operations: spawn subprocesses via Bun.spawn
- * pipes (NOT full PTY), accumulate output in editor buffers, manage history.
- * @see SPEC-099 #165
+ * pipes (NOT full PTY), accumulate output in editor buffers, manage history. The end of the input of a program is
+ * the closing of the pipe it reads (#523).
+ * @see SPEC-099 #165, SPEC-523
  */
 
 import type { TLispValue, TLispFunctionImpl } from "../../tlisp/types.ts";
@@ -41,6 +42,11 @@ interface ComintInstance {
    * line runs nothing (`openConsole`). Read by the module through the primitive `comint-sends-empty-line-p`.
    */
   sendsEmptyLine: boolean;
+  /**
+   * The end of the input was sent (#523): the pipe the program reads is closed, and nothing more is written to it.
+   * Measured on Bun 1.4.5: a write after the end throws nothing and writes nothing, so the manager alone knows it.
+   */
+  inputClosed: boolean;
   /** Set for a console (#909): a buffer of comint whose program is run once by input line. */
   console?: Console;
 }
@@ -100,6 +106,7 @@ export class ComintManager {
       history: [],
       historyIndex: -1,
       sendsEmptyLine: true,
+      inputClosed: false,
     };
 
     // Read stdout + stderr → onOutput callback (per line)
@@ -140,6 +147,7 @@ export class ComintManager {
       history: [],
       historyIndex: -1,
       sendsEmptyLine: false,
+      inputClosed: false,
       console: { command, args, dir, queue: Promise.resolve(), output, exit },
     });
   }
@@ -188,16 +196,40 @@ export class ComintManager {
     });
   }
 
-  /** Send data to the process stdin. To a console (#909): the words of the data are the arguments of one command. */
-  send(bufferName: string, data: string): void {
+  /**
+   * Send data to the process stdin. To a console (#909): the words of the data are the arguments of one command.
+   * Answers whether the data was given to the program (or to the queue of a console): false for a buffer that is
+   * not of comint, a program that has ended and an input whose end was sent (#523).
+   */
+  send(bufferName: string, data: string): boolean {
     const inst = this.instances.get(bufferName);
     if (inst?.console) {
       this.runLine(inst, data.split(/\s+/).filter((word) => word !== ""));
-      return;
+      return true;
     }
-    if (inst?.alive && inst.proc?.stdin && typeof inst.proc.stdin === "object") {
+    if (inst?.alive && !inst.inputClosed && inst.proc?.stdin && typeof inst.proc.stdin === "object") {
       (inst.proc.stdin as any).write(data);
+      return true;
     }
+    return false;
+  }
+
+  /**
+   * Send the end of the input to the program of the buffer NAME (#523): the pipe it reads is closed. A REPL ends by
+   * itself when it reads it; a program that reads nothing stays running. Answers the word of what was done: "sent",
+   * "closed" (the end was sent before), "exited" (the program has ended), "console" (its program reads nothing of
+   * the editor), or null when NAME is not a buffer of comint.
+   */
+  endInput(bufferName: string): "sent" | "closed" | "exited" | "console" | null {
+    const inst = this.instances.get(bufferName);
+    if (!inst) return null;
+    if (inst.console) return "console";
+    if (!inst.alive || !inst.proc) return "exited";
+    if (inst.inputClosed) return "closed";
+    const stdin = inst.proc.stdin;
+    if (stdin && typeof stdin === "object") void (stdin as any).end();
+    inst.inputClosed = true;
+    return "sent";
   }
 
   /**
@@ -448,11 +480,25 @@ export function createComintOps(
 
     const bufferName = args[0]!.value as string;
     const data = args[1]!.value as string;
-    manager.send(bufferName, data);
+    // #523: the answer says whether the text reached the program; it is kept as an input whether or not it did (as before)
+    const written = manager.send(bufferName, data);
     // The history keeps the input as it stood: without the line break that ends it, its blanks kept.
     const notAnInput = args.length === 3 && args[2]!.type === "boolean" && args[2]!.value === true;
     if (!notAnInput) manager.pushHistory(bufferName, data.endsWith("\n") ? data.slice(0, -1) : data);
-    return Either.right(createNil());
+    // not written: nil (the way a text that reached nothing always answered), not the boolean false
+    return written ? Either.right(createBoolean(true)) : Either.right(createNil());
+  });
+
+  // #523: the end of the input of the program of the buffer NAME. The module asks this one door and says on the
+  // status line the word it answers; the byte it sent before was an input of a pipe, never an end of file.
+  api.set("comint-send-eof", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const vc = validateArgsCount(args, 1, "comint-send-eof");
+    if (Either.isLeft(vc)) return Either.left(vc.left);
+    const bnV = validateArgType(args[0], "string", 0, "comint-send-eof");
+    if (Either.isLeft(bnV)) return Either.left(bnV.left);
+    const answer = manager.endInput(args[0]!.value as string);
+    if (answer === null) return Either.right(createNil());
+    return Either.right(createString(answer));
   });
 
   api.set("comint-kill", (args: TLispValue[]): Either<AppError, TLispValue> => {
