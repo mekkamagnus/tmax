@@ -121,7 +121,6 @@ markdown-datatable-next-row
 markdown-datatable-not-a-key
 markdown-datatable-once-p
 markdown-datatable-one-line-p
-markdown-datatable-open
 markdown-datatable-open-view
 markdown-datatable-ordered
 markdown-datatable-own-keys
@@ -173,6 +172,7 @@ markdown-datatable-refile-table
 markdown-datatable-refile-tried
 markdown-datatable-refile-under
 markdown-datatable-refile-write
+markdown-datatable-refit
 markdown-datatable-refresh
 markdown-datatable-relative
 markdown-datatable-render

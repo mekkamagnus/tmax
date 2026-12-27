@@ -93,7 +93,7 @@
       t)
   (window-next))
 
-;; The door of the datatable (markdown-datatable-open): a buffer that holds the file is shown as it is, under whatever spelling
+;; The door of the datatable, now the engine of the rows (rows-open-record): a buffer that holds the file is shown as it is, under whatever spelling
 ;; it was opened and with its changes not saved (a file is one buffer; the reader of the buffers is the one the datatable
 ;; exports), and a file no buffer holds is opened by find-file-open. Alone, find-file-open knows a buffer that keeps a change
 ;; only where there is a server (SPEC-504): in an editor without one it reads the disk over the buffer.

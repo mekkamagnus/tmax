@@ -50,7 +50,7 @@ const mustNotHave = (what: string, lines: string[], text: string): void => {
   if (lines.some((line) => line.includes(text))) throw new Error(`${what}: expected no ${JSON.stringify(text)} on the screen:\n${lines.join('\n')}`);
 };
 const rowsOf = async (frame: Frame, folder: string): Promise<string[]> => {
-  // the rows are an exported VARIABLE of the module: read as a symbol, never called; one line by row
+  // the rows are read through the function the module exports, markdown-datatable-rows (a variable before the row engine: the engine keeps them now); one line by row
   const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")))) (editor/commands/markdown/datatable/markdown-datatable-rows)))');
   return String(rows).split('\n').filter((one) => one.length > 0).map((one) => one.startsWith(folder) ? one.slice(folder.length + 1) : one);
 };

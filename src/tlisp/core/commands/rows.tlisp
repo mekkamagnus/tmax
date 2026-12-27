@@ -2,7 +2,7 @@
   (export rows-list rows-open rows-draw rows-close
           rows-rows rows-row-of-line rows-index-of-line rows-top-line
           rows-same-record-p rows-target rows-line rows-col rows-mark-key
-          rows-marks rows-marks-set rows-marked-p
+          rows-marks rows-marks-set rows-marked-p rows-count-text
           rows-buffers-holding rows-open-record
           rows-next-row rows-previous-row rows-first-row rows-last-row
           rows-jump rows-display-other-window rows-show
@@ -88,9 +88,9 @@
   held)
 
 ;; ── the line format ─────────────────────────────────────────────────────
-;; An indent, then the bands of the row — the state in 9 cells, the file in 15 with its colon counted, the number
-;; of its line in 6 —, a blank after each, then the title; the tags end two cells before the last column. A band is
-;; (its kind, its text, its cells); a band that a row does not have is nil and leaves no gap.
+;; An indent, then the bands of the row — the state in 9 cells, the file in 15 with its colon counted —, a blank after
+;; each, then the title; the tags end two cells before the last column. A band is (its kind, its text, its cells); a
+;; band that a row does not have is nil and leaves no gap.
 
 (defvar rows-indent 2
   "The blank cells before the first band.")
@@ -98,8 +98,6 @@
   "The cells of the band of the state.")
 (defvar rows-file-width 15
   "The cells of the band of the file, its colon counted.")
-(defvar rows-number-width 6
-  "The cells of the band of the number of the line, its colon counted.")
 (defvar rows-right 2
   "The cells kept free after the tags at the right edge of the text of the window.")
 (defvar rows-ellipsis nil
@@ -165,7 +163,7 @@
         (if (null lines) (list "") lines)))))
 
 (defun rows-ellipsis-toggle ()
-  "Turn the ellipsis of the titles of the lists of rows on when it is off and off when it is on; the setting holds for the session. A list on the screen is drawn again by its face."
+  "Turn the ellipsis of the titles of the lists of rows on when it is off and off when it is on; the setting holds for the session. Nothing is drawn here: the face of a list on the screen draws it again itself."
   (setq rows-ellipsis (null rows-ellipsis)))
 
 (defun rows-state-band (record)
@@ -279,14 +277,17 @@
     (reverse found)))
 
 (defun rows-open-record (record)
-  "Show the place of RECORD in the window that is current: a buffer that holds its file, under whatever spelling it was opened, is shown as it is, with its changes not saved (a file is one buffer); a file no buffer holds is opened. The cursor stands on the line of the record, on its column when it has one."
+  "Show the place of RECORD in the window that is current: a buffer that holds its file, under whatever spelling it was opened, is shown as it is, with its changes not saved (a file is one buffer); a buffer that is the target by its name is shown; a file no buffer holds is opened. The cursor stands on the line of the record, on its column when it has one."
   (let ((target (rows-target record))
         (line (rows-line record))
         (col (rows-col record)))
-    ;; the buffer that holds the file comes first: find-file-open knows a buffer by the spelling of its path
-    (if (> (length (rows-buffers-holding (list target))) 0)
-      (buffer-switch (car (car (rows-buffers-holding (list target)))))
-      (find-file-open target))
+    (cond
+      ;; the buffer that holds the file comes first: find-file-open knows a buffer by the spelling of its path
+      ((> (length (rows-buffers-holding (list target))) 0)
+       (buffer-switch (car (car (rows-buffers-holding (list target))))))
+      ;; a record whose target is the name of a buffer: that buffer, as it is
+      ((member target (buffer-list)) (buffer-switch target))
+      (t (find-file-open target)))
     (jump-to-line (+ line 1))
     (if col (cursor-move line col))
     t))
@@ -343,8 +344,10 @@
          (faces (list))
          (other-faces (list))
          (at 0))
-    (editor-set-mode "normal")
+    ;; the major mode of the face first: its hook of activation may set the state of the editor; the list is in the
+    ;; state normal
     (if face (major-mode-set (hashmap-get face "mode")))
+    (editor-set-mode "normal")
     ;; the numbers of the lines of a list are numbers of nothing: the buffer shows none
     (minor-mode-set "line-numbers" nil)
     ;; the pieces are read once, each pushed in front of those read before (one append joins them at the end: a
@@ -534,14 +537,18 @@
     t))
 
 (defun rows-other-window ()
-  "Make the window that is not the one of the list the current one, with one window beside it: with one window, the window is split on the right. The list is drawn again by its face for the width its window has after the split (its rows were drawn for the whole width: left as they were, every title would be cut at the edge of the narrower window), with the cursor on its record. The cursor is in the other window after."
+  "Make the window that is not the one of the list the current one, with one window beside it: with one window, the window is split on the right. The window of the list is narrower after the split, and its rows were drawn for the whole width (left as they were, every title would be cut at the edge of the narrower window): the face draws the list again for the width its window has now, with the cursor on its record, by the function it names under \"narrow\" when it has one and else by the one it names under \"draw\". The cursor is in the other window after."
   (let ((from (window-current))
-        (face (hashmap-get (rows-list) "face")))
+        (face (hashmap-get (rows-list) "face"))
+        ;; what draws the list again for its narrower window: the function the face names under "narrow" when it
+        ;; has one, else the one it names under "draw"
+        (again (let ((face (hashmap-get (rows-list) "face")))
+                 (if face (or (hashmap-get face "narrow") (hashmap-get face "draw")) nil))))
     (if (= (window-count) 1)
       (progn
         (split-window-right)
         ;; the window of the list is narrower now: its rows are drawn again for it, while the list is the buffer current
-        (if (and face (hashmap-get face "draw")) (funcall (hashmap-get face "draw"))))
+        (if again (funcall again)))
       nil)
     (rows-window-at (if (= (+ from 1) (window-count)) 0 (+ from 1)))))
 

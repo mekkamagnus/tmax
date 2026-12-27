@@ -656,3 +656,100 @@ describe("SPEC-863 piece 1: q and the state of each list (C-5, C-6)", () => {
     expect([first(VIEW), ev(ed, `(${ENGINE}/rows-rows ${lit(gtd)})`), ev(ed, `(${ENGINE}/rows-marks ${lit(gtd)})`), ev(ed, "(buffer-current)")]).toEqual([ofDefault, [], [], VIEW]);
   });
 });
+
+// ── what round 1-1 asked (F-3, F-5, F-6, F-7; MEMBER-1, MEMBER-4) ──────────────────────────────────────────
+
+describe("SPEC-863 piece 1, after round 1-1: what the round asked", () => {
+  test("(F-6, C-2) in an editor the twenty-four names that left the datatable are bound to no function, and the names that are functions now are", async () => {
+    const ed = await fresh();
+    expect(LEFT.length).toBe(24);
+    for (const name of LEFT) expect([ev(ed, `(fboundp (quote markdown-datatable-${name}))`), ev(ed, `(fboundp (quote editor/commands/markdown/datatable/markdown-datatable-${name}))`)], name).toEqual([false, false]); // a name no function is bound to answers false
+    for (const name of ["rows", "marks", "redraw", "refit", "forget", "ensure-keymap"]) expect(ev(ed, `(fboundp (quote ${M}/markdown-datatable-${name}))`), name).toBe(true);
+    // the helpers the module keeps to itself (bands, task-pieces) and the open that no caller has are reached by no call; the fields of a row stay, a door for the configs
+    expect(ev(ed, `(list (fboundp (quote ${M}/markdown-datatable-bands)) (fboundp (quote ${M}/markdown-datatable-task-pieces)))`)).toEqual([false, false]);
+    expect(ev(ed, `(list (fboundp (quote ${M}/markdown-datatable-open)) (fboundp (quote ${M}/markdown-datatable-fields-of)))`)).toEqual([false, true]);
+  });
+
+  test("(MEMBER-1, C-8) the baseline of the public names of markdown is the inventory of the feature folder: what the row of the boundaries compares after its count, which is red on main and here", () => {
+    const featDir = join(CORE, "commands", "markdown");
+    const defunsIn = (source: string): string[] => {
+      // a line of comment is cut at its first semicolon (for the names of the markdown modules no string holds one before a name)
+      const noComments = source.split("\n").map((line) => { const at = line.indexOf(";"); return at >= 0 ? line.slice(0, at) : line; }).join("\n");
+      return [...noComments.matchAll(/\(\s*defun\s+\(?\s*([A-Za-z0-9!?_-]+)/g)].map((m) => m[1]!).filter((name): name is string => typeof name === "string" && name.length > 0);
+    };
+    const sources = [readFileSync(join(CORE, "commands", "markdown.tlisp"), "utf8"), ...readdirSync(featDir).filter((name) => name.endsWith(".tlisp")).map((name) => readFileSync(join(featDir, name), "utf8"))];
+    const publicNames = sources.flatMap(defunsIn).filter((name) => name.startsWith("markdown-")).sort();
+    const baseline = readFileSync(join(HERE, "..", "..", ".chore44-baseline", "markdown-fns.txt"), "utf8").split("\n").map((line) => line.trim()).filter((line) => line.length > 0 && !line.startsWith("#")).sort();
+    expect(publicNames.length).toBeGreaterThan(390);
+    expect(publicNames).toEqual(baseline);
+    expect(baseline.filter((name) => LEFT.some((left) => name === `markdown-datatable-${left}`))).toEqual([]); // no name that left
+    expect(baseline).toContain("markdown-datatable-refit"); // a name that entered
+  });
+
+  test("(F-3) with one window, Tab and the space bar read the files again, as they did before the engine: a heading saved after the build is in the view after the split, and a mark on a task gone from its file is dropped", async () => {
+    const ed = await datatable();
+    const daily = join(folder, "daily.md");
+    onLine(ed, rowOf(ed, "call the bank"));
+    await press(ed, "x");
+    expect(String(ev(ed, "(buffer-line 0)"))).toBe("Marked: 1 row"); // the witness: a task is marked
+    // a heading is saved after the view was built; the marked task leaves its file
+    const before = readFileSync(daily, "utf8").split("\n").filter((line) => !line.includes("## call the bank #next"));
+    writeFileSync(daily, `${[...before.slice(0, -1), "", "## a heading saved after the build #todo", ""].join("\n")}`, "utf-8");
+    await press(ed, "<Tab>");
+    const linesOf = (): string[] => String(ev(ed, "(buffer-text)")).split("\n");
+    expect(ev(ed, "(window-count)")).toBe(2); // the witness: the window was split
+    expect(linesOf().some((line) => line.includes("a heading saved after the build"))).toBe(true);
+    expect(linesOf()[0]).not.toContain("Marked"); // the mark of the task gone from the file is dropped, as g does
+    expect(ev(ed, `(${M}/markdown-datatable-marks)`)).toEqual([]);
+    expect(String(ev(ed, "(buffer-current)")).endsWith("daily.md")).toBe(true); // Tab went to the other window
+  });
+
+  test("(F-5, C-6) two lists of two faces open at once keep their rows and their marks apart: a mark and the closing in the list of the test leave the view of the datatable whole", async () => {
+    const ed = await datatable(); // the face of the datatable, in *Datatable*
+    const before = String(ev(ed, "(buffer-current)"));
+    const file = join(folder, "engine.md");
+    writeFileSync(file, "alpha\nbeta\n", "utf-8");
+    tl(ed, `(defvar t863-records (list (hashmap "target" ${lit(file)} "line" 0 "col" 0 "text" "alpha") (hashmap "target" ${lit(file)} "line" 1 "col" 0 "text" "beta")) "The records of the list of the test.")`);
+    tl(ed, `(defun t863-draw () "Draw the list of the test from its records." (${ENGINE}/rows-draw (mapcar (lambda (record) (list (list (concat (if (${ENGINE}/rows-marked-p (buffer-current) record) "*" " ") " " (hashmap-get record "text"))) record nil)) t863-records) t))`);
+    // the face of the test: another mode, another word
+    tl(ed, `(${ENGINE}/rows-open "*t863*" (hashmap "mode" "fundamental" "noun" "line" "draw" "t863-draw"))`);
+    tl(ed, "(t863-draw)");
+    const kmap = `(editor/keymaps/buffer-keymap "*t863*")`;
+    tl(ed, `(progn (editor/keymaps/buffer-set-keymap "*t863*" (editor/keymaps/keymap-init "t863")) (editor/keymaps/keymap-set-key ${kmap} "x" "(editor/commands/rows/rows-mark)") t)`);
+    const of = (name: string): unknown => ev(ed, `(list (length (${ENGINE}/rows-rows ${lit(name)})) (nth 0 (nth 0 (${ENGINE}/rows-rows ${lit(name)}))) (${ENGINE}/rows-marks ${lit(name)}))`);
+    const viewBefore = of(VIEW);
+    expect([viewBefore, of("*t863*")]).toEqual([[13, 2, []], [2, 0, []]]);
+    await press(ed, "x"); // in the list of the test
+    expect([of("*t863*"), of(VIEW), ev(ed, "(buffer-line 0)")]).toEqual([[2, 0, [[file, 0]]], viewBefore, "* alpha"]);
+    tl(ed, '(cursor-move 5 0)');
+    tl(ed, `(${ENGINE}/rows-jump)`);
+    expect(ev(ed, "(editor-status)")).toBe("No line on this line"); // the noun of the face of the test
+    expect(ev(ed, `(${ENGINE}/rows-close)`)).toBe(true);
+    expect([of(VIEW), ev(ed, `(${ENGINE}/rows-rows "*t863*")`), ev(ed, `(${ENGINE}/rows-marks "*t863*")`), ev(ed, "(buffer-current)")]).toEqual([viewBefore, [], [], VIEW]);
+    void before;
+  });
+
+  test("(F-7, C-1) a record whose target is the name of a buffer goes to that buffer, on its line and its column, and opens no file", async () => {
+    const ed = await fresh("one\ntwo\nthree\n");
+    const target = String(ev(ed, "(buffer-current)")); // the buffer the editor starts in, which has no file
+    const buffers = ev(ed, "(length (buffer-list))");
+    tl(ed, `(progn (${ENGINE}/rows-open "*t863*" (hashmap "mode" "fundamental" "noun" "row")) (${ENGINE}/rows-draw (list (list (list "  a buffer:  two") (hashmap "target" ${lit(target)} "line" 1 "col" 2 "text" "two") nil)) nil) t)`);
+    tl(ed, `(progn (editor/keymaps/buffer-set-keymap "*t863*" (editor/keymaps/keymap-init "t863")) (editor/keymaps/keymap-set-key (editor/keymaps/buffer-keymap "*t863*") "Enter" "(editor/commands/rows/rows-jump)") t)`);
+    await press(ed, "Enter");
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(cursor-line)"), ev(ed, "(cursor-column)"), (ev(ed, "(buffer-list)") as unknown[]).length]).toEqual([target, 1, 2, (buffers as number) + 1]); // one buffer more: the list of the test; no file was opened
+  });
+
+  test("(MEMBER-4, C-3) after a drawing the list is in the state normal, as main set it: the major mode of the face is set first, and its hook of activation may set another state", async () => {
+    const ed = await fresh();
+    tl(ed, '(major-mode-register "t863x" (quote ()) nil)');
+    tl(ed, '(add-hook "mode-t863x-activate-hook" (lambda () (editor-set-mode "insert")))');
+    expect(errors.splice(0)).toEqual([]);
+    tl(ed, `(${ENGINE}/rows-open "*t863*" (hashmap "mode" "t863x" "noun" "row"))`);
+    tl(ed, `(${ENGINE}/rows-draw (list (list (list "  one"))) nil)`);
+    expect([ev(ed, "(major-mode-get)"), ev(ed, "(editor-mode)")]).toEqual(["t863x", "normal"]);
+    expect(errors.splice(0)).toEqual([]);
+    // the witness: the hook sets the state when the mode is set alone
+    tl(ed, '(editor-set-mode "insert")');
+    expect(ev(ed, "(editor-mode)")).toBe("insert");
+  });
+});

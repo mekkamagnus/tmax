@@ -26,7 +26,7 @@
           markdown-datatable-tags-annotation
           markdown-datatable-define-view markdown-datatable-view-of markdown-datatable-view-names
           markdown-datatable-view-table markdown-datatable-buffer-name-of
-          markdown-datatable-redraw markdown-datatable-ensure-keymap markdown-datatable-forget)
+          markdown-datatable-redraw markdown-datatable-refit markdown-datatable-ensure-keymap markdown-datatable-forget)
 
 ;; markdown/datatable.tlisp — the datatable of the headings that carry a state tag (RFC-063, sections 13 to 16; the
 ;; rename of the agenda of #826 and its piece 1, #851).
@@ -112,9 +112,10 @@
 (defvar markdown-datatable-face (hashmap "mode" "datatable"
                                          "noun" "task"
                                          "draw" "editor/commands/markdown/datatable/markdown-datatable-redraw"
+                                         "narrow" "editor/commands/markdown/datatable/markdown-datatable-refit"
                                          "keymap" "editor/commands/markdown/datatable/markdown-datatable-ensure-keymap"
                                          "close" "editor/commands/markdown/datatable/markdown-datatable-forget")
-  "What the datatable tells the engine of the rows (the module editor/commands/rows) of its lists: the major mode of their buffer, the word its messages name a row by, the function that draws the view again from the scan it keeps (markdown-datatable-redraw), the function that attaches the keymap of the view (markdown-datatable-ensure-keymap) and the function by which the datatable drops the state of a view before its buffer is gone (markdown-datatable-forget).")
+  "What the datatable tells the engine of the rows (the module editor/commands/rows) of its lists: the major mode of their buffer, the word its messages name a row by, the function that draws the view again from the scan it keeps (markdown-datatable-redraw), the function that draws it again for the width of its window after a split, the files read again (markdown-datatable-refit), the function that attaches the keymap of the view (markdown-datatable-ensure-keymap) and the function by which the datatable drops the state of a view before its buffer is gone (markdown-datatable-forget).")
 
 (defvar markdown-datatable-width 80
   "The width of the text of the window, in cells, as the view being built draws its lines for. Set at each build, before the rows are made; the rows keep the width the window had then (a window made narrower or wider does not draw the view again: g does).")
@@ -145,7 +146,7 @@
   "The buffer of the view whose state the module keeps: the buffer of the default view, or the buffer of another view; nil when no view is open. The keys of the view and its prompts act in that buffer alone (markdown-datatable-in-view-p).")
 
 (defvar markdown-datatable-kept (list)
-  "The state of each view whose buffer is there and which is not the one the module keeps, one entry by buffer: (the name of its buffer, its view, its scan, the folders of that scan, its filter, its rows, the map of its lines, its width, its marks, the buffer to go back to). The state of a view goes here when another view takes the module (markdown-datatable-keep) and comes back when its buffer is current again (markdown-datatable-recall).")
+  "The state of each view whose buffer is there and which is not the one the module keeps, one entry by buffer: (the name of its buffer, its view, its scan, the folders of that scan, its filter, its width). The rows and the marks of each buffer are the engine's, under that buffer. The state of a view goes here when another view takes the module (markdown-datatable-keep) and comes back when its buffer is current again (markdown-datatable-recall).")
 
 (defvar markdown-datatable-closing-marks (concat "(^|" (make-string 1 92) "s+)#+[ \t]*$")
   "The search for the marks that close a heading (`Title ###`), the pattern of the scanner of the buffer: blanks of any kind before the marks, then spaces or tabs. A backslash is made here without a literal (the reader of T-Lisp takes the backslashes of a literal out).")
@@ -681,6 +682,9 @@
   (list (editor/commands/rows/rows-state-band task)
         (editor/commands/rows/rows-file-band (markdown-datatable-relative (hashmap-get task "file") (hashmap-get task "root")))))
 
+;; A door kept for the configs and for the rows: what a row shows, field by field. No function of the module calls it
+;; since the line format is the engine's (markdown-datatable-bands, rows-row-lines).
+
 (defun markdown-datatable-fields-of (task)
   "What the row of TASK shows: (the word of its state, the band of its file, its other tags as names, its title). The word of the state is in capitals, cut to its band when it is longer; the title is the heading without its tags, a tab in it drawn as one space."
   (list (nth 1 (editor/commands/rows/rows-state-band task))
@@ -1049,9 +1053,6 @@
 
 ;; ── the file of a task ──────────────────────────────────────────────────
 
-(defun markdown-datatable-open (task)
-  "Show the file of TASK on its heading in the window that is current: a buffer that holds that file, under whatever spelling it was opened, is shown as it is, with its changes not saved (a file is one buffer); a file no buffer holds is opened."
-  (editor/commands/rows/rows-open-record task))
 
 (defun markdown-datatable-drop-count ()
   "Drop the count a digit fed before a key of the view (the handler reads a digit before it asks the levels): every command a key of the view runs drops it, through the door they begin with (markdown-datatable-enter), so the count leaks into no buffer the user goes to after the view."
@@ -1094,10 +1095,17 @@
   t)
 
 (defun markdown-datatable-redraw ()
-  "Draw the datatable again from the scan it keeps, the cursor on its task: what the engine of the rows asks of the datatable after a mark and when the window of the view is split. Nothing is drawn when the datatable is not the buffer shown."
+  "Draw the datatable again from the scan it keeps, the cursor on its task: what the engine of the rows asks of the datatable after a mark, and when the window of the view is split when the datatable names no other function for it (markdown-datatable-refit). Nothing is drawn when the datatable is not the buffer shown."
   (progn (markdown-datatable-enter)
       (if (markdown-datatable-in-view-p)
         (markdown-datatable-draw t)
+        nil)))
+
+(defun markdown-datatable-refit ()
+  "Draw the datatable again for the width its window has after a split, as the engine of the rows asks of the datatable (rows-other-window): the files are read again, as they were when the window was split before the engine, and the cursor stays on its task. Nothing is drawn when the datatable is not the buffer shown."
+  (progn (markdown-datatable-enter)
+      (if (markdown-datatable-in-view-p)
+        (markdown-datatable-render t)
         nil)))
 
 (defun markdown-datatable-quit ()
@@ -1588,7 +1596,7 @@
 
 (defun markdown-datatable-count-text (count one many)
   "COUNT followed by ONE when it is 1 and by MANY otherwise (1 row, 3 rows)."
-  (concat (number-to-string count) " " (if (= count 1) one many)))
+  (editor/commands/rows/rows-count-text count one many))
 
 (defun markdown-datatable-mark ()
   "Mark the task under the cursor (x): a star stands in the first cell of its row, and the first line of the view says how many tasks are marked. With tasks marked, t asks the tags of every marked task at once. Nothing is written to any file."

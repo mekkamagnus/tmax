@@ -159,7 +159,7 @@ const OF_852 = [...COMMANDS_OF_852, "markdown-datatable-filter-accept", "markdow
 const OF_852B = ["minibuffer-history-drop-last"];
 /** #860 (the edit of the tags of a row): the three commands of the edit and the marks, and the doors a caller in code
  *  reads (the parse of an answer, the line written, the table of the completion, the marked tasks, the shared tags, the
- *  two accepts). The exported variable markdown-datatable-marks is no callable. */
+ *  two accepts). markdown-datatable-marks was an exported variable and no callable until the row engine (SPEC-863) made it a function: OF_863_P1 counts it. */
 const COMMANDS_OF_860 = ["markdown-datatable-edit-tags", "markdown-datatable-mark", "markdown-datatable-unmark"];
 const OF_860 = [...COMMANDS_OF_860, "markdown-datatable-parse-tags", "markdown-datatable-heading-line", "markdown-datatable-tags-table",
   "markdown-datatable-marked-tasks", "markdown-datatable-shared-tags", "markdown-datatable-tags-accept", "markdown-datatable-confirm-accept"];
@@ -200,11 +200,11 @@ const OF_870 = [...COMMANDS_OF_870, "flush-lines-accept", "how-many-accept", "ke
 /** The row engine (SPEC-863, piece 1): ONE module holds what the lists of rows share and the datatable stands on it.
  *  The forty-two functions the module of the engine exports (sixteen are commands: a list of rows binds them on its
  *  buffer alone; the datatable keeps the names of the commands of its keys) and the five names of the datatable that
- *  are functions now (its rows and its marks were variables; the three the engine calls by name are exported). The
+ *  are functions now (its rows and its marks were variables; the four the engine calls by name are exported, the drawing again of a split view among them since its round 1). The
  *  twenty-four functions that left the datatable were not exported: they were no callables. With them the callables
- *  are the 1904 (the 1857 of main `fb6a7e321`) and the commands the 330 (the 314). */
+ *  are the 1906 (the 1857 of main `fb6a7e321`) and the commands the 330 (the 314). */
 const COMMANDS_OF_863_P1 = ["rows-display-other-window", "rows-first-column", "rows-first-row", "rows-half-page-down", "rows-half-page-up", "rows-jump", "rows-last-column", "rows-last-row", "rows-mark", "rows-next-row", "rows-page-left", "rows-page-right", "rows-previous-row", "rows-recentre", "rows-show", "rows-unmark"];
-const OF_863_P1 = ["markdown-datatable-ensure-keymap", "markdown-datatable-forget", "markdown-datatable-marks", "markdown-datatable-redraw", "markdown-datatable-rows", "rows-buffers-holding", "rows-close", "rows-col", "rows-cut", "rows-draw", "rows-ellipsis-toggle", "rows-file-band", "rows-index-of-line", "rows-line", "rows-list", "rows-mark-key", "rows-marked-p", "rows-marks", "rows-marks-set", "rows-open", "rows-open-record", "rows-pad", "rows-row-faces", "rows-row-lines", "rows-row-of-line", "rows-rows", "rows-same-record-p", "rows-state-band", "rows-take-over", "rows-target", "rows-top-line", ...COMMANDS_OF_863_P1];
+const OF_863_P1 = ["rows-count-text", "markdown-datatable-refit", "markdown-datatable-ensure-keymap", "markdown-datatable-forget", "markdown-datatable-marks", "markdown-datatable-redraw", "markdown-datatable-rows", "rows-buffers-holding", "rows-close", "rows-col", "rows-cut", "rows-draw", "rows-ellipsis-toggle", "rows-file-band", "rows-index-of-line", "rows-line", "rows-list", "rows-mark-key", "rows-marked-p", "rows-marks", "rows-marks-set", "rows-open", "rows-open-record", "rows-pad", "rows-row-faces", "rows-row-lines", "rows-row-of-line", "rows-rows", "rows-same-record-p", "rows-state-band", "rows-take-over", "rows-target", "rows-top-line", ...COMMANDS_OF_863_P1];
 const OF_851 = [...COMMANDS_OF_851, "markdown-tag-face-of",
   "markdown-datatable-states", "markdown-datatable-ordered", "markdown-datatable-row-lines", "markdown-datatable-fields-of",
   "markdown-datatable-first-lines", "markdown-datatable-keys", "markdown-datatable-row-of-line",
@@ -446,7 +446,7 @@ describe("SPEC-429 S-4, S-5: the list and the page agree", () => {
   let fixture: EditorFixture | undefined;
   afterEach(() => { fixture?.dispose(); fixture = undefined; });
 
-  test("S-4 for each of the 1904 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {    fixture = await createEditorFixture({ initialContent: "" });
+  test("S-4 for each of the 1906 names the line of the list is the first line of the page, or empty when the page says there is no documentation", async () => {    fixture = await createEditorFixture({ initialContent: "" });
     const callables = table(fixture.editor, false);
     expect(callables.length).toBe(ALL.length);
     const wrong: string[] = [];
