@@ -103,7 +103,7 @@ given. The console gives it.)
 | C-10 | The primitive `comint-console` takes a program, a list of strings, a buffer and a folder: a wrong count, a wrong type or a folder that is not there is refused, and nothing is started and no buffer is made; a console of another program runs it with the words of the line after the arguments it was given, in the folder it was given; the status of a console is `running`, with no command and with one; a console opened again under the name of one whose command runs ends that command and the process it started | the same file, the rows `C-10 …` |
 | C-11 | No row and no measure runs the real `gh`: the `gh` of every row is a stand-in named `gh`, and the door of a console is proven to reach it before a row runs | the witness in the hook of the two files; `RECORD-909`, "Measured before round 1" |
 | C-12 | The manual has the section of the console and its command; the reference of T-Lisp has the entry of `comint-console` and the entries of the primitives the piece changes say what the code does, with examples that give what they say; every reader of the keys and of the modes passes; the readers that count the callables count the names of the piece | `test/unit/tlisp-reference-469.test.ts`, `test/unit/manual-mode-keys-470.test.ts`, `test/unit/manual-keys-470.test.ts`, `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` |
-| C-13 | Every new row is seen red before the change with the files of code of main as the base of the branch holds them (`f3f3c5e84`), save the rows that guard what must not change (three of C-8 and one of C-1, green there by design), and green on the head of each round `(record)` | the table of the record |
+| C-13 | Every new row is seen red before the change with the files of code of main as the base of the branch holds them (`f3f3c5e84` for the rounds, and `9ef7ce59f` after the rebase, for the rows as they land), save the rows that guard what must not change (three of C-8 and one of C-1, green there by design), and green on the head of each round `(record)` | the table of the record |
 | C-14 | The three typechecks pass | `bun run typecheck:src`, `typecheck:test`, `typecheck` |
 | C-15 | The landing holds the checks the order names and their evidence is read `(record)` | the Evidence of the record |
 | C-16 | Through the real client in a pseudo-terminal: `M-x gh`, a line, `Enter`, and the output of `gh` is on the screen under the line, the cursor of the terminal on the next input line; a line that fails shows its message and `[exit 1]`; `M-p` puts the line before on the input line of the screen; the command runs in the folder of the file that was shown when `M-x gh` ran; the console closed by the command `kill-buffer` of the protocol while a command runs: the command and its child are ended | `test/unit/gh-console-client-909.test.ts` |
@@ -113,7 +113,7 @@ commit of its own that says why.
 
 ## The census of each class
 
-Every member is found by a search of the code on main `f3f3c5e84`.
+Every member is found by a search of the code on main `f3f3c5e84`, and counted again at `9ef7ce59f`, the base after the rebase, where the piece lands.
 
 | Class | Count | Where the list comes from |
 |---|---|---|
@@ -125,10 +125,10 @@ Every member is found by a search of the code on main `f3f3c5e84`.
 | The keys bound under `comint-mode` | 6 before and after the piece: the piece binds none | `rg -n 'key-bind .*comint' src`; `keymap-set-key` in `comint.tlisp` |
 | The modules of commands loaded by `normal.tlisp` | one more, `editor/commands/gh` | `(require-module editor/commands/gh)` in `src/tlisp/core/bindings/normal.tlisp` |
 | The doors by which a buffer leaves an editor, and those told | 3: `Editor.killBuffer` (the primitive `buffer-kill`), `Editor.setEditorState` (a state from outside), `Editor.applyWorkspace` (a workspace applied); the piece tells those subscribed in each. The search names a fourth site, `Editor.renameBuffer`: the buffer stays under another name, so it is no door (the console of a renamed buffer: under the command `gh` above) | `rg -n 'buffers\.clear\(\)|buffers\.delete\(' src/editor/editor.ts` on main `f3f3c5e84`: four sites, three doors |
-| The callables of the editor, and its commands | 310 commands and 1838 callables at the base `f3f3c5e84` (SPEC-908); 311 and 1841 after the piece (the command `gh`; the function `comint-at-input`; the primitive `comint-console`) | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` (`round-1-readers-a.log`) |
-| The names in the inventory of the API | 506 on main; 507 after the piece (`comint-console`) | `.chore44-baseline/api-names-static.txt`; `test/unit/editor-api-registry.test.ts` |
+| The callables of the editor, and its commands | 310 commands and 1846 callables at `9ef7ce59f` (the base after the rebase; 310 and 1838 at `f3f3c5e84`: the word completion and the saved views added eight); with the piece 311 and 1849 (the command `gh`; the function `comint-at-input`; the primitive `comint-console`) | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` (`round-end1-readers-a.log`) |
+| The names in the inventory of the API | 506 on main `9ef7ce59f`; 507 with the piece (`comint-console`) | `.chore44-baseline/api-names-static.txt`; `test/unit/editor-api-registry.test.ts` |
 | The methods of the Editor | two more after the piece: `onBufferKilled` (public) and `tellBuffersKilled` (private; the baseline lists the names of the prototype) | `.chore44-baseline/editor-methods.txt`; `test/unit/chore44-baseline-inventory.test.ts` |
-| The files under `test/` that name comint | 12 on main (the fixture of the callables among them); 15 after the piece: the two files of rows, and `editor-api-registry.test.ts`, which names `comint-console` in its comment | `git grep -l comint <sha> -- test`, run on `f3f3c5e84` and on the head |
+| The files under `test/` that name comint | 12 on main `9ef7ce59f` (the fixture of the callables among them); 15 with the piece: the two files of rows, and `editor-api-registry.test.ts`, which names `comint-console` in its comment | `git grep -l comint <sha> -- test`, run on `f3f3c5e84`, on `9ef7ce59f` and on the head |
 
 ## Open (proposals, until the user decides)
 
