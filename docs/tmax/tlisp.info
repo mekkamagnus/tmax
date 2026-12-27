@@ -6835,10 +6835,12 @@ is read with ‘comint-buffer-p’.
           (buffer-switch "a.txt")
      Nothing is kept after the end of the input either, and the answer
      says so:
+          (comint-run "cat" (list))
+          (comint-send "*cat*" "kept\n")                 ; => t
           (comint-send-eof "*cat*")
           (comint-send "*cat*" "after the end\n")         ; => nil
           (buffer-switch "*cat*")
-          (comint-history-prev)            ; => "  spaced  "
+          (comint-history-prev)            ; => "kept"
           (comint-kill "*cat*")
           (buffer-switch "a.txt")
 
@@ -6854,7 +6856,8 @@ is read with ‘comint-buffer-p’.
      nothing of the editor.  For a buffer that is not a comint buffer
      the answer is ‘nil’.  NAME is a string; nothing else is accepted.
      The command ‘comint-eof’ asks this door: ‘C-d’ in the insert state
-     of a prompt buffer sends the end from an empty input line.
+     of a prompt buffer sends the end from an empty input line, and
+     ‘comint-eof’ is a command of ‘M-x’.
           (comint-send-eof "no-such-buffer")             ; => nil
           (comint-run "sleep" (list "30"))
           (comint-send-eof "*sleep*")                    ; => "sent"
@@ -11710,7 +11713,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  704)
+                                                             (line  707)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11731,7 +11734,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  704)
+                                                             (line  707)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11787,31 +11790,31 @@ Node: Editor API --- Modes298968
 Node: Editor API --- Files300157
 Node: Editor API --- JSON317334
 Node: Editor API --- Processes324160
-Node: Editor API --- Folds409898
-Node: Editor API --- Key Bindings420657
-Node: Editor API --- Modules421023
-Node: Editor API --- Hooks427802
-Node: Editor API --- Loading428592
-Node: Editor API --- Syntax430512
-Node: Editor API --- Major Modes451808
-Node: Editor API --- Minor Modes469397
-Node: Editor API --- Plugins475508
-Node: Editor API --- Windows476477
-Node: Editor API --- Registers477272
-Node: Editor API --- LSP478071
-Node: Editor API --- Navigation480240
-Node: Editor API --- Count Prefix498231
-Node: Editor API --- Dired498684
-Node: Editor API --- Replace509394
-Node: Editor API --- Indent510214
-Node: Editor API --- Miscellaneous510839
-Node: Editor API --- AST591736
-Node: Editor API --- Clipboard595305
-Node: Editor API --- Terminal & Viewport596042
-Node: Editor API --- Browse URL602129
-Node: Editor API --- Confirmations606477
-Node: Testing Framework623745
-Node: Index625124
+Node: Editor API --- Folds410045
+Node: Editor API --- Key Bindings420804
+Node: Editor API --- Modules421170
+Node: Editor API --- Hooks427949
+Node: Editor API --- Loading428739
+Node: Editor API --- Syntax430659
+Node: Editor API --- Major Modes451955
+Node: Editor API --- Minor Modes469544
+Node: Editor API --- Plugins475655
+Node: Editor API --- Windows476624
+Node: Editor API --- Registers477419
+Node: Editor API --- LSP478218
+Node: Editor API --- Navigation480387
+Node: Editor API --- Count Prefix498378
+Node: Editor API --- Dired498831
+Node: Editor API --- Replace509541
+Node: Editor API --- Indent510361
+Node: Editor API --- Miscellaneous510986
+Node: Editor API --- AST591883
+Node: Editor API --- Clipboard595452
+Node: Editor API --- Terminal & Viewport596189
+Node: Editor API --- Browse URL602276
+Node: Editor API --- Confirmations606624
+Node: Testing Framework623892
+Node: Index625271
 
 End Tag Table
 

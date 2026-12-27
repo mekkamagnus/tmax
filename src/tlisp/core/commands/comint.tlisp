@@ -163,7 +163,7 @@
 (defvar comint-eof-again "The end of the input was sent to the program of this buffer already: nothing was sent")
 (defvar comint-eof-not-empty "The end of the input is sent from an empty input line: nothing was sent")
 (defvar comint-console-no-input "This is a console: its program reads no input, so there is no input to end; nothing was sent")
-(defvar comint-not-sent "Nothing was sent: the input of the program is closed (its end was sent) or the program has exited")
+(defvar comint-input-closed "Nothing was sent: the input of the program is closed (its end was sent)")
 
 ;; INPUT is sent with a line break. It becomes a line of the transcript, an empty input line
 ;; opens under it with the cursor at its start, and the editor is in the state it was in. An empty
@@ -182,7 +182,10 @@
               (buffer-set-fixed-lines (comint-last-line))
               (comint-draft-forget)
               (undo-history-forget))
-            (editor-set-status comint-not-sent)))
+            ;; one sentence by cause: the program still runs and its input is closed, or it has ended meanwhile
+            (if (string= (comint-process-status (buffer-name)) "running")
+                (editor-set-status comint-input-closed)
+              (editor-set-status comint-program-exited))))
       (progn
         (if (string= state "insert") (editor-set-mode "insert"))
         ;; sent: the cursor is at the start of the new empty input line; not sent: on the input that stayed
@@ -252,9 +255,16 @@
       (message comint-not-comint)))
 
 (defun comint-eof ()
-  "Send the end of the input to the program of this buffer: a REPL (run-python, run-node) ends by itself, and nothing more can be sent to it. The end is sent from an empty input line: with text on the input line nothing is sent. In a console the program reads no input, so nothing runs. When the program has exited, when the end was sent before, or in a buffer that is not of comint, nothing is sent; the status line says which."
+  "Send the end of the input to the program of this buffer: a REPL (run-python, run-node) ends by itself, and nothing more can be sent to it. The end is sent from an empty input line: with text on the input line nothing is sent. In a console the program reads no input, so nothing runs. When the program has exited, when the end was sent before, or in a buffer that is not of comint, nothing is sent; the status line says which. A command of M-x, and C-d in the insert state of a buffer of comint."
+  (interactive)
   (cond
    ((not (comint-buffer-p (buffer-name))) (message comint-not-comint))
+   ;; one sentence by cause, and the causes that are the program's are asked before the input line is read:
+   ;; a program that has ended, then a console (the buffer whose program sends no empty line, #948), which
+   ;; never has an input to end. The door that sends the end is asked last: it sends when the input is open.
+   ((not (string= (comint-process-status (buffer-name)) "running"))
+    (progn (comint-cursor-at-input) (editor-set-status comint-program-exited)))
+   ((not (comint-sends-empty-line-p (buffer-name))) (editor-set-status comint-console-no-input))
    ((not (string= (comint-input-text) "")) (editor-set-status comint-eof-not-empty))
    (t
     ;; the program is on a pipe: a byte is never an end of file there (before #523 the byte went
@@ -263,7 +273,6 @@
       (cond
        ((string= answer "sent") (editor-set-status comint-eof-sent))
        ((string= answer "closed") (editor-set-status comint-eof-again))
-       ((string= answer "exited") (progn (comint-cursor-at-input) (editor-set-status comint-program-exited)))
        (t (editor-set-status comint-console-no-input)))))))
 
 (major-mode-register "comint-mode" '() nil)

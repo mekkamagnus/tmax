@@ -133,7 +133,7 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     await press("Enter");
     return until((ls) => ls.length > before, `a line under ${JSON.stringify(input)}`);
   };
-  /** The command comint-eof in the buffer shown, as M-x runs it. Its answer is the text the status line was given: the rows read the status line. */
+  /** The command comint-eof in the buffer shown, as M-x runs it (round 2: it is a declared command; the row C-3 of M-x reads the table the prompt reads). Its answer is the text the status line was given: the rows read the status line. */
   const eof = (): unknown => evalTlisp("(comint-eof)");
   /** The input line of the buffer shown. */
   const input = (): string[] => state().lines.slice(state().fixed);
@@ -242,6 +242,14 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
   });
 
   // ── C-3: the end of the input ends a REPL ────────────────────────────────
+  test("C-3: comint-eof is a command of M-x: the table the prompt of M-x reads (callable-command-details t) names it, with its docstring (round 2, finding 1)", { timeout: 60_000 }, () => {
+    const table = evalTlisp('(mapcar (lambda (d) (hashmap-get d "name")) (callable-command-details t))') as string[];
+    // the row proves its door: the table is that of the commands of M-x
+    expect(table).toContain("run-node");
+    expect(table.length).toBeGreaterThan(300);
+    expect(table).toContain("comint-eof");
+  });
+
   test.skipIf(!PYTHON)("C-3: M-x comint-eof on an empty input line of the Python prompt ends Python by itself: the status line says that the end was sent, the program is exited:0, the command writes no byte in the buffer, and the history keeps nothing of it", { timeout: 60_000 }, async () => {
     evalTlisp("(run-python)");
     await until((ls) => ls.some((l) => l.includes("copyright")), "the banner of Python");
@@ -301,6 +309,11 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     eof();
     expect(state().status).toContain("has exited");
     expect(state().status).not.toMatch(/end of the input/);
+    // with text on the input line the cause is still the program's (round 2, finding 2): one sentence by cause
+    await type("x");
+    await press("C-d");
+    expect(state().status).toContain("has exited");
+    expect(state().status).not.toContain("empty input line");
   });
 
   // ── C-4: after the end of the input ──────────────────────────────────────
@@ -316,6 +329,9 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     expect(state()).toMatchObject({ buffer: NAME, mode: "insert", line: 1, column: 4, fixed: 1, lines: ["one", "late"], process: "running" });
     expect(state().status).toContain("the input of the program is closed");
     expect(state().status).not.toContain(END_SENT);
+    // the sentence names the one cause of this buffer: the program runs (round 2, MEMBER-1 of the coach)
+    expect(state().status).not.toContain("exited");
+    expect(state().status).toContain("Nothing was sent");
     // the history keeps nothing of the line that was not sent: the input before is the line that reached the program,
     // and nothing stands after it (round 1, finding 1: the row read `late` on the input line and could not tell)
     expect(evalTlisp("(comint-history-prev)")).toBe("one");
@@ -370,6 +386,12 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     expect(input()).toEqual(["one"]);
     await press("M-p");
     expect(input()).toEqual(["one"]);
+    // with text on the input line the cause is the console's, not the line's (round 2, finding 2): nothing runs
+    await type("x");
+    await press("C-d");
+    expect(state().status).toContain("no input to end");
+    expect(state().status).not.toContain("empty input line");
+    expect(calls()).toEqual([["one"]]);
   });
 
   // ── C-6: the key C-d ─────────────────────────────────────────────────────
@@ -488,17 +510,26 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     // the text written to a closed input is shown WITH its answer (round 1, finding 5)
     expect(send).toContain('(comint-send "*cat*" "after the end\\n")         ; => nil');
     const readSend = readExamples(send, 4);
-    // five examples write the text to a program; five write nothing (a buffer not made yet, a buffer that is not of comint,
+    // six examples write the text to a program; five write nothing (a buffer not made yet, a buffer that is not of comint,
     // twice, a program that has ended, a closed input); and one history read shows that nothing was kept for a program that
     // has ended
     const answering = (call: string): string[] => readSend.filter((line) => line.includes(call));
-    expect(answering("(comint-send ").filter((line) => line.includes("=> t")).length).toBe(5);
+    expect(answering("(comint-send ").filter((line) => line.includes("=> t")).length).toBe(6);
     expect(answering("(comint-send ").filter((line) => line.includes("=> nil")).length).toBe(5);
     expect(answering("(comint-history-prev)").filter((line) => line.includes("=> nil")).length).toBe(1);
     expect(readSend.filter((line) => line.includes("=> nil")).length).toBe(6);
+    // the last block holds ALONE (round 2, finding 3): read after nothing else, it starts its own program and builds the
+    // history it reads — every buffer of comint the blocks before made is ended first
+    const lastBlock = [...send.matchAll(/@example\n[\s\S]*?@end example/g)].at(-1)![0];
+    for (const name of (evalTlisp("(comint-list)") ?? []) as string[]) evalTlisp(`(comint-kill "${name}")`);
+    evalTlisp('(progn (buffer-switch "a.txt") t)');
+    const readAlone = readExamples(lastBlock, 1);
+    expect(readAlone.filter((line) => line.includes("=> t")).length).toBe(1);
+    expect(readAlone.filter((line) => line.includes("=> nil")).length).toBe(1);
+    expect(readAlone.filter((line) => line.includes("=> \"kept\"")).length).toBe(1);
   });
 
-  test("C-8: the docstrings of comint-eof, run-node and comint-send-input say the rule, and the point Q-5 of SPEC-908 says that C-d is bound since #523", { timeout: 60_000 }, () => {
+  test("C-8: the docstrings of comint-eof, run-node and comint-send-input say the rule, the point Q-5 of SPEC-908 says that C-d is bound since #523, and no point of SPEC-908 says what main did of #523 without its amendment; the preamble of Open of SPEC-523 names the points of piece 1 as they are", { timeout: 60_000 }, () => {
     const doc = (name: string): string => String((evalTlisp(`(describe-function-data "${name}")`) as { docstring?: string } | null)?.docstring);
     expect(doc("comint-eof")).toContain("Send the end of the input to the program of this buffer");
     expect(doc("comint-eof")).toContain("from an empty input line");
@@ -507,5 +538,15 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     expect(doc("comint-send-input")).toContain("the input of the program is closed");
     const spec = readFileSync(join(import.meta.dir, "../../docs/specs/SPEC-908-comint-prompt-buffer.md"), "utf8").replace(/\s+/g, " ");
     expect(spec).toContain("AMENDED by #523");
+    // every point of SPEC-908 that says what main did of #523 carries its amendment (round 2, finding 4): the points
+    // are the bullets, by the mark they begin with
+    const points = spec.split(/(?=- \*\*)|(?=- `)/);
+    const saying = points.filter((point) => /stays empty|no key is bound/.test(point));
+    expect(saying.length).toBe(3);
+    for (const point of saying) expect(point).toContain("AMENDED by #523");
+    // the preamble of Open names the range of the points of the piece as it is (round 2, MEMBER-2 of the coach)
+    const spec523 = readFileSync(join(import.meta.dir, "../../docs/specs/SPEC-523-comint-bugs.md"), "utf8");
+    const last = Math.max(...[...spec523.matchAll(/^- \*\*Q-(\d+)/gm)].map((m) => Number(m[1])));
+    expect(spec523).toMatch(new RegExp(`points 4 to ${last} are those of piece 1`));
   });
 });

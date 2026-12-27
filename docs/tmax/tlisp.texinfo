@@ -7808,10 +7808,12 @@ with @code{t} as the third argument is not kept:
 @end example
 Nothing is kept after the end of the input either, and the answer says so:
 @example
+(comint-run "cat" (list))
+(comint-send "*cat*" "kept\n")                 ; => t
 (comint-send-eof "*cat*")
 (comint-send "*cat*" "after the end\n")         ; => nil
 (buffer-switch "*cat*")
-(comint-history-prev)            ; => "  spaced  "
+(comint-history-prev)            ; => "kept"
 (comint-kill "*cat*")
 (buffer-switch "a.txt")
 @end example
@@ -7828,7 +7830,8 @@ before, @code{"exited"} when the program has ended, @code{"console"} for a
 console, whose program reads nothing of the editor.  For a buffer that is not
 a comint buffer the answer is @code{nil}.  @var{name} is a string; nothing else
 is accepted.  The command @code{comint-eof} asks this door: @kbd{C-d} in the
-insert state of a prompt buffer sends the end from an empty input line.
+insert state of a prompt buffer sends the end from an empty input line, and
+@code{comint-eof} is a command of @kbd{M-x}.
 @example
 (comint-send-eof "no-such-buffer")             ; => nil
 (comint-run "sleep" (list "30"))

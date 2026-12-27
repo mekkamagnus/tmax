@@ -558,8 +558,9 @@ describe("#447 (M3): the patterns are run on every docstring and their matches a
       comment kill render execute scan tab cycle scroll handle prepend strip build from on bury file capture
       carry mark stop describe indent re-indent ask clear prime increase context-aware write fold generate
       auto-continue preview decrease promote push renumber list wrap/unwrap manually re-apply globally reload load
-      swap enable/disable l open/refresh uncomment gi c-o c-i m say`
+      swap enable/disable l open/refresh uncomment gi c-o c-i m say send`
       .split(/\s+/).filter((word) => word !== "");
+    // #523: `send` is the first word of `comint-eof`, a command of M-x since round 2 of piece 1 of SPEC-523.
     /** How a first sentence may not begin: a thing named by an article, the value given, a note. */
     const NOT_AN_ACT = /^(?:returns?\b(?! to\b)|answers?\b|the\b|a\b|an\b|helper\b|internal\b|stub\b|note\b|todo\b|fixme\b|deprecated\b)/i;
     const sentence = (text: string): string => /^(.+?[.!?])(?:\s+(?=[A-Z0-9"'`(\[*—])|$)/.exec(text.trim().replace(/\s+/g, " "))?.[1] ?? "";
