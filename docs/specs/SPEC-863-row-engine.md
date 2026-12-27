@@ -1,0 +1,170 @@
+# SPEC-863 — One row engine, three faces: occur and the search results join the datatable (#863)
+
+Status: planned (piece 1 not built). The piece lands IN PIECES, each one alone at 9; the Status line of each piece stands under "The pieces".
+
+The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
+record file: `RECORD-863-row-engine.md` beside this file. This file changes only when the goal, a
+criterion, a decision, the census, a point under Open, a point under "Out of this piece" or
+"Where the rest is" changes, or its Status. Rule: `rules/specs.md`.
+
+## Goal
+
+A list of rows, each tied to a place in a file, is ONE thing in tmax: occur, the search results of
+the project and the datatable are three FACES of one row engine. The engine — one module of T-Lisp,
+`editor/commands/rows` — holds what the three share: the line format (RFC-063, 13.5), the jump keys
+(16.1), the mode of their own (16), the marks, the edit mode and the replace on the marked rows. A
+face brings what is its own alone: its query and its acts.
+
+A **record** is a hashmap: `target` (the name of a buffer or the path of a file), `line` (from 0),
+`col` (from 0, or nothing) and `text`, with whatever its finder adds. A **finder** makes records and
+shares no code with the other finders. The **engine** takes records and nothing else: it draws them
+as one list, keeps them beside the buffer of the list (a key never reads a number or a name back
+out of the text of the list), binds its keys on that buffer alone, and jumps, steps, marks, writes
+back through the record. A task of the datatable is a record whose target stands under `file`, the
+key it has had since #826.
+
+When every piece is landed: `SPC s o` still opens occur (its regular expression), the project
+search still keeps its pattern, the datatable keeps its match string; and in each of the three
+lists the same keys do the same things, every title stands on one column, a row can be marked, the
+text of a row can be changed from the list and is written into its file, and the marked rows can
+be replaced across many files. Nothing in tmax can act on LINES across many files today.
+
+## Decisions of the user
+
+- 2026-12-22, the issue (the word of the user, filed by the lead): **"do occur and datatable
+  concepts converge? … create a better third option"**, then **"can't occur results also be edited
+  or acted on across multiple files? Check the code"**, then **"rewrite accordingly"** — the design
+  of the issue is accepted: one row engine, three faces.
+- 2026-12-23, about 09:20 (a dialog of the lead; the comment on the issue): **"Add them as
+  follow-ups (Recommended)"** — the six things the occur of Emacs has and this piece leaves out are
+  #874 to #879; this piece stays the row engine, the own mode, the edit mode, the marks and the
+  replace.
+- 2026-12-17, 13:12 (the word of the user, the rule of the orders): **"Recommended options at
+  once"** — a question no longer stops a piece: the tab goes on at once on the recommended option
+  and the lead brings the questions to the user.
+
+## The pieces
+
+Each piece lands alone on the branch `issue-863`, at 9, and says in a comment on the issue what it
+shows. The order is the one the issue names (after #853, landed 2026-12-27 at 05:21). The first
+piece of the order (the engine, and occur as a face on it) is sized again here as two landings
+(Open, Q-8): the extraction has for its proof the rows of the datatable, untouched.
+
+| Piece | What it builds | What it shows | Status |
+|---|---|---|---|
+| 1 | **The engine, and the datatable on it.** `src/tlisp/core/commands/rows.tlisp` (`editor/commands/rows`): the line format (the bands, the width of a string, the wrap and the ellipsis, the lines and the faces of a row), the rows under the keys (the row of a line, the record under the cursor, moving by row), the three jumps, the turn to the other window, the take-over of the keys, the marks, the memory of the buffer to go back to — taken out of `markdown/datatable.tlisp`. The datatable calls the engine; its seventeen commands of a key are one step each: its door, then ONE call of the engine. | The datatable shows what it shows on main `e936bf670`, line for line: the same rows, the same faces, the same 24 keys, the commands of the manual, the same messages. `q` gives the buffer before back by its identity, with its cursor where it was (Q-3). Nothing else changes for the user. | planned |
+| 2 | **occur as a face on the engine.** occur keeps its regular expression (`SPC s o`); its finder makes records (the buffer, the line, the COLUMN of the match, the text); the buffer `*Occur*` is in the major mode `occur`, with the keymap of the engine built on that buffer alone; each row in the line format: the file as a category with its colon, the number of its line, the text flush on one column. | The keys of a face (Q-2): `Enter`, `Tab`, `Space`, `j`, `k`, `n`, `N`, `q`, `g`, `l`, `x`, `X`, the half pages, the pages right and left, `Home`, `End`, `G`, `?`. A jump lands on the column of the match. No key of the normal state fires in the list; `q` no longer begins a macro. Measured in a real client on a buffer of 500 matching lines. | planned |
+| 3 | **The search results as the third face.** The project search keeps its pattern (`project-search-cmd`); `grep-hits` are already records; the buffer `*Search Results*` is in the major mode `grep`, with the keymap of the engine. | The loose `file:line: text` of `*Search Results*` gives way to the line format; the jumps, the mode and the marks are those of the engine. Measured in a real client over a journal MADE for the measure (the journal of the user is never scanned by a tab). | planned |
+| 4 | **The edit mode** (`e`). The model is `occur-edit-mode` of Emacs: `e` makes the list writable; a change to the text of a row is written at once into its file, the part that changed alone; `C-c C-c` (and `e` again) returns. | A file open in the editor with changes not saved is changed in its BUFFER and not saved (Q-4); a file not open is written on the disk; a read-only file refuses with a message; a newline typed in a row is discarded (Q-5). An edit in the list changes the file on disk. | planned |
+| 5 | **The replace across files on the marked rows** (`S`). The model is the query-replace of Emacs over many buffers. | `S` asks for the replacement once, then goes from marked row to marked row: act, skip, act and show, `Y` = all the rest in all the files, quit (Q-6). Each file is written by the rule of piece 4; the list shows the new text. Measured in a real client: a replace over 20 marked rows in 5 files. | planned |
+
+A piece that an earlier piece makes smaller or larger is sized again here, in a commit of its own
+that says why; its criteria are added to the table below before its round 1.
+
+## Criteria
+
+The criteria of PIECE 1. The criteria of each later piece are added here before its round 1.
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-1 | ONE module holds what the three faces share: `src/tlisp/core/commands/rows.tlisp`, the module `editor/commands/rows`, owns the line format (the indent, the bands of the state and of the file, the margin at the right, the title that wraps under its column, the ellipsis, the star of a mark, the faces of the bands), the rows under the keys (the rows of a list, the map of its lines, the row of a line, the record under the cursor, the moves by row), the three jumps (`Enter`, `Tab`, the space bar) with the turn to the other window, the take-over of every other key, the marks, and the memory of the buffer to go back to; it loads before the datatable and adds no primitive of TypeScript | `test/unit/rows-engine-863.test.ts`; `git diff e936bf670..HEAD --stat -- src`: no file of TypeScript under `src/editor` changes; `src/tlisp/core/bindings/normal.tlisp` (the one line of `require-module`) |
+| C-2 | The datatable holds NO copy of what moved: each function that was the layout, the walk by row, a jump, the turn to a window, a mark toggled or the take-over is gone from `markdown/datatable.tlisp` by name (a reader asks `fboundp` of each), and every command of a key of the datatable that moved is ONE step: the door of the datatable (`markdown-datatable-enter`, its guard when it had one) and ONE call of the engine — its body names no primitive of a buffer, of a window or of a keymap | `test/unit/rows-engine-863.test.ts` (the reader of the source and `fboundp`); the census, "The names that left the datatable" |
+| C-3 | The datatable shows what it showed, LINE FOR LINE: on a fixture frozen from main `e936bf670` (the default view with titles that wrap, a file name longer than its band, tags flush right, a marked row, a filter standing, a buffer with changes not saved, a view of two blocks with its headers, the four lines that say there is no task), the lines of the buffer and the ranges with a face are equal, line for line, to the frozen fixture | `test/unit/rows-engine-863.test.ts` (the fixture `test/fixtures/rows-863/datatable-view.txt`, written from main before the change); the nine files of rows of the datatable and the test of the boundaries of the module green, their amendments limited to the readers of the names that moved (C-8) |
+| C-4 | The keys of the datatable are the same twenty-four, each under the name a press gives, each to the same command of the datatable, in the same major mode; the same messages stand (`Not a key of the datatable: ? shows its keys`, `Not in the datatable`, `No task on this line`, `Marked:`, `Unmarked:`, `The task is marked already`); no key of the normal state fires inside the view; the take-over leaves `C-g` and `Escape` to the handler; the count a digit fed is dropped by every command of a key | `test/unit/markdown-datatable-851.test.ts`, `-852`, `-853`, `-860`, `-862`, `-900`, `-907`; `test/unit/rows-engine-863.test.ts` |
+| C-5 | `q` closes the list and gives the buffer shown before it back BY ITS IDENTITY, with its cursor where it was when the list opened: a buffer that was killed meanwhile is not replaced by a later buffer of the same name (the window shows `*scratch*`); the buffer of the list is gone, with its rows and its marks; a view open in another buffer stays, with its state. The three steps are those of `bury-buffer-and-switch` (the way of `*Help*` and `*Agents*`); the list is killed, as the datatable closes today, not buried (Q-3, Q-10) | `test/unit/rows-engine-863.test.ts`; `test/unit/markdown-datatable-851.test.ts`, `-853` (the rows of `q`) |
+| C-6 | Each buffer of a list keeps its OWN state in the engine, under the name of its buffer: two views of the datatable open at once (`*Datatable*` and `*Datatable: gtd*`) keep their rows and their marks apart, and the same holds for any two lists of any two faces; a key never acts on a record that is not on the screen of its buffer | `test/unit/markdown-datatable-853.test.ts` (the rows of two views); `test/unit/rows-engine-863.test.ts` |
+| C-7 | The other two lists are not touched in this piece: `occur.tlisp` and `grep.tlisp` have no diff from main `e936bf670`, `SPC s o` still opens the prompt of occur, `Enter` still jumps in `*Occur*` (as #869 landed it), and the search results keep their buffer and their keys | `git diff e936bf670..HEAD --stat -- src/tlisp/core/commands/occur.tlisp src/tlisp/core/commands/grep.tlisp` (empty); `test/unit/occur-enter-869.test.ts`, `test/unit/grep-buffer.test.ts` green and unchanged |
+| C-8 | The readers that pin names and counts follow the piece: the baseline of the public names of markdown (`.chore44-baseline/markdown-fns.txt`) holds the names that stay and no name that left; the count of the callables of the editor, the count of the interactive commands, the lists of the docstrings of #429 and the rules of description of #447 hold the functions of the engine; each amended row is seen RED where it was amended (the file of the branch copied into a tree of main, one run by file) | `test/unit/markdown-module-boundaries.test.ts`, `tlisp-repl-393.test.ts`, `interactive.test.ts`, `command-docstrings-429.test.ts`, `description-rules-447.test.ts`; the record, "Measured before round 1" |
+| C-9 | Through the REAL client — the terminal client of the repository in a pseudo-terminal, on a private daemon, real files of a fixture, every key written to the terminal — the datatable under the engine answers `j`, `k`, `Enter`, `Tab`, the space bar, `x`, `X` and `q` as on main: the cursor moves by row, the three jumps land on the heading, a star stands on the marked row, `q` gives the buffer before back on the line and the column it was left on; and the rows of the datatable of the sweep are green `(record)` | `tmax-use/tests/datatable-851.tmax-use.ts`, `-853`, `-860`, `-862` (the rows of the keys), run by the sweep; the record, the measure of the real client |
+| C-10 | Every new row of the piece and every row it amends is SEEN red on main `e936bf670`, by name; a row that is green there is a guard or a pin, and the record says which `(record)` | the record, "Measured before round 1" |
+| C-11 | The manual of the editor tells `q` as it is now (the buffer before, by its identity, with its cursor); the section of the mode `datatable` still names, for each of its keys, a function of the form the key runs; `docs/tmax/tmax.info` is the build of `docs/tmax/tmax.texinfo` (`makeinfo --no-split`, byte for byte) | `test/unit/manual-mode-keys-470.test.ts`, `test/unit/manual-keys-470.test.ts`; the record (the build compared) |
+| C-12 | At 9: the mutation run once (every mutant killed, every mutated file parsed before the walk, a kill read in the log of its run); the full unit suite once and the sweep once under the lock, each failure that is new by name run alone on the branch and on a tree of main before it is called new, compared by name with the baseline of main `f87d1ea52`; the three typechecks; no test takes the lock of the machine and no sweep runs inside a take `(record)` | the record, "Evidence" |
+
+Every criterion has one ID that no round changes. A criterion that must change is changed in a commit of
+its own that says why.
+
+## The census of each class
+
+Written after the build of piece 1, from the code, in a commit of its own.
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| The lists on main `e936bf670` that are rows tied to a place, and what each holds | 3: `*Occur*` (`occur.tlisp`, 214 lines: ONE source buffer, its line number read back out of the text of the list), `*Search Results*` (`grep.tlisp`, 895 lines: `grep-hits`, records `path line col text`), the datatable (`markdown/datatable.tlisp`, 3,346 lines: the tasks of its scan) | `src/tlisp/core/commands/occur.tlisp`, `grep.tlisp`, `markdown/datatable.tlisp` on main |
+| The names that left the datatable for the engine | <n> | `git diff e936bf670..HEAD -- src/tlisp/core/commands/markdown/datatable.tlisp` |
+| The functions of the engine | <n> (<n> interactive) | `git grep -n '^(defun rows-' HEAD -- src/tlisp/core/commands/rows.tlisp` |
+
+## Open (proposals, until the user decides)
+
+A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
+text. Q-1 to Q-7 are the points of the order of the lead with their recommended options (the design
+of the issue was accepted by the user on 2026-12-23: "rewrite accordingly"); the piece is built on
+each recommended option and goes on at once. Q-8 to Q-12 are the tab's.
+
+- **Q-1 (asks)** The pieces. Recommended: the five of the table above (the four of the order, the
+  first one sized again in two, Q-8), each landing alone at 9 on the branch `issue-863`. Built on it.
+- **Q-2 (asks)** The keys of a face. Recommended: `Enter` jumps in the same window; `Tab` in the
+  other window with the list staying open; `Space` shows the line in the other window; `j` and `k` a
+  row at a time; `n` and `N` next and previous; `q` closes; `g` re-runs the search with the same
+  pattern; `l` recentres; `x` and `X` mark and unmark; `e` the edit mode; `C-c C-c` leaves it; `S`
+  the replace. Every key is bound in the keymap of the buffer alone: no key of the normal state
+  fires there. Built on it from piece 2 (C-4 holds the datatable at its twenty-four keys in piece 1).
+- **Q-3 (asks)** `q`. Recommended: it closes the list and gives back the buffer shown before it,
+  with its cursor where it was (as the buffer `*Agents*` does since #811 piece 5). Today `q` begins
+  a macro in `*Occur*` (#944). Built on it (C-5).
+- **Q-4 (asks)** A file open in the editor with changes not saved. Recommended: an edit or a replace
+  through the list is written in its BUFFER, not saved behind the back of the user (as the refile
+  does, #862); a file not open is written on the disk. Built on it in pieces 4 and 5.
+- **Q-5 (asks)** A newline typed in a row in the edit mode: discarded (the list creates no row).
+  Built on it in piece 4.
+- **Q-6 (asks)** The replace. Recommended: `S` asks for the replacement once; then from marked row to
+  marked row: act, skip, act and show, `Y` = all the rest in all the files, quit. Each file is
+  written (by the rule of Q-4); the list shows the new text. Built on it in piece 5.
+- **Q-7** The line format in a narrow window (#936) and the six follow-ups (#874 to #879): not this
+  piece. Recommended: leave.
+- **Q-8 (asks)** The size of the first piece of the order ("the engine as ONE module, and occur as a
+  face on it"). (a) TWO landings: piece 1 extracts the engine under the datatable and nothing else
+  changes for the user; piece 2 builds occur on it; (b) ONE landing, as the order lists it.
+  Recommended: (a). The rows of the datatable — about 9,800 lines in nine files, the sweep aside —
+  are the proof that the extraction changed nothing, and they prove it best when the list that
+  changes in the same landing is not there to explain a red. Built on it.
+- **Q-9 (asks)** The commands of the keys of the datatable after the extraction. (a) The datatable
+  KEEPS the names its manual and its `M-x` list name today (`markdown-datatable-jump`,
+  `-next-row`, `-quit`, …): each is one step — its door, then ONE call of the engine; occur and the
+  search results bind the commands of the engine as they are; (b) every face binds the commands of
+  the engine and the seventeen names go (the manual rewritten, about twenty files of rows amended).
+  Recommended: (a). The logic is in the engine alone either way (C-2); under (a) the rows of the
+  datatable, the manual and the readers of its pages stay as they are, which is what C-3 needs to
+  prove; the words of the datatable (`task`, `heading`) are the words of its docstrings. Built on it.
+- **Q-10 (asks)** What `q` does to the buffer of the list. (a) It KILLS it, as the datatable closes
+  today, and gives the buffer before back by its identity with its cursor — the three steps of
+  `bury-buffer-and-switch`; (b) it buries it, as `*Help*` does, and the list keeps its rows and its
+  marks. Recommended: (a): a buried list whose marks were cleared with its close would be a list
+  the keys can read and not act on; to come back, the user opens the list again. Built on it (C-5).
+- **Q-11 (asks)** The keys of a record. Recommended: `target` (a buffer or a path), `line` (from 0),
+  `col` (from 0, or nothing), `text`; a task of the datatable is a record whose target stands under
+  `file` — the name its scan has given it since #826, which the rows of the datatable and the
+  refile read —, so the scan is not rewritten for the engine. Built on it.
+- **Q-12 (asks)** The bands of a row that is no task. The line format of the datatable is the state
+  and the file; a row of occur has no state and needs the number of its line. Recommended: a band
+  that a row does not have vanishes on the row (RFC-063, 13.5: no row carries an empty gap), and the
+  engine knows three bands by name: the state (9 cells), the file (15, its colon counted), the number
+  of the line (6, its colon counted, right-aligned). Built on it from piece 2.
+
+## Out of this piece
+
+- A free-text term over the title of a task in the match string of the datatable (a `{regexp}` over
+  the text, not the tags): asked of the user when the filter was built.
+- Renaming the list buffer and copying it (#879); the lines of context (#874), the region alone
+  (#875), the matched parts collected (#876), the case rule (#877), occur over many buffers and
+  files (#878).
+- The live refresh of the datatable (#855): the issue names it in its seventh point; the word of the
+  user of 2026-12-23 keeps this piece to the engine, the mode, the edit, the marks and the replace.
+  When it lands, the lists will share it as they share the engine.
+- The line format in a narrow window (#936); `M-x occur` asking for its pattern (#941); the check
+  that refuses a binding under a dead name (#942).
+
+## Where the rest is
+
+- The record of the run: `RECORD-863-row-engine.md`.
+- The order of the tab: `ROWS863-ORDER.md` (not committed).
+- The evidence (logs, verdicts, coaches): `GRADE/863/` (not committed).
