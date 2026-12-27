@@ -243,11 +243,17 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
 
   // ── C-3: the end of the input ends a REPL ────────────────────────────────
   test("C-3: comint-eof is a command of M-x: the table the prompt of M-x reads (callable-command-details t) names it, with its docstring (round 2, finding 1)", { timeout: 60_000 }, () => {
-    const table = evalTlisp('(mapcar (lambda (d) (hashmap-get d "name")) (callable-command-details t))') as string[];
+    const table = evalTlisp("(callable-command-details t)") as { name: string; documentation: string }[];
     // the row proves its door: the table is that of the commands of M-x
-    expect(table).toContain("run-node");
+    expect(table.map((d) => d.name)).toContain("run-node");
     expect(table.length).toBeGreaterThan(300);
-    expect(table).toContain("comint-eof");
+    const entry = table.find((d) => d.name === "comint-eof");
+    expect(entry).toBeDefined();
+    // with its docstring (round 3, finding 4): the first sentence of the documentation of the table is the first sentence of the docstring
+    const docstring = String((evalTlisp('(describe-function-data "comint-eof")') as { docstring?: string } | null)?.docstring);
+    const firstSentence = (text: string): string => /^(.+?[.!?])(?:\s|$)/.exec(text)?.[1] ?? "";
+    expect(firstSentence(entry!.documentation)).toBe(firstSentence(docstring));
+    expect(firstSentence(docstring)).not.toBe("");
   });
 
   test.skipIf(!PYTHON)("C-3: M-x comint-eof on an empty input line of the Python prompt ends Python by itself: the status line says that the end was sent, the program is exited:0, the command writes no byte in the buffer, and the history keeps nothing of it", { timeout: 60_000 }, async () => {
@@ -457,6 +463,8 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     expect(prompt).toContain("Node.js started with no file is a REPL");
     expect(prompt).toContain("@item C-d Send the end of the input to the program (@code{comint-eof})");
     expect(prompt).toContain("In a console the program reads no input: @kbd{C-d} runs nothing");
+    // from the normal state the command of M-x sends the end too (round 3, finding 6)
+    expect(prompt).toContain("In the normal state, @kbd{M-x} @code{comint-eof} sends it too");
     expect(flat(manual)).not.toContain("is not a REPL on the pipe the editor gives");
     expect(flat(manual)).not.toContain("its buffer stays empty");
   });
@@ -505,7 +513,7 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     expect(sendAt).toBeGreaterThan(0);
     const send = reference.slice(sendAt, reference.indexOf("@end deffn", sendAt));
     const sendFlat = withoutMarks(send).replace(/\s+/g, " ");
-    expect(sendFlat).toContain("give t when the text was written");
+    expect(sendFlat).toContain("give t when the text was written, or given to the queue of a console");
     expect(sendFlat).toContain("a text that did not reach the program is not kept");
     // the text written to a closed input is shown WITH its answer (round 1, finding 5)
     expect(send).toContain('(comint-send "*cat*" "after the end\\n")         ; => nil');

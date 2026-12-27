@@ -38,7 +38,9 @@ function removePrivate(path: string | undefined, prefix: string): void {
   rmSync(real, { recursive: true, force: true });
 }
 
-describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through the real client", () => {
+// #523 (round 3, finding 7): the two rows of SPEC-523 below start Node alone. The block is skipped where neither program is
+// installed, and each row that needs Python says so.
+describe.skipIf(!PYTHON && !NODE)("#908 — a buffer of comint from the keyboard, through the real client", () => {
   let server: TmaxServer | undefined;
   let home: string | undefined;
   let previousCwd: string | undefined;
@@ -213,7 +215,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     }
   };
 
-  test("C-8: M-x run-python, 1+1, Enter: 2 is on the screen under the input, and the cursor is on the next input line", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-8: M-x run-python, 1+1, Enter: 2 is on the screen under the input, and the cursor is on the next input line", { timeout: 180_000 }, async () => {
     await openPython();
     tui!.write("1+1");
     await tui!.waitForFrame((f) => screenRows(f).includes("1+1"), "the input typed on the screen", tui!.mark(), 60_000);
@@ -229,7 +231,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(rowsNow().at(-1)).toContain("--INSERT--");
   });
 
-  test("C-3: through the real client, a cursor of the window on the transcript stays there when a line arrives", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-3: through the real client, a cursor of the window on the transcript stays there when a line arrives", { timeout: 180_000 }, async () => {
     await openPython();
     // the program answers this input three seconds after it was sent
     tui!.write("import time; time.sleep(3); print(40+2)\r");
@@ -245,7 +247,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([1, 0, "normal"]);
   });
 
-  test("C-3: through the real client, a draft on the input line when a line arrives: the line goes above the draft, and the cursor of the window keeps its column", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-3: through the real client, a draft on the input line when a line arrives: the line goes above the draft, and the cursor of the window keeps its column", { timeout: 180_000 }, async () => {
     await openPython();
     // the program answers this input six seconds after it was sent: the draft is typed before the answer
     tui!.write("import time; time.sleep(6); print(40+2)\r");
@@ -262,7 +264,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([4, 3, "insert"]);
   });
 
-  test("C-3: through the real client, an answer longer than the window: the input line stays on the screen, the cursor on it", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-3: through the real client, an answer longer than the window: the input line stays on the screen, the cursor on it", { timeout: 180_000 }, async () => {
     await openPython();
     // the program writes sixty lines at once
     // no quote and no backslash in what is typed: a quote typed meets the electric pair of the insert state
@@ -276,7 +278,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     await cursorAt(tui!, { row: row + 2, col: 5 }, "the cursor on the input line under the answer");
   });
 
-  test("C-9: with two clients, a line that arrives in the buffer of the program moves the cursor of the window that shows it and no other", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-9: with two clients, a line that arrives in the buffer of the program moves the cursor of the window that shows it and no other", { timeout: 180_000 }, async () => {
     // the file the second client shows
     const file = join(home!, "other-908.txt");
     writeFileSync(file, "one\ntwo\nthree\nfour\nfive\nsix\n");
@@ -315,7 +317,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(rowsNow(b).some((row) => row === "42")).toBe(false);
   });
 
-  test("C-8: M-p puts the input before on the input line of the screen, and Enter sends it again", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-8: M-p puts the input before on the input line of the screen, and Enter sends it again", { timeout: 180_000 }, async () => {
     await openPython();
     await sendByKeys("1+1");
     await rowOf("2", "the answer of Python");
@@ -331,7 +333,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(await evalIn("(list (cursor-line) (cursor-column))")).toEqual([6, 0]);
   });
 
-  test("C-5: C-c C-c in the insert state interrupts the program: KeyboardInterrupt is on the screen, and the cursor is on the input line", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-5: C-c C-c in the insert state interrupts the program: KeyboardInterrupt is on the screen, and the cursor is on the input line", { timeout: 180_000 }, async () => {
     await openPython();
     tui!.write("import time; time.sleep(30)\r");
     await waitForBuffer((lines) => lines.length >= 4 && lines[2] === "import time; time.sleep(30)", "the input sent");
@@ -347,7 +349,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([lines.length - 1, 0, "insert"]);
   });
 
-  test("C-6: in the normal state Enter copies a line of the transcript to the input line on the screen, and Enter again sends it", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-6: in the normal state Enter copies a line of the transcript to the input line on the screen, and Enter again sends it", { timeout: 180_000 }, async () => {
     await openPython();
     await sendByKeys("6*7");
     await rowOf("42", "the answer of Python");
@@ -371,7 +373,7 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
 
   // The empty line that Enter sends on an empty input line (the rows of the editor of the process are in
   // comint-empty-line-948.test.ts): a block of Python typed key by key at the client runs after it.
-  test("C-9 (#948): a block of Python typed as a user types it runs after Enter on the empty input line: for i in range(3):, Enter, a line indented, Enter, Enter, and 0, 1 and 2 are on the screen under the block, the empty line between them, the cursor of the terminal on the input line under them", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-9 (#948): a block of Python typed as a user types it runs after Enter on the empty input line: for i in range(3):, Enter, a line indented, Enter, Enter, and 0, 1 and 2 are on the screen under the block, the empty line between them, the cursor of the terminal on the input line under them", { timeout: 180_000 }, async () => {
     await openPython();
     // each line and its Enter go in one write: a pause in the typing arms the completion
     tui!.write("for i in range(3):\r");
