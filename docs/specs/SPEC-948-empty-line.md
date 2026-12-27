@@ -1,6 +1,6 @@
 # SPEC-948 — In a prompt buffer of a program, `Enter` on an empty input line sends the empty line (#948)
 
-Status: in grading, branch `issue-948`, from main `4b116f07a`.
+Status: **at 9** — grade 9 at round 1 (glm-5.4[1m], 2026-12-27 at 19:19:35); the branch `issue-948`, from main `4b116f07a`. The finding MINOR of round 1 (a line of the record) is fixed after the 9. The runs of the end (the walk of the mutants, the suite once, the sweep once, the three typechecks, the compare by name) are made on the head that lands, before the landing; the Evidence is in the record.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-948-empty-line.md` beside this file. This file changes only when the goal, a
