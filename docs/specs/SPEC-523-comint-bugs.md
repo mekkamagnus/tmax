@@ -1,7 +1,8 @@
 # SPEC-523 — The six bugs of comint: #523, #525, #528, #623 with #651, #524, in five pieces
 
-Status: planned; the branch `issue-523`, from main `fe512888b`. Piece 1 (#523) has its criteria and its rows, seen red
-on the code of main (`RECORD-523`, "The rows seen red on main"); its build is not made.
+Status: **in grading, the branch `issue-523`** (from main `fe512888b`): piece 1 (#523) is built at `089579a58`, its rows
+seen red on a disposable copy of main as they land (`RECORD-523`, "The rows seen red on main"), and round 1 is its
+first. Pieces 2 to 5 are not started.
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record
 file: `RECORD-523-comint-bugs.md` beside this file. This file changes only when the goal, a criterion, a decision, the
@@ -105,7 +106,7 @@ Q-5 of SPEC-908 (which left `C-d` unbound because of this issue).
 |---|---|---|
 | C-1 | `M-x run-node` without a file starts a REPL: the banner of Node is in the buffer with the cursor on the input line under it, the editor in the `insert` state, the program running; `1+1`, `Enter`: the answer `2` is in the buffer under the input, a new empty input line under it with the cursor at its start; the REPL keeps what was defined (`x = 5` then `x`: `5`). `run-node` with a file runs the file and the program exits, as on main (a row that guards what must not change) | `test/unit/comint-repl-523.test.ts`, the rows `C-1 …` |
 | C-2 | The primitive `comint-send-eof` takes one string and answers by its table: `"sent"` for a program whose input is open, `"closed"` the second time, `"exited"` for a program that has exited, `"console"` for a console, `nil` for a buffer that is not of comint; a wrong count and a wrong type are refused | the same file, the rows `C-2 …` |
-| C-3 | `M-x comint-eof` on an empty input line ends a REPL by itself: Python and Node exit with the code 0, `comint-process-status` says `exited:0`, the status line says that the end was sent, and the command adds no line to the transcript and nothing to the history. A program that reads nothing of its input stays running | the same file, the rows `C-3 …` |
+| C-3 | `M-x comint-eof` on an empty input line ends a REPL by itself: Python and Node exit with the code 0, `comint-process-status` says `exited:0`, the status line says that the end was sent, the command writes no byte in the buffer, and the history keeps nothing of it. (A REPL writes its last prompt as it ends: that line is the program's, and its showing is with #525.) A program that reads nothing of its input stays running | the same file, the rows `C-3 …` |
 | C-4 | After the end of the input, `Enter` sends nothing: the text stays on the input line, the transcript gains no line, the history keeps nothing, and the status line says that the input of the program is closed. `comint-send` answers `t` when the text was written and `nil` when it was not (a buffer that is not of comint, a program that has exited, a closed input); in a console it answers `t` and the command runs | the same file, the rows `C-4 …`; `test/unit/comint-prompt-908.test.ts`, its row `C-4 …` as amended on its purpose |
 | C-5 | In a console `comint-eof` runs nothing: no command is started, the buffer and the history are as they were, and the status line says that a console has no input to end | the same file, the rows `C-5 …` |
 | C-6 | `C-d` in the `insert` state of a buffer of comint is bound to `comint-eof`, in `comint-mode` alone: on an empty input line it sends the end of the input (the REPL exits with the code 0); with text on the input line nothing is sent, the text stays, the program still runs and the status line says so. In a buffer of another mode `C-d` in the `insert` state is as on main (a row that guards what must not change), and in the `normal` state it is half a page down, as on main (a row that guards what must not change) | the same file, the rows `C-6 …` |
