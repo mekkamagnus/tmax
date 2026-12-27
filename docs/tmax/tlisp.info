@@ -6682,15 +6682,18 @@ line at a time; ‘comint-send’ writes to what the program reads.  The
 program is started with pipes, not with a terminal.  A console is a
 comint buffer whose program is run once by each input line
 (‘comint-console’); where an entry below says what holds for a console,
-it says it apart.  Some examples show a comint buffer with
-‘buffer-switch’; the line ‘(buffer-switch "a.txt")’ that ends them shows
-again the buffer they began with (in the editor of a reader, the buffer
-of their own file).  The examples leave the buffers ‘*sh*’ and ‘*cat*’
-in the editor: type them in an editor where those buffers are of no
-consequence.  A program that needs a terminal of its own is started by
-‘shell’ (see the section Shells).  The names of the comint buffers are
-read with ‘comint-list’, and whether a buffer is one is read with
-‘comint-buffer-p’.
+it says it apart.  What the command of ‘RET’, ‘comint-send-input’, sends
+on an empty input line is the program's, and the command asks it through
+the primitive ‘comint-sends-empty-line-p’: an empty line to a program
+that waits on what it is sent, nothing to a console.  Some examples show
+a comint buffer with ‘buffer-switch’; the line ‘(buffer-switch "a.txt")’
+that ends them shows again the buffer they began with (in the editor of
+a reader, the buffer of their own file).  The examples leave the buffers
+‘*sh*’ and ‘*cat*’ in the editor: type them in an editor where those
+buffers are of no consequence.  A program that needs a terminal of its
+own is started by ‘shell’ (see the section Shells).  The names of the
+comint buffers are read with ‘comint-list’, and whether a buffer is one
+is read with ‘comint-buffer-p’.
 
  -- Function: comint-buffer-p name
      Give ‘t’ when a comint program was started for the buffer NAME,
@@ -6788,11 +6791,12 @@ read with ‘comint-list’, and whether a buffer is one is read with
      whether or not it was written: it is kept also for a program that
      has ended; for a buffer that never was a comint buffer nothing is
      kept.  With NOT-AN-INPUT ‘t’ nothing is kept: the byte that
-     ‘comint-eof’ sends is not an input.  The inputs kept are read with
-     ‘comint-history-prev’ and ‘comint-history-next’.  What the program
-     writes back goes into its buffer when it writes it.  To a console
-     the words of DATA are the arguments of one command, which runs
-     then, after the command before it if one runs.
+     ‘comint-eof’ sends is not an input, nor is the empty line that
+     ‘comint-send-input’ sends on an empty input line.  The inputs kept
+     are read with ‘comint-history-prev’ and ‘comint-history-next’.
+     What the program writes back goes into its buffer when it writes
+     it.  To a console the words of DATA are the arguments of one
+     command, which runs then, after the command before it if one runs.
           (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
           (comint-run "cat" (list))
           (comint-send "*cat*" "hello\n")               ; => nil
@@ -6826,6 +6830,28 @@ read with ‘comint-list’, and whether a buffer is one is read with
           (comint-history-prev)            ; => " "
           (comint-kill "*cat*")
           (buffer-switch "a.txt")
+
+ -- Function: comint-sends-empty-line-p name
+     Give ‘t’ when ‘comint-send-input’, the command of ‘RET’ in a prompt
+     buffer, sends an empty line on an empty input line of the comint
+     buffer NAME, and ‘nil’ when nothing is sent then.  The rule is the
+     program's, set where the program is made: a program that
+     ‘comint-run’ started waits on what it is sent, and the empty line
+     reaches it (Python runs a statement of several lines after one); a
+     console that ‘comint-console’ opened runs one command by input
+     line, and an empty line runs nothing.  The name of the buffer is
+     not read.  A NAME that is not a string, and a wrong number of
+     arguments, are errors.
+          (comint-run "cat" (list))
+          (let ((name "*cat*")) (comint-sends-empty-line-p name))  ; => t
+          (comint-sends-empty-line-p "no-such-buffer")    ; => nil
+          (comint-console "echo" (list) "*console*" (process-cwd))
+          (comint-sends-empty-line-p "*console*")         ; => nil
+          (comint-sends-empty-line-p)                     ; => error "comint-sends-empty-line-p requires exactly 1 argument"
+          (comint-sends-empty-line-p "*cat*" "*console*") ; => error "comint-sends-empty-line-p requires exactly 1 argument"
+          (comint-sends-empty-line-p 1)                   ; => error "comint-sends-empty-line-p requires a string for argument at position 1"
+          (comint-kill "*cat*")
+          (comint-kill "*console*")
 
  -- Function: comint-signal name signal
      Send the signal SIGNAL to the program of the comint buffer NAME,
@@ -11627,7 +11653,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  641)
+                                                             (line  667)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11648,7 +11674,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  641)
+                                                             (line  667)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11704,31 +11730,31 @@ Node: Editor API --- Modes298968
 Node: Editor API --- Files300157
 Node: Editor API --- JSON317334
 Node: Editor API --- Processes324160
-Node: Editor API --- Folds404440
-Node: Editor API --- Key Bindings415199
-Node: Editor API --- Modules415565
-Node: Editor API --- Hooks422344
-Node: Editor API --- Loading423134
-Node: Editor API --- Syntax425054
-Node: Editor API --- Major Modes446350
-Node: Editor API --- Minor Modes463939
-Node: Editor API --- Plugins470050
-Node: Editor API --- Windows471019
-Node: Editor API --- Registers471814
-Node: Editor API --- LSP472613
-Node: Editor API --- Navigation474782
-Node: Editor API --- Count Prefix492773
-Node: Editor API --- Dired493226
-Node: Editor API --- Replace503936
-Node: Editor API --- Indent504756
-Node: Editor API --- Miscellaneous505381
-Node: Editor API --- AST586278
-Node: Editor API --- Clipboard589847
-Node: Editor API --- Terminal & Viewport590584
-Node: Editor API --- Browse URL596671
-Node: Editor API --- Confirmations601019
-Node: Testing Framework618287
-Node: Index619666
+Node: Editor API --- Folds406282
+Node: Editor API --- Key Bindings417041
+Node: Editor API --- Modules417407
+Node: Editor API --- Hooks424186
+Node: Editor API --- Loading424976
+Node: Editor API --- Syntax426896
+Node: Editor API --- Major Modes448192
+Node: Editor API --- Minor Modes465781
+Node: Editor API --- Plugins471892
+Node: Editor API --- Windows472861
+Node: Editor API --- Registers473656
+Node: Editor API --- LSP474455
+Node: Editor API --- Navigation476624
+Node: Editor API --- Count Prefix494615
+Node: Editor API --- Dired495068
+Node: Editor API --- Replace505778
+Node: Editor API --- Indent506598
+Node: Editor API --- Miscellaneous507223
+Node: Editor API --- AST588120
+Node: Editor API --- Clipboard591689
+Node: Editor API --- Terminal & Viewport592426
+Node: Editor API --- Browse URL598513
+Node: Editor API --- Confirmations602861
+Node: Testing Framework620129
+Node: Index621508
 
 End Tag Table
 

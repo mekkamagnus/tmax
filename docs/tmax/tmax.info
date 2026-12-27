@@ -1757,9 +1757,10 @@ first interrupt: the inputs you sent and the answers of Python stand
 alone, and the prompts held back arrive on one line with the first line
 of a traceback.  Python runs a compound statement (a ‘for’, a ‘def’, an
 ‘if’) only after a line with nothing on it reaches it, written on one
-line or on several; on an empty input line ‘RET’ sends nothing, so such
-a block does not run from this buffer, and ‘C-c C-c’ ends it with
-‘KeyboardInterrupt’ without running it.
+line or on several: press ‘RET’ after each line of the block, then press
+‘RET’ on the empty input line, and the block runs.  While the block
+waits for that line, ‘C-c C-c’ ends it with ‘KeyboardInterrupt’ without
+running it.
 
    The keys in the normal state:
 
@@ -1787,8 +1788,11 @@ a block does not run from this buffer, and ‘C-c C-c’ ends it with
      Send the input to the program (‘comint-send-input’): the input
      becomes a line of the transcript, the answer of the program is
      written under it, and a new empty input line opens with the cursor
-     at its start.  An empty input sends nothing.  When the program has
-     exited nothing is sent and the status line says so.
+     at its start.  On an empty input line, ‘RET’ sends an empty line: a
+     REPL runs a block of several lines after one, and the empty line is
+     not kept in the history.  In a console (*note The GitHub Console::)
+     an empty input line runs nothing.  When the program has exited
+     nothing is sent and the status line says so.
 ‘C-j’
      Add a line to the input (‘buffer-insert’).  A line the program
      writes goes above the input, whatever was typed on it.
@@ -1809,7 +1813,7 @@ Program::) in ‘comint-mode’, with the keys of that mode.  Type the rest
 of a command of ‘gh’ (‘issue list --assignee @me’, ‘pr view 904’) and
 press ‘RET’: ‘gh’ runs once with the words of the line as its arguments,
 and what it writes goes under the line.  A line is cut on blanks: no
-quote is read.
+quote is read.  An empty line runs nothing.
 
    ‘gh’ runs in the folder of the file of the buffer that was current
 when you ran ‘M-x’ ‘gh’, so it knows the repository; from a buffer with
@@ -6917,29 +6921,29 @@ Node: Mode Detection41394
 Node: Buffers of the Tools44300
 Node: The Buffer of the REPL73833
 Node: The Prompt Buffer of a Program83067
-Node: The GitHub Console86443
-Node: Pages of Help88279
-Node: Minor Modes102084
-Node: Key Bindings103277
-Node: Operators and Text Objects217167
-Node: Search and Replace219489
-Node: Kill Ring221083
-Node: Buffer Management222854
-Node: Dired225714
-Node: Markdown232291
-Node: The Markdown Datatable264256
-Node: The filter of the view272464
-Node: The edit of the tags275695
-Node: The marks of the view279648
-Node: The refile281143
-Node: Saved views286786
-Node: The ADW View289200
-Node: Configuration296111
-Node: Plugin System303858
-Node: Frontends306058
-Node: Troubleshooting308132
-Node: Command Reference310601
-Node: Index317215
+Node: The GitHub Console86706
+Node: Pages of Help88571
+Node: Minor Modes102376
+Node: Key Bindings103569
+Node: Operators and Text Objects217459
+Node: Search and Replace219781
+Node: Kill Ring221375
+Node: Buffer Management223146
+Node: Dired226006
+Node: Markdown232583
+Node: The Markdown Datatable264548
+Node: The filter of the view272756
+Node: The edit of the tags275987
+Node: The marks of the view279940
+Node: The refile281435
+Node: Saved views287078
+Node: The ADW View289492
+Node: Configuration296403
+Node: Plugin System304150
+Node: Frontends306350
+Node: Troubleshooting308424
+Node: Command Reference310893
+Node: Index317507
 
 End Tag Table
 

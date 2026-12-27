@@ -1922,10 +1922,10 @@ first interrupt: the inputs you sent and the answers of Python stand
 alone, and the prompts held back arrive on one line with the first line
 of a traceback.  Python runs a compound statement (a @code{for}, a
 @code{def}, an @code{if}) only after a line with nothing on it reaches
-it, written on one line or on several; on an empty input line
-@kbd{RET} sends nothing, so such a block does not run from this buffer,
-and @kbd{C-c C-c} ends it with @samp{KeyboardInterrupt} without running
-it.
+it, written on one line or on several: press @kbd{RET} after each line
+of the block, then press @kbd{RET} on the empty input line, and the block
+runs.  While the block waits for that line, @kbd{C-c C-c} ends it with
+@samp{KeyboardInterrupt} without running it.
 
 The keys in the normal state:
 
@@ -1955,8 +1955,11 @@ The keys in the @code{insert} state:
 Send the input to the program (@code{comint-send-input}): the input
 becomes a line of the transcript, the answer of the program is written
 under it, and a new empty input line opens with the cursor at its start.
-An empty input sends nothing.  When the program has exited nothing is
-sent and the status line says so.
+On an empty input line, @kbd{RET} sends an empty line: a REPL runs a
+block of several lines after one, and the empty line is not kept in the
+history.  In a console (@ref{The GitHub Console}) an empty input line
+runs nothing.  When the program has exited nothing is sent and the status
+line says so.
 @item C-j
 Add a line to the input (@code{buffer-insert}).  A line the program
 writes goes above the input, whatever was typed on it.
@@ -1978,7 +1981,7 @@ keys of that mode.  Type the rest of a command of @code{gh}
 (@code{issue list --assignee @@me}, @code{pr view 904}) and press
 @kbd{RET}: @code{gh} runs once with the words of the line as its
 arguments, and what it writes goes under the line.  A line is cut on
-blanks: no quote is read.
+blanks: no quote is read.  An empty line runs nothing.
 
 @code{gh} runs in the folder of the file of the buffer that was current
 when you ran @kbd{M-x} @code{gh}, so it knows the repository; from a

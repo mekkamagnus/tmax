@@ -7633,7 +7633,11 @@ writes on its output and on its errors goes into the buffer, one line at a
 time; @code{comint-send} writes to what the program reads.  The program is
 started with pipes, not with a terminal.  A console is a comint buffer whose
 program is run once by each input line (@code{comint-console}); where an
-entry below says what holds for a console, it says it apart.
+entry below says what holds for a console, it says it apart.  What the
+command of @kbd{RET}, @code{comint-send-input}, sends on an empty input
+line is the program's, and the command asks it through the primitive
+@code{comint-sends-empty-line-p}: an empty line to a program that waits on
+what it is sent, nothing to a console.
 Some examples show a comint buffer
 with @code{buffer-switch}; the line @code{(buffer-switch "a.txt")} that ends
 them shows again the buffer they began with (in the editor of a reader, the
@@ -7752,7 +7756,8 @@ given is kept as an input of that buffer as it stood, without the line break
 that ends it and with its blanks, whether or not it was written: it is kept
 also for a program that has ended; for a buffer that never was a comint
 buffer nothing is kept.  With @var{not-an-input} @code{t} nothing is kept:
-the byte that @code{comint-eof} sends is not an input.
+the byte that @code{comint-eof} sends is not an input, nor is the empty
+line that @code{comint-send-input} sends on an empty input line.
 The inputs kept are read with @code{comint-history-prev} and
 @code{comint-history-next}.  What the program writes back goes into its
 buffer when it writes it.  To a console the words of @var{data} are the
@@ -7796,6 +7801,31 @@ with @code{t} as the third argument is not kept:
 (comint-history-prev)            ; => " "
 (comint-kill "*cat*")
 (buffer-switch "a.txt")
+@end example
+@end deffn
+
+@deffn Function comint-sends-empty-line-p name
+Give @code{t} when @code{comint-send-input}, the command of @kbd{RET} in a
+prompt buffer, sends an empty line on an empty input line of the comint
+buffer @var{name}, and @code{nil} when nothing is sent then.  The rule is
+the program's, set where the program is made: a program that
+@code{comint-run} started waits on what it is sent, and the empty line
+reaches it (Python runs a statement of several lines after one); a console
+that @code{comint-console} opened runs one command by input line, and an
+empty line runs nothing.  The name of the buffer is not read.  A
+@var{name} that is not a string, and a wrong number of arguments, are
+errors.
+@example
+(comint-run "cat" (list))
+(let ((name "*cat*")) (comint-sends-empty-line-p name))  ; => t
+(comint-sends-empty-line-p "no-such-buffer")    ; => nil
+(comint-console "echo" (list) "*console*" (process-cwd))
+(comint-sends-empty-line-p "*console*")         ; => nil
+(comint-sends-empty-line-p)                     ; => error "comint-sends-empty-line-p requires exactly 1 argument"
+(comint-sends-empty-line-p "*cat*" "*console*") ; => error "comint-sends-empty-line-p requires exactly 1 argument"
+(comint-sends-empty-line-p 1)                   ; => error "comint-sends-empty-line-p requires a string for argument at position 1"
+(comint-kill "*cat*")
+(comint-kill "*console*")
 @end example
 @end deffn
 
