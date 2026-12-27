@@ -6784,21 +6784,21 @@ is read with ‘comint-buffer-p’.
 
  -- Function: comint-send name data &optional not-an-input
      Write DATA to what the program of the comint buffer NAME reads, and
-     give ‘t’ when the text was written.  It is not written, and the
-     answer is ‘nil’, for a program that has ended, for a buffer that is
-     not a comint buffer or whose name is misspelled, and for a program
-     whose input ‘comint-send-eof’ closed.  What reached the program is
-     kept as an input of that buffer as it stood, without the line break
-     that ends it and with its blanks.  One rule: a text that did not
-     reach the program is not kept, for a program that has ended and for
-     a closed input as for a buffer that is not a comint buffer.  With
-     NOT-AN-INPUT ‘t’ nothing is kept: the empty line that
-     ‘comint-send-input’ sends on an empty input line is not an input
-     either.  The inputs kept are read with ‘comint-history-prev’ and
-     ‘comint-history-next’.  What the program writes back goes into its
-     buffer when it writes it.  To a console the words of DATA are the
-     arguments of one command, which runs then, after the command before
-     it if one runs.
+     give ‘t’ when the text was written, or given to the queue of a
+     console.  It is not written, and the answer is ‘nil’, for a program
+     that has ended, for a buffer that is not a comint buffer or whose
+     name is misspelled, and for a program whose input ‘comint-send-eof’
+     closed.  What reached the program is kept as an input of that
+     buffer as it stood, without the line break that ends it and with
+     its blanks.  One rule: a text that did not reach the program is not
+     kept, for a program that has ended and for a closed input as for a
+     buffer that is not a comint buffer.  With NOT-AN-INPUT ‘t’ nothing
+     is kept: the empty line that ‘comint-send-input’ sends on an empty
+     input line is not an input either.  The inputs kept are read with
+     ‘comint-history-prev’ and ‘comint-history-next’.  What the program
+     writes back goes into its buffer when it writes it.  To a console
+     the words of DATA are the arguments of one command, which runs
+     then, after the command before it if one runs.
           (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
           (comint-send "no-such-buffer" "hello\n")      ; => nil
           (comint-send "no-such-buffer" "hello\n" t)    ; => nil
@@ -11790,31 +11790,31 @@ Node: Editor API --- Modes298968
 Node: Editor API --- Files300157
 Node: Editor API --- JSON317334
 Node: Editor API --- Processes324160
-Node: Editor API --- Folds410045
-Node: Editor API --- Key Bindings420804
-Node: Editor API --- Modules421170
-Node: Editor API --- Hooks427949
-Node: Editor API --- Loading428739
-Node: Editor API --- Syntax430659
-Node: Editor API --- Major Modes451955
-Node: Editor API --- Minor Modes469544
-Node: Editor API --- Plugins475655
-Node: Editor API --- Windows476624
-Node: Editor API --- Registers477419
-Node: Editor API --- LSP478218
-Node: Editor API --- Navigation480387
-Node: Editor API --- Count Prefix498378
-Node: Editor API --- Dired498831
-Node: Editor API --- Replace509541
-Node: Editor API --- Indent510361
-Node: Editor API --- Miscellaneous510986
-Node: Editor API --- AST591883
-Node: Editor API --- Clipboard595452
-Node: Editor API --- Terminal & Viewport596189
-Node: Editor API --- Browse URL602276
-Node: Editor API --- Confirmations606624
-Node: Testing Framework623892
-Node: Index625271
+Node: Editor API --- Folds410081
+Node: Editor API --- Key Bindings420840
+Node: Editor API --- Modules421206
+Node: Editor API --- Hooks427985
+Node: Editor API --- Loading428775
+Node: Editor API --- Syntax430695
+Node: Editor API --- Major Modes451991
+Node: Editor API --- Minor Modes469580
+Node: Editor API --- Plugins475691
+Node: Editor API --- Windows476660
+Node: Editor API --- Registers477455
+Node: Editor API --- LSP478254
+Node: Editor API --- Navigation480423
+Node: Editor API --- Count Prefix498414
+Node: Editor API --- Dired498867
+Node: Editor API --- Replace509577
+Node: Editor API --- Indent510397
+Node: Editor API --- Miscellaneous511022
+Node: Editor API --- AST591919
+Node: Editor API --- Clipboard595488
+Node: Editor API --- Terminal & Viewport596225
+Node: Editor API --- Browse URL602312
+Node: Editor API --- Confirmations606660
+Node: Testing Framework623928
+Node: Index625307
 
 End Tag Table
 

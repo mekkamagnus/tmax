@@ -7750,7 +7750,8 @@ argument, and it does not change the editor.
 
 @deffn Function comint-send name data &optional not-an-input
 Write @var{data} to what the program of the comint buffer @var{name} reads, and
-give @code{t} when the text was written.  It is not written, and the answer is
+give @code{t} when the text was written, or given to the queue of a console.  It is
+not written, and the answer is
 @code{nil}, for a program that has ended, for a buffer that is not a comint
 buffer or whose name is misspelled, and for a program whose input
 @code{comint-send-eof} closed.  What reached the program

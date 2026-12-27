@@ -1972,7 +1972,8 @@ Send the end of the input to the program (@code{comint-eof}), from an empty
 input line: a REPL (@code{run-python}, @code{run-node}) ends by itself, and
 nothing more can be sent to it.  With text on the input line nothing is sent
 and the status line says so.  In a console the program reads no input:
-@kbd{C-d} runs nothing.
+@kbd{C-d} runs nothing.  In the normal state, @kbd{M-x} @code{comint-eof} sends
+it too.
 @end table
 
 @kbd{M-p}, @kbd{M-n} and @kbd{C-c C-c} act in the insert state too.

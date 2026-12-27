@@ -1806,7 +1806,8 @@ running it.
      empty input line: a REPL (‘run-python’, ‘run-node’) ends by itself,
      and nothing more can be sent to it.  With text on the input line
      nothing is sent and the status line says so.  In a console the
-     program reads no input: ‘C-d’ runs nothing.
+     program reads no input: ‘C-d’ runs nothing.  In the normal state,
+     ‘M-x’ ‘comint-eof’ sends it too.
 
    ‘M-p’, ‘M-n’ and ‘C-c C-c’ act in the insert state too.  ‘ESC’ goes
 to the normal state, as in any buffer; ‘G’ then ‘A’ come back to the end
@@ -6987,29 +6988,29 @@ Node: Mode Detection41548
 Node: Buffers of the Tools44454
 Node: The Buffer of the REPL73987
 Node: The Prompt Buffer of a Program83221
-Node: The GitHub Console87409
-Node: Pages of Help89274
-Node: Minor Modes103079
-Node: Key Bindings104272
-Node: Operators and Text Objects218162
-Node: Search and Replace220484
-Node: Kill Ring224566
-Node: Buffer Management226337
-Node: Dired229197
-Node: Markdown235774
-Node: The Markdown Datatable267739
-Node: The filter of the view276121
-Node: The edit of the tags279352
-Node: The marks of the view283305
-Node: The refile284800
-Node: Saved views290443
-Node: The ADW View292857
-Node: Configuration299768
-Node: Plugin System307515
-Node: Frontends309715
-Node: Troubleshooting311789
-Node: Command Reference314258
-Node: Index320872
+Node: The GitHub Console87477
+Node: Pages of Help89342
+Node: Minor Modes103147
+Node: Key Bindings104340
+Node: Operators and Text Objects218230
+Node: Search and Replace220552
+Node: Kill Ring224634
+Node: Buffer Management226405
+Node: Dired229265
+Node: Markdown235842
+Node: The Markdown Datatable267807
+Node: The filter of the view276189
+Node: The edit of the tags279420
+Node: The marks of the view283373
+Node: The refile284868
+Node: Saved views290511
+Node: The ADW View292925
+Node: Configuration299836
+Node: Plugin System307583
+Node: Frontends309783
+Node: Troubleshooting311857
+Node: Command Reference314326
+Node: Index320940
 
 End Tag Table
 
