@@ -119,6 +119,7 @@ describe("C-1: the three are commands asked for by name, and no key is bound", (
     const ed = await started();
     await ask(ed, "keep-lines");
     for (const ch of "beta") await ed.handleKey(ch);
+    expect(prompt(ed)).toEqual({ prompt: "Keep lines containing match for regexp: ", input: "beta" }); // the witness: the prompt is open with the answer typed
     await ed.handleKey("Escape");
     expect([prompt(ed), ev(ed, "(editor-mode)"), ev(ed, HISTORY), ev(ed, "(buffer-text)"), ev(ed, "(undo-history-count)")]).toEqual([null, "normal", [], CONTENT, 0]);
   });
