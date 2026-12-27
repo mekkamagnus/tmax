@@ -41,6 +41,7 @@ count of bun (`1 pass`, `0 fail`) and the exit 0.
   (`i-worktree-fresh-tmp-52-bytes`); 58 GREEN (`i-worktree-fresh-tmp-58-bytes`). The prompt of the shell is 8 cells
   (`sh-3.2$ `), the vault `<TMPDIR>/l811c-vault-<six>` is 19 cells more than the TMPDIR, `/bin/claude 60` is 13:
   `bin/claude 60` is whole on the first row of 80 cells under 40 bytes, and whole on the second row from 52.
+- **Correction of the `END` lines of b, d and f** (the same hour): their last line says `END RED: 0 of 1 green` while their run line says `exit 0; 1 pass; 0 fail`. The runner of the first hour read its verdict from a `(pass)` line that Bun prints for a FAILING row of a filtered run alone, and wrote RED beside a pass. The logs are not rewritten: the verdict of every run is read from the counts of bun and the exit of the runner (`GRADE/889/evidence.ts` reads them so), and the three cells were measured again by the runner corrected — 16 bytes (`h`), 39 bytes (`k-after-fix-tmp-39-bytes`).
 - **M-4 — the untracked files of the worktree: excluded.** The copy has none and is red (M-2); the worktree held
   two (`AGENT889-ORDER.md`, `GRADE/`) and is green under a short folder.
 - **M-5 — a folder of a former run: excluded.** The folders of 48, 51, 52 and 58 bytes of M-3 were made by the

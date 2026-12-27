@@ -936,3 +936,43 @@ Piece 1 went through three rounds under the lock of the machine, with two takes 
 12. **A mutation that survives is a row that is missing.** M10 (a list belongs to a name again) survived the first walk: no row opened a buffer that took the name of a killed view. On main the keys of such a buffer jumped by the rows of the killed view. The row was written, the door of the datatable was corrected (`56fa256ae`), and the mutant was killed by that row (proven on it alone before the second walk).
 
 **Rule:** a chain writes the file its waiter reads; a chain is read for its paths and its programs before a take; a clone of main is fetched by the take that uses it; a number of the Evidence comes from its log by a script; a witness is made for every row a round writes; a test of the real client runs by its runner in the tree that answers; a surviving mutant is a row that is missing.
+
+## A line cut at the width of a terminal makes a band of the temp folder; a private trio of the kit hid it (#889, the tab `work-889-agent-list-row`, 2026-12-28)
+
+One row of the real client of the list of the agents (`test/unit/agent-list-811c.test.ts`, "C-4, C-5, C-6 through
+the real client") ran green from a disposable copy and red in the worktree, five times and four, at a load of 11 too.
+For four days it was read as a difference between two trees. It was the length of the temp folder: the row types a
+command by its ABSOLUTE path in a terminal of 80 cells, and asks for `bin/claude 60` on one row of the screen. Under
+39 bytes of TMPDIR the words are whole on the first row; from 40 to 51 the cut of the terminal falls inside them; from
+52 they are whole on the second row. The copy ran under a private trio of 58 bytes; the worktree under the temp folder
+of the account, 48. The papers are in `GRADE/889/` of the tab (RECORD-889, M-1 to M-13).
+
+1. **"Words on ONE row of a screen" depends on where the WIDTH cuts the line, and a width makes a BAND, not a
+   threshold.** A terminal is 80 x 24 until a size is given (`src/core/terminal-manager.ts`): one started by an
+   evaluation before a client is attached has that width while the client has another. A long line is cut at a
+   column; the words asked for are whole on the first row under one length, cut inside in a band, and whole on the
+   next row above it. Both boundaries are measured (here 39 and 52), never one.
+2. **A copy against a worktree is not the variable until the ENVIRONMENT of the two runs is read.** The kit gives a
+   file it runs a private trio made under the TMPDIR of the tab (`<TMPDIR>/mb-<six>`), and a plain `bun test` the
+   environment of the account: the trio was 58 bytes and the account 48, on the two sides of the band. One runner
+   prints, for every run, the head and the folder of the tree, the TMPDIR and its bytes, the HOME and the load
+   (`GRADE/889/row.ts`); a table of its logs is made by a script, never typed (`evidence.ts`).
+3. **A number is measured BEFORE it is written in a row.** "69 bytes" was computed from the cells and written in the
+   comment of the row; the runs at 68 and 69 were green, and the measure said 80. The arithmetic had left out where
+   the cut falls against what the row asks (the path, not the whole row).
+4. **The verdict of a run is read from the counts of bun and the exit of the runner**, never from a line that Bun
+   prints for a failing row alone: the runner of the first hour read its `END` line from that line and wrote RED
+   beside `1 pass`, `0 fail`, exit 0, in three logs (b, d and f). The logs stay; the record corrects them.
+5. **One row can have two causes: the error of every red is read before one cause is named for all.** The same row
+   is red in the FULL suite under 58 bytes (outside the band) by a time-out of the helper of the real client
+   (`takeKeys`, or the popup after the space bar): another cause, not understood, named in the record and out of
+   that piece (Q-5 of SPEC-889).
+6. **The lesson was already in this file and was skipped again**: "An expectation that depends on the length of the
+   temp folder is red in the suite and green alone: a path cut at the edge of the screen" (2026-12-25, the lessons
+   of #811 piece 4) and "Green from a short private folder is not green in the suite" (#506 round 7). A row of the
+   real client that reads words on a screen runs once more under the temp folder of the ACCOUNT before it is called
+   green: it is 48 bytes on this machine, inside this band.
+
+**Rule:** a row that reads words on one row of a screen is run under at least three lengths of temp folder (short,
+the account's, the suite's) before it is called green; when a row is green in one place and red in another, the
+environment of both runs is printed and compared before the tree is blamed; and a number in a row is measured first.
