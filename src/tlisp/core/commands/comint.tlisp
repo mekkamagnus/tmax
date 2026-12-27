@@ -155,14 +155,15 @@
 (defvar comint-program-exited "The program of this buffer has exited: nothing was sent")
 
 ;; INPUT is sent with a line break. It becomes a line of the transcript, an empty input line
-;; opens under it with the cursor at its start, and the editor is in the state it was in.
+;; opens under it with the cursor at its start, and the editor is in the state it was in. An empty
+;; line is no input of the history: it is given to comint-send as the byte of comint-eof is.
 (defun comint-send-line (input)
   (let ((state (editor-mode)))
     (unwind-protect
       (progn
         ;; the visit of the typing ends before the input is a line of the transcript
         (if (string= state "insert") (editor-set-mode "normal"))
-        (comint-send (buffer-name) (concat input "\n"))
+        (comint-send (buffer-name) (concat input "\n") (string= input ""))
         (buffer-insert-at-position (comint-last-line) (length (buffer-line (comint-last-line))) "\n")
         (buffer-set-fixed-lines (comint-last-line))
         (comint-draft-forget)
@@ -172,14 +173,16 @@
         (cursor-move (comint-last-line) 0)))))
 
 (defun comint-send-input ()
-  "Send the input line of this buffer to its program with a line break: the input becomes a line of the transcript, an empty input line opens under it, and the cursor is at its start. An empty input sends nothing. When the program has exited nothing is sent and the status line says so."
+  "Send the input line of this buffer to its program with a line break: the input becomes a line of the transcript, an empty input line opens under it, and the cursor is at its start. On an empty input line what is sent is the program's: an empty line to a program that waits on its input (a REPL: Python runs a block after one), nothing to a console where a line is one call. An empty line is not kept in the history. When the program has exited nothing is sent and the status line says so."
   (if (not (comint-buffer-p (buffer-name)))
       (message comint-not-comint)
       (let ((input (comint-input-text)))
         ;; the state of the program is read first: Enter says so on an empty input too
         (if (not (string= (comint-process-status (buffer-name)) "running"))
             (progn (comint-cursor-at-input) (editor-set-status comint-program-exited))
-            (if (string= input "")
+            ;; what an empty input line sends is the program's (#948): nothing where a line is one call (a console),
+            ;; the empty line where the program waits on its input (a REPL runs a block of several lines after one)
+            (if (and (string= input "") (not (comint-sends-empty-line-p (buffer-name))))
                 (comint-cursor-at-input)
                 (comint-send-line input))))))
 

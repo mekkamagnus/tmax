@@ -35,6 +35,12 @@ interface ComintInstance {
   exitCode: number | null;
   history: string[];
   historyIndex: number;
+  /**
+   * What Enter does on an EMPTY input line of the buffer is the program's (#948): a program that waits on what it is
+   * sent (a REPL, which `run` starts) receives the empty line; a console runs one command by input line and an empty
+   * line runs nothing (`openConsole`). Read by the module through the primitive `comint-sends-empty-line-p`.
+   */
+  sendsEmptyLine: boolean;
   /** Set for a console (#909): a buffer of comint whose program is run once by input line. */
   console?: Console;
 }
@@ -93,6 +99,7 @@ export class ComintManager {
       exitCode: null,
       history: [],
       historyIndex: -1,
+      sendsEmptyLine: true,
     };
 
     // Read stdout + stderr → onOutput callback (per line)
@@ -132,6 +139,7 @@ export class ComintManager {
       exitCode: null,
       history: [],
       historyIndex: -1,
+      sendsEmptyLine: false,
       console: { command, args, dir, queue: Promise.resolve(), output, exit },
     });
   }
@@ -239,6 +247,11 @@ export class ComintManager {
     if (!inst) return null;
     if (inst.console || inst.alive) return "running";
     return `exited:${inst.exitCode}`;
+  }
+
+  /** #948: does Enter on an empty input line of the buffer NAME send an empty line to its program? */
+  sendsEmptyLine(bufferName: string): boolean {
+    return this.instances.get(bufferName)?.sendsEmptyLine === true;
   }
 
   /** Check if a buffer is a comint buffer. */
@@ -478,6 +491,16 @@ export function createComintOps(
     const bnV = validateArgType(args[0], "string", 0, "comint-buffer-p");
     if (Either.isLeft(bnV)) return Either.left(bnV.left);
     return Either.right(createBoolean(manager.isComint(args[0]!.value as string)));
+  });
+
+  // #948: what Enter does on an empty input line of the buffer NAME. The rule is the program's, set where the program
+  // is made (sendsEmptyLine of its instance); the name of the buffer is not read.
+  api.set("comint-sends-empty-line-p", (args: TLispValue[]): Either<AppError, TLispValue> => {
+    const vc = validateArgsCount(args, 1, "comint-sends-empty-line-p");
+    if (Either.isLeft(vc)) return Either.left(vc.left);
+    const bnV = validateArgType(args[0], "string", 0, "comint-sends-empty-line-p");
+    if (Either.isLeft(bnV)) return Either.left(bnV.left);
+    return Either.right(createBoolean(manager.sendsEmptyLine(args[0]!.value as string)));
   });
 
   // An input of the history is given back as it was kept, an empty one too: only `null` (no input there) is nil.
