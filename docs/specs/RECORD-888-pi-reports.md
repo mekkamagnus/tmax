@@ -368,3 +368,89 @@ at 14:04: every time below is a time under that load, not a measure of a cost.
 - **Not measured:** a turn of pi on the model of the account; a pi whose `PI_CODING_AGENT_DIR` points to another
   folder (Q-5); why Ctrl+D typed through `shell-send` does not end pi in the row nor after a turn (M-15); the
   compiled chain of a report (the cost ran from the sources).
+
+### The runs after the two rebases — the Evidence of the head that lands
+
+**Written at 2026-12-27, 23:05.**
+
+- **The heads.** The head before any rebase: `8073fbc28`, on main `05664b52d`, where the chain `c1` ran and the walk
+  `n3`. **Main moved twice while the piece landed**: to `4b116f07a` (the landing of #909), then to `fe512888b` (the
+  landing of #948). The branch was rebased twice: `c3ba96772` on `4b116f07a`, then **`4d0f76874` on `fe512888b`: the
+  head that lands** (commits of record and of status follow it: docs alone). The fifteen commits, paired by their
+  subjects across the three lines:
+
+| Before the rebases | On `4b116f07a` | On `fe512888b` | The subject (cut) |
+|---|---|---|---|
+| `b3563d50a` | `60a3ead77` | `69b235a38` | docs(specs): SPEC-888 and its record — planned |
+| `93772da4b` | `bf62047f5` | `098cbd0fe` | feat(agents): pi reports itself to the editor by an extension |
+| `6f3f7a82b` | `f217d52b0` | `d5248425d` | test(agents): the rows of the extension of pi |
+| `aba2bc1cf` | `c9949f998` | `7cf840d74` | docs(specs): SPEC-502 — its census counts the file of rows |
+| `eac8a2c14` | `49ad2f790` | `d690a4755` | docs: the reference and the manual name the extension of pi |
+| `eff6eb97d` | `024b73454` | `b50240b31` | test(agents): three rows the list of mutants asked for |
+| `8b451883e` | `095094957` | `e97cf985f` | docs(specs): the record — seven measures and the build |
+| `8cabfb0d9` | `070f1e92d` | `f408d46e6` | docs(specs): the record — M-14, the cost under the lock |
+| `3d68c4087` | `4abcdd5d3` | `c9c0dbc72` | fix(agents): the lookup of the script; the assets under their basename |
+| `60d7439f4` | `9ab762a5e` | `e547aa49a` | test(agents): the rows of the two fixes of round 1 |
+| `f2a828ee5` | `4ffd56850` | `8d0310c44` | docs(specs): the Status of the spec — at 9 (round 1) |
+| `969a5ce92` | `4046151c9` | `f834ffc86` | docs(specs): the record — round 1 at 9 |
+| `c6aece542` | `4496834c3` | `1a7781d0d` | docs(specs): the record — M-17, M-18 |
+| `7e387395e` | `5d16078ec` | `f66258e38` | test(agents): the variable of the terminal absent from the environment |
+| `8073fbc28` | `c3ba96772` | `4d0f76874` | docs(specs): the record — M-19, M-20 and the Evidence of the end |
+
+- **The first delta of main (`05664b52d` to `4b116f07a`) shares ONE file of code with the piece**,
+  `src/editor/tlisp-api.ts`: main's hunks at lines 2591 to 2640 (the console of comint), the piece's at its import
+  (line 23) and at lines 316 to 347 (the hook path); and the four files of the manuals (the two `.info` met at the
+  commit of the reference and were built again from the merged sources: `make` built nothing, the files taken from
+  main being the newer; built by `makeinfo --no-split` by hand, the same twice). By the block "THE LEAD ANSWERED
+  (2026-12-27 at 18:55)" of PI888-ORDER.md the lighter set was not the tab's: **the whole ran again on `c3ba96772`**,
+  in the order of that block:
+  1. **The unit suite once** (the take `c2`, 19:44:58 to 20:29:45, 44.8 minutes; `c2-chain-suite.log`): **10,975 pass,
+     11 skip, 35 fail** of 11,022 tests in 539 files. Against the baseline of `f87d1ea52` (`c2-compare.log`): **23 as on
+     main, 12 new, 9 gone — and no row of the piece red.** The twelve new names are in ten files (`c2-new-names.txt`);
+     alone under the lock on the branch: **10 of 10 green** (`logs/c2-branch.log`); on the clone of the new main
+     `4b116f07a`: 9 of 10 (`logs/c2-main.log`), the tenth — `completion-at-point-client-807`, a row of a budget of
+     20 ms — green the second time (`logs/c2-main-807-again.log`: 13 pass, 0 fail).
+  2. **The sweep once**: NOT in `c2` (its guard refused: the two folders of the sweep of `c1` were still there); under
+     its own take `c2b` on `c3ba96772` (22:16:13 to 22:25:15; `c2b-chain-sweep.log`): **71 passed, 2 failed** —
+     `eval-47` at its step of the remote of git (as on main), and `tmax-use/tests/datatable-853.tmax-use.ts`, red on
+     one row in the sweep (the lines that carry bold) and **green alone under the CONDITIONS of the sweep on the branch
+     and on the clone of the new main** (`logs/sweep2-853-branch-1.log`, `logs/sweep2-853-main-1.log`: 1 passed each).
+     Five runs of that test made by hand before — three with a pattern that matched nothing, two with a folder of
+     output named by hand (the rows of the datatable then showed absolute paths: a condition the sweep does not have)
+     — prove nothing (`logs/sweep-853-*`).
+  3. **The three typechecks**: exit 0.
+  4. **The built binary**: **5 pass, 0 fail** (`c2-binary.log`); the file of the piece 23 pass, 0 fail, 1 skip.
+  5. The compare by name, on a clone of the new main: above.
+  6. **The walk again** (two files it mutates differed between `7e387395e` and the rebased head: `tlisp-api.ts`,
+     `tlisp.texinfo`; every text of the mutants still found once): **33 killed, 2 stand by measure (E6, I4), 0 fault**
+     (`logs/c2-walk-under-lock.log`, 20:40:01 to 20:52:07).
+- **The second delta of main (`4b116f07a` to `fe512888b`) shares NO file of code with the piece**: the four files of
+  the manuals only (the two `.info` built again from the merged sources, the same twice). **So the lighter set was the
+  tab's** (PI888-ORDER.md, THE LANDING AT 9). On `4d0f76874`, under one take `l1` (22:39:27 to 23:00:11; the load 3.3
+  at its start, 6.9 at its end; `landing/l1-chain.log`):
+  1. **Twenty-five files ALONE** (`logs/l1-a.log`, `logs/l1-b.log`) — the six test files the delta touched, the file of
+     the piece and the table of the doors, the readers of what the piece changes and of the manuals — **24 green**:
+     `pi-reports-888` 23 of 0 (1 skip), `daemon-call-guard-scripts` 11, `agent-hooks-811d` 40, `agent-list-811c` 21,
+     `agent-state-manifest-811b` 39, `command-docstrings-429` 23, `editor-api-registry` 12, `tlisp-repl-393` 25,
+     `chore44-baseline-inventory` 7, `vectors-reader-440` 25, `special-forms-428` 19, `description-rules-447` 15,
+     `comint-empty-line-948` 13, `comint-prompt-908` 41, `comint-prompt-client-908` 9, `bundled-asset-roots` 3,
+     `docs-dir-332` 6, `help-page-faces` 16, `definition-source-426-real` 2, `tlisp-reference-469` 30,
+     `manual-keys-470` 6, `manual-mode-keys-470` 6, `info-nodes-428` 5, `help-text-424` 28; and **one red by the row
+     of main**: `helpful-rich-help` 9 pass, 1 fail — `help-source-location is nil for a TS primitive (no .tlisp
+     source)`: expected `nil`, received `found`. That name is in the baseline of `f87d1ea52`; it was red in the suites
+     of `c1` and of `c2` alike (AS ON MAIN); it is red on main since 2026-12-23 (RECORD-811-the-agent-hooks, M-18).
+  2. **The built binary**: **5 pass, 0 fail** (`l1-binary.log`). 3. **The three typechecks**: exit 0.
+  4. **The sweep once**: **72 passed, 1 failed** (`l1-chain-sweep.log`) — `eval-47` at its step of the remote of git,
+     as on main.
+  5. **The mutants of the reference** (`tlisp.texinfo` is the one file the walk mutates that differs again): **D1 to
+     D6 killed**, each on one red row (22 pass, 1 fail), the file at HEAD after each (`GRADE/888/kit/walk-l1-ref.log`);
+     the tree clean at the end.
+- **Not run again on the head that lands, and why: the whole unit suite, and the walk whole.** From `c3ba96772` to
+  `4d0f76874` the delta is the landing of #948 (comint: `src/editor/api/comint-ops.ts`,
+  `src/tlisp/core/commands/comint.tlisp`, their tests, the manuals): no file of the piece and no file the piece reads;
+  the files that can see both are the twenty-five above (the lighter set of the lead, 2026-12-18). **The code of the
+  piece is what it was when the real pi last ran green** (the row of the real pi, `round-1-fix-piece.log`: 24 pass, 0
+  fail): after `c9c0dbc72` (`3d68c4087` before the rebases) only rows and docs changed in the piece, and main's hunks
+  in `tlisp-api.ts` are two thousand lines from the hook path. The row of the real pi is skipped under a private HOME
+  (M-12) and was not run by hand again (M-17).
+- **The commit check in its range form**, after each rebase (a `rebase --continue` runs no hook): exit 0.
