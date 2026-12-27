@@ -93,10 +93,10 @@ stand-in, asks it for a line, and reads its answer; the code gives a spawn the e
 ## The rows seen red on main
 
 Made by `GRADE/909/red-on-main.ts` from two logs of `GRADE/909/one.ts`: the two files of rows run with the
-seven files of code of the piece as main holds them at the base `f3f3c5e84` (`p909-red-on-main-7-both.log`, head `978d81848`: `src/tlisp/core/commands/comint.tlisp`,
+seven files of code of the piece as main holds them at the base `9ef7ce59f` (`p909-red-on-main-8-both.log`, head `9bdf7c19d`: `src/tlisp/core/commands/comint.tlisp`,
 `src/tlisp/core/bindings/normal.tlisp`, `src/editor/api/comint-ops.ts`, `src/editor/tlisp-api.ts`, `src/editor/editor.ts`,
 `src/editor/runtime/editor-api-context.ts` read
-from the commit by `git show`, and `src/tlisp/core/commands/gh.tlisp`, new in the piece, removed; by `GRADE/909/red-on-main.sh`), and the same two files on the head (`p909-green-11.log`).
+from the commit by `git show`, and `src/tlisp/core/commands/gh.tlisp`, new in the piece, removed; by `GRADE/909/red-on-main.sh`), and the same two files on the head (`round-end1-rows.log`).
 
 49 rows: 45 red on main and green on the head; 4 green on main by design (the rows that guard what must not change: 1 of C-1 and 3 of C-8); 0 not green on the head.
 
@@ -137,14 +137,14 @@ from the commit by `git show`, and `src/tlisp/core/commands/gh.tlisp`, new in th
 | `gh-console-909.test.ts` — C-9: a line and an exit that come after comint-kill land nowhere: the buffer, which stays, gains no line and no line of exit | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
 | `gh-console-909.test.ts` — C-9: the same, and a second M-x gh before the end: the new console holds its input line alone | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
 | `gh-console-909.test.ts` — C-5: a last text with no end of line is a line of its own under the lines before it, and the line of exit follows it | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
-| `gh-console-909.test.ts` — C-10: a console opened again under the name of one whose command runs ends that command and the process it started, and a line then answers once | T-Lisp failed: (comint-console "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-KG9Ck1/c909-home-mdXb9a/bin/gh" (list) "*c909-x*" "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-KG9Ck1/c909-repo-v4CPIB"): EvalError/UndefinedSymbol: | pass |
+| `gh-console-909.test.ts` — C-10: a console opened again under the name of one whose command runs ends that command and the process it started, and a line then answers once | T-Lisp failed: (comint-console "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-TBopQE/c909-home-xS0TeM/bin/gh" (list) "*c909-x*" "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-TBopQE/c909-repo-jiTk32"): EvalError/UndefinedSymbol: | pass |
 | `gh-console-909.test.ts` — C-9: comint-kill ends the command that runs, the lines that waited, and forgets the console; Enter in its buffer then sends nothing | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
 | `gh-console-909.test.ts` — C-7: a console whose buffer was renamed is not the console that is open: the next M-x gh ends its command, forgets it, and opens a new console | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
 | `gh-console-909.test.ts` — C-9: a signal given with comint-signal reaches the command that runs AND the process it started (its group) | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
 | `gh-console-909.test.ts` — C-9: a state set from outside that KEEPS the console ends nothing: the command that runs goes on | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
 | `gh-console-909.test.ts` — C-9: a workspace that HOLDS the console is applied: the command that runs goes on, and the console is still the one open | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
 | `gh-console-909.test.ts` — C-10: the primitive comint-console takes a program, a list of strings, a buffer and a folder: a wrong count, a wrong type or a folder that is not there is refused, and nothing is started and no buffer is made | expect(received).toBe(expected)  | pass |
-| `gh-console-909.test.ts` — C-10: a console of another program: each line runs it with the words of the line AFTER the arguments it was given, in the folder it was given, in a buffer of comint | T-Lisp failed: (comint-console "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-KG9Ck1/c909-home-3kvwGa/bin/gh" (list "zzz") "*c909-first*" "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-KG9Ck1/c909-repo-NGNhRw"): EvalError/Undefi | pass |
+| `gh-console-909.test.ts` — C-10: a console of another program: each line runs it with the words of the line AFTER the arguments it was given, in the folder it was given, in a buffer of comint | T-Lisp failed: (comint-console "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-TBopQE/c909-home-mNtC4i/bin/gh" (list "zzz") "*c909-first*" "/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/mb-TBopQE/c909-repo-DHAlkj"): EvalError/Undefi | pass |
 | `gh-console-909.test.ts` — C-10: comint-process-status of a console is running, with no command and with one; comint-buffer-p names it while it is open | T-Lisp failed: (funcall "gh"): EvalError/RuntimeError: Undefined function: gh  | pass |
 | `gh-console-client-909.test.ts` — C-2: through the real client: M-x gh, a line, Enter: the output of gh is on the screen under the line, and the cursor of the terminal is on the next input line | timed out waiting for the console in the insert state, in its major mode comint-mode; the screen when the wait ended:  | pass |
 | `gh-console-client-909.test.ts` — C-3: through the real client: the command runs in the folder of the file that was shown when M-x gh ran | timed out waiting for the console open from the buffer of the file; the screen when the wait ended:  | pass |
@@ -215,6 +215,90 @@ from the commit by `git show`, and `src/tlisp/core/commands/gh.tlisp`, new in th
 - **Tokens (bytes / 4):** prompt 20845, spec 5241, verdict 1005, coach 0.
 
 file the criterion names
+
+## The walk of the mutants (w1)
+
+The list is `GRADE/909/mutations.ts` (52 mutants), written by `make-mutations.ts` from the files as they stand: a
+mutant is named by an ANCHOR that stands once in its file and the step to the line changed; the walker finds the block
+from the one to the other and changes one line of it. The generator parses every file of T-Lisp by the real parser WITH
+its mutant, and (since w1) every file of TypeScript by the transpiler of Bun; `mutations-shape.ts` proves that every
+mutant stands once in its file and changes one line. The runner (`walk-one.sh`) saves the file under a name of the
+mutant BEFORE it applies it, refuses a tree with a tracked change, runs the rows of the mutant alone through
+`scripts/run-bounded.ts` with a private trio, puts the saved file back and proves it at HEAD. The walk is a heavy run
+(rules/machine.md): it went under the lock (`under-lock-w1.sh`, proven whole with its heavy step replaced by nothing
+at 05:28). The reader of a walk (`read-walk.ts`) tells a kill from a stand and both from a fault: a KILL is a red row
+in a run that ended whole; a run that ended by its bound is a fault of the run, a file that did not load is a fault of
+the mutant.
+
+the walk of #909 at dc7080f3d, 07:55:01; mutants: M1 M2 M3 M4 M5 M6 M7 M8 M9 M10 M11 M12 M13 M14 M15 M16 M17 M18 M19 M20 M21 M22 M23 M24 M25 M26 M27 M28 M29 M30 M31 M32 M33 M34 M35 M36 M37 M47 M48 M49 M50 M51 M52 M38 M39 M40 M41 M42 M43 M44 M45 M46
+
+
+SUMMARY: 52 mutants; killed by rows 48; stood 1; fault of a mutant 1; fault of a run 2; no log 0 (`walk-w1.read.txt`, `walk-w1.log`, `logs/walk-M*-w1.log`: 52 logs)
+
+- **48 killed by rows**, each a red row in a run that ended whole (`Ran 44 tests across 1 file`).
+- **M19 STOOD, and it is an EQUIVALENT mutant by measure**: the line `stdin: "ignore"` dropped leaves the command with
+  the pipe Bun gives by default, and on Bun 1.4.5 that pipe ends at once: the row of a command that asks a question
+  (C-9) passed under the mutant (44 pass). The line stays: it says what the command is given, and it does not depend
+  on what Bun does with a pipe nobody writes to.
+  M19 src/editor/api/comint-ops.ts: STOOD (Ran 44 tests across 1 file. [76.53s]; 44 pass, 0 fail)
+- **M28 and M35: a fault of the RUN, not a proof**: under each, the witness of the stand-in failed in the hook of every
+  row (39 rows red by what each received), and 44 rows at fifteen seconds passed the bound of ten minutes: the runner
+  ended the run. They are walked again under a bound of twenty minutes (w2).
+  M28 src/editor/api/comint-ops.ts: FAULT OF THE RUN (ended by its bound) (; -1 pass, 39 fail)
+  M35 src/editor/api/comint-ops.ts: FAULT OF THE RUN (ended by its bound) (; -1 pass, 39 fail)
+- **M36: a fault of the MUTANT**: its line did not parse (`args.slice(0, 0)` without its key: `Expected "}" but found
+  "."`), the file of rows loaded not, and its red proved nothing. Corrected (`args: args.slice(0, 0)`), and the
+  generator parses TypeScript since. Walked again (w2).
+  M36 src/editor/api/comint-ops.ts: FAULT OF THE MUTANT (not loaded) (Ran 1 test across 1 file. [105.00ms]; 0 pass, 0 fail)
+
+<W2_SECTION>
+
+## The rebase on main `9ef7ce59f` (09:41 to 09:44 on 2026-12-27)
+
+Main had moved by 41 commits from `f3f3c5e84` (the word completion, #931; the saved views of the datatable, #853). The
+branch was rebased on `origin/main` `9ef7ce59f`; its twenty commits were renamed:
+
+| Before | After | The subject begins |
+|---|---|---|
+| `975ac529a` | `c9a2e74d9` | docs(specs): SPEC-909 and RECORD-909 — the GitHub console ov |
+| `3413a6aad` | `9d5de3a17` | feat(comint): a console of a program run by line, and the co |
+| `e48eb6a42` | `60bbdc523` | test(comint): the rows of the GitHub console over gh, and th |
+| `2b5b4e66c` | `7b37746e5` | docs(tmax): the GitHub console in the manual, and the entry  |
+| `ab3cf0ae7` | `254046eba` | docs(specs): SPEC-909 — C-7 and C-9 say what the rows added  |
+| `869c8dddd` | `b90dd3064` | test(comint): the rows the list of the mutants asks for (the |
+| `c9d7926ff` | `1dc345886` | test(comint): two rows the list of the mutants asks for (bla |
+| `6852d32e9` | `671500ddf` | docs(specs): RECORD-909 — the rows seen red on main (42 rows |
+| `2fc226a53` | `c25e7afe0` | docs(specs): SPEC-909 — the census says the counts after the |
+| `ee19c0f1c` | `1570ab027` | docs(specs): RECORD-909 — the measures of the runs of round  |
+| `a671424fe` | `702f40310` | test(comint): the rows the fix of round 1 asks for, by class |
+| `233f1bc04` | `5ec696b86` | docs(tmax): the entry of comint-console and the section of t |
+| `a246b783b` | `92f24826a` | docs(specs): SPEC-909 — after round 1: six criteria say what |
+| `2ac3231ca` | `ea463d6db` | docs(specs): RECORD-909 — round 1 (grade 8 at 05:33, glm-5.4 |
+| `64eaa43fc` | `0b66a48e8` | docs(specs): RECORD-909 — M-21: what the runs of round 2 sho |
+| `f8dbf36ab` | `097b71d01` | fix(comint): a command of a console that cannot be started i |
+| `2209cdc5a` | `3e99f1d40` | test(comint): the row of the folder of a console that is gon |
+| `978d81848` | `4153d7a35` | docs(tmax): the manual and the reference say what was measur |
+| `2fd2cd982` | `c3c7a2024` | docs(specs): RECORD-909 — round 2 (grade 9 at 07:00, glm-5.4 |
+| `dc7080f3d` | `9bdf7c19d` | docs(specs): RECORD-909 — the section of round 2 stands befo |
+
+- The delta of main shares NO file of code with the piece: `src/tlisp/core/commands/execute-extended-command.tlisp`,
+  `src/tlisp/core/commands/markdown/datatable.tlisp`, `src/tlisp/core/completion/at-point.tlisp`,
+  `src/tlisp/stdlib.ts` (`comm -12` of the two lists of files: six files in both, none under `src/`). Six files were
+  in both: the two manuals with their two built Info files, and the two readers that count the callables.
+- The two readers were resolved FROM MAIN'S OWN TEXT (`GRADE/909/resolve-rebase-1.ts`: the file read by `git show
+  origin/main:<file>`, the names of the piece added after those main holds) and proved afterwards: `git diff origin/main
+  -- <file>` holds the hunks of the piece alone (the block of `OF_909`; `COMMANDS_OF_909` at the end of the line of the
+  commands and `OF_909` at the end of the line of the callables; two numbers in the titles of S-3 and S-4; one number
+  and its comment in `tlisp-repl-393`). Main's two readers said 310 commands and 1846 callables (the title of its S-3
+  still said 1838); with the piece: 311 and 1849.
+- The two built Info files were taken from main in the three commits that carry the manuals and built again from the
+  merged sources (`make -B info`); at the head a build changes nothing.
+- The content check over the commits of the rebase (`bun scripts/git-hooks/check-content.ts --from origin/main --to
+  HEAD`): exit 0 (`git rebase --continue` runs no hook).
+- The kit reads the new base: `GRADE/909/lib.ts` (`MAIN`), `red-on-main.ts`; the table of the rows seen red is made
+  again at `9ef7ce59f` for the rows as they land.
+- The table of the rows seen red was made AGAIN at `9ef7ce59f` for the rows as they land (`p909-red-on-main-8`, head `9bdf7c19d`: 49 rows, 45 red on main and green on the head, 4 green on main by design).
+- The runs on the rebased head `9bdf7c19d` (`round-end1-*.log`, 09:45:07 to 10:27:33): the two files of the piece green (44 and 5 pass); `END GREEN: 19 of 19 files exit 0` in the first list of readers (`round-end1-readers-a.log`: the two that count the callables say 311 and 1849); `END RED: 13 of 19 files exit 0` in the second (`round-end1-readers-b.log`), under a load of 50 to 93 while another tab held the lock. Its six files are red each by a BOUND: `t1`, `t2` and `t3-major-modes` and one row of `completion-at-point-807` by the bound of five seconds; `comint-prompt-client-908` by its row of the prompt of M-x (the name never reached the prompt under the load); `fixed-lines-393` by the bound of ten minutes. None is called the piece's or main's before it runs ALONE: they are the first step of the take of the end (`GRADE/909/under-lock-end.sh`), and a file red alone on the branch runs on a disposable copy of main. The three typechecks: typecheck:src at exit 0 at 10:22:05; typecheck:test at exit 0 at 10:24:14; typecheck at exit 0 at 10:27:33.
 
 ## Evidence (written once, at the end)
 
