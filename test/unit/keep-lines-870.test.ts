@@ -404,7 +404,8 @@ describe("C-6: the range with a selection of the visual state", () => {
     await ed.handleKey("j");
     ev(ed, '(editor-set-mode "normal")'); // a selection that stays behind, as when another key leaves the state
     expect([ev(ed, "(editor-mode)"), ev(ed, "(visual-get-selection)")]).toEqual(["normal", [1, 0, 2, 0, "line"]]); // the witness: a selection stands outside its state
-    expect([ev(ed, `(how-many ${q("alpha")})`), ev(ed, "(editor-status)")]).toEqual([1, '1 match for "alpha"']); // the third line alone, from the cursor
+    // the cursor is on the third line (V j): alpha gives 1 in the region as from the cursor; gamma gives 0 in the region and 1 from the cursor
+    expect([ev(ed, `(how-many ${q("alpha")})`), ev(ed, `(how-many ${q("gamma")})`), ev(ed, "(editor-status)")]).toEqual([1, 1, '1 match for "gamma"']);
   });
 
   test("C-6 called from T-Lisp while a selection stands: the region alone, and how-many changes nothing", async () => {
