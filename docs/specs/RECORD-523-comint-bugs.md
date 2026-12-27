@@ -15,12 +15,23 @@ never a sha: the commits of a fix are named, by sha and subject, in the section 
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| (none before round 1) | | | | | |
+| F-1 | 1 | C-4 | MAJOR | **F-1 — C-4 — MAJOR — `src/editor/api/comint-ops.ts` (`comint-send`), `src/tlisp/core/commands/comint.tlisp` (`comint-send-line`).** After the end of the input, `Enter` on `late` is not written, but `comint-send` still kept it in the history (`pushHistory` did not read `written`); the row pressed `M-p` while `late` stood on the input line and could not tell. MEMBER-1 of the coach: the second block of examples of the entry of `comint-send` pinned the same class for a program that has ended. | fixed after round 1 |
+| F-2 | 1 | none | MINOR | **F-2 — none — MINOR — `test/unit/comint-repl-523.test.ts`.** A stray `undefined` stood in the row of the reference where a sentence of comment had been. | fixed after round 1 |
+| F-3 | 1 | none | MINOR | **F-3 — none — MINOR — `src/editor/api/comint-ops.ts`.** The comment on the third argument of `comint-send` still spoke of the byte `comint-eof` sends. | fixed after round 1 |
+| F-4 | 1 | none | MINOR | **F-4 — none — MINOR — `test/unit/comint-prompt-908.test.ts`.** The title of a row of #908 said that `comint-eof` sends a byte: false on the head. | fixed after round 1 |
+| F-5 | 1 | C-8 | MINOR | **F-5 — C-8 — MINOR — `docs/tmax/tlisp.texinfo`.** The line of the entry of `comint-send-eof` that showed that nothing more can be written carried no answer, and the row forbade it one. | fixed after round 1 |
+| F-6 | 1 | C-6 | MINOR | **F-6 — C-6 — MINOR — `test/unit/comint-repl-523.test.ts` (the row).** The guard row of `C-d` in the normal state read that nothing was sent, not that the cursor moves. | fixed after round 1 |
+| F-7 | 1 | C-10 (a line of the record) | MINOR | **F-7 — C-10 (a line of the record) — MINOR — `docs/specs/RECORD-523-comint-bugs.md`, M-14.** It said that `089579a58` changed no file of code: it changed the file of rows of the editor of the process, the reference and its Info file. MEMBER-2 of the coach: M-18 named "the rows of piece 5" as those of this row; they are the rows of the describe block `piece 5, the last names of the editor API` of the reader of #469. | fixed after round 1 |
 
 ## Measured before round 1 (piece 1)
 
 On main `fe512888b` (the head of the branch before its first commit; `src/` is main's: the only files not tracked are
 the order, `GRADE/` and the list of the private folders), on 2026-12-27. The tree of the editor is main's.
+
+**Corrections of lines of the measures, after round 1 (a correction is a new line; the row is not changed).**
+
+- **M-14** (finding 7 of round 1): the commit `089579a58` changed no file of CODE under `src/`, and it changed three files: `test/unit/comint-repl-523.test.ts` (which `typecheck:test` reads), `docs/tmax/tlisp.texinfo` and `docs/tmax/tlisp.info`. The first two typechecks began at `a91ddc661`, nine seconds before that commit; the third (`typecheck`, at `089579a58`) runs `typecheck:test` again inside it, and the typechecks ran again after the fix of round 1 (the section of the round).
+- **M-18** (MEMBER-2 of the coach of round 1): "the rows of piece 5" are the two rows of the describe block `piece 5, the last names of the editor API` of the reader of #469 (`test/unit/tlisp-reference-469.test.ts`), not a piece of this row. The entry they read, `comint-send`, is piece 1.
 
 **In the editor of the process**, by the probe `GRADE/523/probe-main.test.ts` (not committed) through `GRADE/523/one.ts`:
 a private HOME, a private socket and a private temp folder, typed by the runner. Node is v24.13.1 and Python 3.13.7.
@@ -69,6 +80,17 @@ In `p523-probe-main-1.log` three rows are red and none of main: M-5 (the folder 
 M-7 (a form of JavaScript given to T-Lisp) and M-8 (the two streams read to their end BEFORE the end of the input:
 the reader waited on a REPL that never ends, and the row ended by its bound of 60 s). They are mended in the probe
 (`GRADE/523/fix-probe-1.ts`) and the second run is the one the table reads.
+
+## Piece 1 — Round 1 — 2026-12-28 (the verdict at 01:05:07)
+
+- **Head:** `f6d4b41fa`, `docs(specs): RECORD-523 — the rows seen red on main as they land (piece 1: 20 rows, 18 red …)`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1: MET; C-2: MET; C-3: MET; C-4: NOT MET (finding 1); C-5: MET; C-6: MET (finding 6 MINOR, on the row); C-7: MET; C-8: MET (finding 5 MINOR); C-9: MET (record); C-10: MET (finding 7, a line of the record); C-11: `(record)`; `GRADE: 7/10`. Its whole answer is `GRADE/523/p1-round-1/grade.md`.
+- **Coach:** 9 lines (seven findings and two members), in `GRADE/523/p1-round-1/COACH.md`; each read against the code before the fix. The lines are the rows F-1 to F-7 of the table above. **Where the tab does otherwise than a line asks, and why:** the line of F-5 asks that `; => nil` be written on the line of the entry of `comint-send-eof` and that the row count it apart; the reader of the reference (`test/unit/tlisp-reference-469.test.ts`, its row "each line with an expectation yields what is written, invokes the function of its entry or inspects an outcome": M-18) refuses a CHECKED line that calls a name that is neither the name of its entry nor a reader, and `comint-send` is neither. So the answer is shown in the entry of `comint-send` (its fourth block of examples: the call of `comint-send-eof` sets the block up and carries no answer, the line of `comint-send` carries `nil`, and `comint-history-prev` shows that nothing was kept), and the row requires that line.
+- **Classes:** two, and one of them against a criterion.
+  1. A text that did not reach the program is kept in the history (F-1; MEMBER-1): the primitive pushed every text but those given with `t`, written or not — on main for a program that has ended (documented and pinned by the second block of examples of the entry), on the head of the round for a closed input too.
+  2. What says what the code did BEFORE the piece (F-2 to F-6): a stray statement, a comment, the title of a row of #908, an example without its answer, a guard row that read less than its title.
+- **Fix:** `e716a5ebf`, `docs(specs): SPEC-523 — C-4 says the rule of the history …` (the criterion and Q-11), and `730aed129`, `fix-repl: the primitive comint-send keeps one rule for the history …` (the primitive, the reference, the rows). By class: (1) ONE rule in the primitive `comint-send`: a text that reached the program is kept as an input, a text that did not is not (a buffer that is not of comint, a program that has ended, an input whose end was sent): the criterion C-4 and the spec say so now (Q-11, built on its recommended option; a commit of the spec of its own), the entry of `comint-send` and its second block of examples say it, and the rows read the history by its door (`(comint-history-prev)`): the rows of C-4 were seen RED on the head of the round before the fix (`logs/p1-round-2-red-before-fix.log`: the primitive, `two` where `one` was waited for; `logs/p1-round-2-red-before-fix-2.log`: the command, `late`). (2) The stray line, the comment, the title and the example are mended; the guard row of `C-d` in the normal state reads that the cursor moves over forty lines. With the fix: comint-repl-523.test.ts 17 pass; comint-prompt-908.test.ts 41 pass; comint-prompt-client-908.test.ts 10 pass; tlisp-reference-469.test.ts 30 pass; comint-empty-line-948.test.ts 13 pass; gh-console-909.test.ts 44 pass; run-commands-500.test.ts 18 pass; command-docstrings-429.test.ts 23 pass; comint-mode.test.ts 7 pass; manual-keys-470.test.ts 6 pass; manual-mode-keys-470.test.ts 6 pass (`logs/p1-round-2-rows-H07.log`: on the committed head `730aed129`, begun at 02:07:41, under a load of 9, after a wait for a calm machine — the first run of these files with the fix, `logs/p1-round-2-rows.log`, was made under a load of 80 and had `run-commands-500` 10 pass 8 fail and the real client 8 pass 2 fail, red by their own bounds). The three typechecks on that head: typecheck:src exit 0 (from 02:06:18); typecheck:test exit 0 (from 02:06:27); typecheck exit 0 (from 02:06:57) (`logs/p1-round-2-typecheck-*.log`).
+- **Tokens (bytes / 4):** prompt 13589, spec 5690, verdict 1027, coach 1471.
 
 ## The rows seen red on main (piece 1)
 
