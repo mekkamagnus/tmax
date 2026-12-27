@@ -73,6 +73,96 @@ at 14:04: every time below is a time under that load, not a measure of a cost.
 - **M-6 — the roots of the probes**: `/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T/p888-AUapns`,
   `p888-GNIcoo` and `p888-j4L95e`, removed each by its literal name after it was read.
 
-## The build
+- **M-7 — the end of a turn on the real pi, with a LOCAL STAND-IN for the model** (`GRADE/888/probes/pi888-turn.test.ts`,
+  its log `GRADE/888/logs/probe-turn-1.log`, 14:45:56 to 14:46:17; NOT under the lock, the load about 6 to 8: the
+  ORDER of the events is the fact here, not a cost). No token, no credential, nothing leaves the machine: the model
+  is a server of the probe on 127.0.0.1 that answers the Chat Completions of OpenAI with one word; pi reads it from
+  the `models.json` of its private folder of configuration (provider `standin`, `--model standin/one`). The real pi in
+  a terminal of a private daemon of the probe, the extension where the installer puts it. The prompt was typed in the
+  terminal of pi: the stand-in was asked ONE time (`POST /v1/chat/completions`, `stream=true`, 5,918 bytes); the fact of
+  the terminal read `working` by `working_literal` at +537 ms; the report `stop` was first read on the daemon at +730 ms,
+  191 ms old against `output-ago` 184 ms: **pi drew its screen again within about 7 ms of its own report**, and the
+  sample read `idle` by the fallback of the screen rules. No sample read `done` by `report:stop` — as on Codex (27 to
+  37 ms, RECORD-811 M-29), where on Claude Code the report stands for 0.7 to 1.7 s. The session of the two reports
+  (the start and the end) is the same: `01a2b63f-d12e-7d51-b108-fc01f12017d8`.
+- **M-8 — pi is NOT on the PATH of the tab** (14:38): `command -v pi` answers nothing (exit 1); the PATH of the tab
+  names `/Users/mekael/.nvm/versions/node/v18.13.0/bin`, and pi lives under v24.13.1 — which is the default of nvm
+  (`~/.nvm/alias/default`): a shell that sourced nvm has pi on its PATH. So the first red of the row of the real pi was
+  a SKIP, and a real `exec-lookup` in a daemon started from this PATH says that pi is not installed. The row looks on
+  the PATH of the run, then among the versions of nvm under the HOME of the run (the names of its files alone); the
+  installer of that row runs in the editor of the process, with the lookup doubled.
+- **M-9 — Ctrl+D typed through `shell-send` did not end pi in a terminal of the daemon** (read twice: the turn of M-7
+  — "pi is STILL RUNNING" ten seconds after the key; the row of the real pi, `GRADE/888/logs/build-7.log`: "it was
+  ended by SIGTERM to its pid"), where in a pseudo-terminal of its own pi ends by Ctrl+D in about 550 ms (M-1, M-2).
+  A probe to tell whether the key reaches a program of the daemon at all was written and gave no answer (its own
+  faults). The cause is NOT found; for the lead. The row ends pi by the number the run owns (SIGTERM to its pid, its
+  start time read again), as the order asks.
+- **M-10 — a file named `tmax-…` is ignored by the tree** (14:43): the rule `tmax-*` of `.gitignore` (line 25, meant
+  for built binaries) ignores `hooks/tmax-agent-report.ts`. `git add` left it out, staged the three other files of the
+  commit and answered 1: the commit chained after it by `&&` was not made, and the next commit took the three in. Read
+  in `git show --stat` a minute later. Nothing was pushed: the three commits were undone softly and made again. The
+  extension in the tree is `hooks/pi-agent-report.ts`, as the script is `hooks/agent-report.sh`; installed, it is
+  `tmax-agent-report.ts`, as the script is `tmax-agent-report.sh`.
+- **M-11 — the neighbours, each ALONE under the lock** (`GRADE/888/kit/neighbours.sh`, the logs
+  `GRADE/888/kit/logs/nb-1-a.log` to `nb-1-d.log`, the chain `nb-1-chain.log`; under the lock from 14:49:52 to
+  15:15:57, the load 7.18 at the start and 11.5 at the end; the environment of the account inherited, a private HOME,
+  TMPDIR and socket by `one-here.ts`): **28 of 30 files exit 0** — `agent-hooks-811d` 40 of 0, `agent-list-811c` 21 of 0,
+  `agent-state-manifest-811b` 39 of 0, `command-docstrings-429` 23 of 0, `tlisp-repl-393` 25 of 0,
+  `editor-api-registry` 12 of 0, `chore44-baseline-inventory` 7 of 0, `special-forms-428` 19 of 0,
+  `description-rules-447` 15 of 0, `daemon-call-guard` 29 of 0, `daemon-call-guard-live` 25 of 0, `vectors-reader-440`
+  25 of 0, `buffer-append` 11 of 0, `io-encode` 10 of 0, `capture-tab-bar-411` 14 of 0, `editor-api-context` 12 of 0,
+  `mode-leader-canary` 13 of 0, `observability` 12 of 0, `run-commands-500` 18 of 0, `save-changed-file-624` 12 of 0,
+  `server-daemon` 3 of 0, `server-sweep` 18 of 0, `ts-commands-839` 19 of 0, `wiki-link-follow-create` 27 of 0,
+  `adw-flow` 122 of 0 (709 s), `daemon-call-guard-505-live` 9 of 0, `teval-error-output` 1 of 0,
+  `tlisp-reference-469` 30 of 0 (446 s). Two were red:
+  - **`daemon-call-guard-scripts`, 10 pass 1 fail — the piece's, and fixed**: a pin of the number of the files of the
+    table with the three settings (`toBe(13)`) that the search of the counts had not found. It says 14 now; alone
+    again (`GRADE/888/logs/nb-scripts-2.log`): **11 pass, 0 fail**.
+  - **`binary-info-332`, 0 pass 1 fail — NOT the piece's**: the file builds the binary with the `bun` of the PATH, which
+    is **1.3.9** in the shell of this tab (`/usr/local/bin/bun`), and the build fails with `ModuleNotFound resolving
+    "./src/tlisp/core"`. **The same file on a DISPOSABLE COPY of main `05664b52d`, the same way, is red with the same
+    error** (`GRADE/888/kit/logs/nb-main-332.log`: 0 pass, 1 fail). With the 1.4.5 of the order first on the PATH, on
+    the branch: **3 pass, 0 fail** (`GRADE/888/logs/nb-332-bun145.log`) — the binary builds with the new asset.
+- **M-12 — the row of the real pi under a private HOME is SKIPPED** (`nb-1-c.log`, `nb-1-d.log`): the runner gives the
+  run a private HOME, so no `.nvm` is found under it and no `pi` is on the PATH: the row prints its reason
+  (`C-4 the real pi: SKIPPED on this machine — no pi is on the PATH of the run`) and the file answers **20 pass, 0
+  fail, 1 skip** (19.7 s; 19.9 s under a temp folder as long as the one of the wrapper of the suite). It runs where the
+  HOME of the run is the HOME of the account — alone, by hand (`build-5.log` to `build-8.log`: 21, then 24 pass) — and
+  is skipped in the suite. A skip is never a pass; it is said, not hidden (Q-7 of the spec).
+- **M-13 — RED on main** (`GRADE/888/kit/logs/red-on-main-1.log`, by `one-on-tree.ts`): the file of the piece copied
+  alone into a disposable copy of main `05664b52d` (made by `git archive`): **0 pass, 1 fail** at its first line —
+  `Cannot find module '../../hooks/pi-agent-report.ts'`: the extension is not there.
 
-To be written as the piece is built.
+## The build (2026-12-27, 14:20 to 15:25)
+
+- **RED first, by stages** (`GRADE/888/logs/`): `red-stage1c.log` — the rows against a SKELETON of the extension (its
+  three constants, a factory that does nothing, a lookup that answers nothing) and the installer, the primitive and
+  the manuals of main: **0 pass, 20 fail, 1 skip** (the row of the real pi: skipped, M-8), each by its defect (no
+  handler to call; nothing under `~/.pi`; `(tmax-agent-hook-path "pi")` refused by its count of arguments; the asset
+  not in the build line; the sentences not in the entries). Three runs before it (`red-stage1.log`, `-1b.log`) were
+  faults of the ROW: a template literal never closed on line 277, a quote and a parenthesis slipped on line 495 — the
+  first symptom far from both. M-13 is the red on the tree of main.
+- **Builds, each read in what it received** (`build-1.log` to `build-8.log`): 12 pass 9 fail → 14 of 7 → 16 of 5 → 20
+  of 1 → **21 pass, 0 fail** (`build-5.log`, 41.5 s) → the same after the extension took its name of the tree
+  (`build-6.log`, 38.6 s) → **24 pass, 0 fail** with the three rows the list of mutants asked for (`build-7.log`,
+  46.5 s; `build-8.log`, 26.1 s). More rows were wrong than the code was: a stand-in that counted its last empty line;
+  a lookup compared with a realpath; two readers that wrapped JSON in the converter of the values of T-Lisp; two
+  `sort()` compared on a copy; an expected list typed out of its order; a file written without its executable bit;
+  a wrapper's stdin that kept two payloads on one line; a `.info` quoted the way makeinfo does; the row of the real pi
+  that never left the view of the terminal before it opened the file (the row of piece 2 calls `shell-exit` first) —
+  its failure printed the screen of the real pi through the real client, `[Extensions] tmax-agent-report.ts` among
+  its lines: **pi had loaded the extension of tmax** before the row was green.
+- **Two slips of typing in the extension**, caught by the typecheck: the type of a child started with a pipe for stdin
+  alone, and a session id that may be absent in a payload of strings. **Two faults of the PROBES**: a log read before
+  its file was there (the pi of that run was ended by the runner); a handler called without the two variables of a
+  terminal in the environment of the probe (the measure of the cost: taken again under the lock).
+- **The three typechecks** (`GRADE/888/logs/typecheck-*-2.log`, `-3.log`): `typecheck:src`, `typecheck:test` and
+  `typecheck` exit 0.
+- **The commits** (oldest first; the branch was pushed after them): `b3563d50a` docs(specs): SPEC-888 and its record —
+  planned; `93772da4b` feat(agents): the extension, the installer, the optional argument of the hook path, the asset;
+  `6f3f7a82b` test(agents): the rows and the table of the doors; `aba2bc1cf` docs(specs): the census of SPEC-502;
+  `eac8a2c14` docs: the reference, the manual, their `.info` and the rule of the client; `eff6eb97d` test(agents): the
+  three rows, the end by the pid, the pin. The four after the first were made TWICE (M-10): the first set was undone
+  before any push.
+- **The manuals** were built again from their sources (`make info` in `docs/tmax`, makeinfo 7.3): the paragraph of the
+  manual moved the positions of its tag table; the two entries of the reference grew.

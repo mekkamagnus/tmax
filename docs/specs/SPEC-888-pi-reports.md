@@ -1,6 +1,6 @@
 # SPEC-888 — pi reports itself to the editor: a TypeScript extension, installed by the same door as the hooks (#888)
 
-Status: planned (2026-12-27, 14:13) — branch `issue-888`, from main `05664b52d`
+Status: in grading, branch `issue-888` (2026-12-27, 15:25) — built on main `05664b52d`: the file of the piece 24 pass, 0 fail (the real pi in a terminal of tmax through the real client; the three typechecks at exit 0; 28 of 30 neighbours green under the lock, the two red read in RECORD-888 M-11); round 1 is next
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-888-pi-reports.md` beside this file. This file changes only when the goal, a
@@ -14,7 +14,7 @@ session and at the end of a turn it writes the session id and the lifecycle even
 tmax, and the engine answers from that report while it is the newest signal of its terminal. pi has no hooks
 in its settings: the two points are events of a TypeScript extension that pi loads from its folder of
 configuration. So the piece is a third mechanism of the same hook: ONE extension in the tree
-(`hooks/tmax-agent-report.ts`), written by `agent-hooks-install` under `~/.pi/agent/extensions/` — the same
+(`hooks/pi-agent-report.ts`), written by `agent-hooks-install` under `~/.pi/agent/extensions/` — the same
 door as the hook script, under the trust of the user — beside the extensions that are there, which are never
 touched. Its report has the keys the report of a hook has (`session_id`, `hook_event_name`: `SessionStart`
 at the start, `Stop` at the end of a turn), so the daemon, the service of the reports and the engine read it
@@ -37,7 +37,7 @@ it is asked for pi. Measured on the real pi in a terminal of tmax, with no promp
 
 ## Design
 
-- **The extension**: `hooks/tmax-agent-report.ts` in the tree — a module pi loads as it is (its factory
+- **The extension**: `hooks/pi-agent-report.ts` in the tree — a module pi loads as it is (its factory
   exports nothing else). It subscribes to the two points of the API of pi, `session_start` and `agent_settled`
   (the end of a turn as herdr's integration of pi reads it), and reports through the door the hook script
   uses: the client of tmax found by name on the PATH (`tmaxclient`, else the launcher `tmax`), called with
@@ -50,7 +50,7 @@ it is asked for pi. Measured on the real pi in a terminal of tmax, with no promp
   report is in the store before pi goes on (Q-6 of piece 3, built on (a)).
 - **The place of the extension**: the seam of the hook script. `(tmax-agent-hook-path)` answers the script, as
   today; `(tmax-agent-hook-path "pi")` answers the extension — in the tree when tmax runs from its sources,
-  beside the cache of the binary at `~/.cache/tmax/tmax-agent-report.ts` when tmax runs compiled (an asset of
+  beside the cache of the binary at `~/.cache/tmax/pi-agent-report.ts` when tmax runs compiled (an asset of
   the binary, written again when the binary carries another text). No new callable.
 - **The installer** (`src/tlisp/core/agents/hooks.tlisp`): after claude and codex, pi — when `pi` is on the
   PATH (`exec-lookup`: a program that is not installed gets no folder in the HOME). The folder
@@ -84,9 +84,9 @@ it is asked for pi. Measured on the real pi in a terminal of tmax, with no promp
 | Class | Count | Where the list comes from |
 |---|---|---|
 | Agents wired by the installer | 3 (`claude`, `codex` by a hook script and a hooks array; `pi` by an extension) | `agent-hooks-install` in `hooks.tlisp` |
-| Lifecycle points of pi consumed | 2: `session_start` → `SessionStart`, `agent_settled` → `Stop` | `EVENTS` in `hooks/tmax-agent-report.ts`; `docs/extensions.md` of pi 0.82.1 |
+| Lifecycle points of pi consumed | 2: `session_start` → `SessionStart`, `agent_settled` → `Stop` | `EVENTS` in `hooks/pi-agent-report.ts`; `docs/extensions.md` of pi 0.82.1 |
 | New callables | NONE. `agent-hooks-install` and `tmax-agent-hook-path` change (the second takes an optional agent) | `rg -n 'api.set\|ops.set\|defun' hooks.tlisp, tlisp-api.ts` |
-| Files the piece touches | `hooks/tmax-agent-report.ts` (new), `package.json` (the asset), `src/editor/tlisp-api.ts` (the optional argument), `src/tlisp/core/agents/hooks.tlisp`, `docs/tmax/tlisp.texinfo` + `tmax.texinfo` (+ their `.info`), `rules/daemon-client.md`, `test/unit/pi-reports-888.test.ts` (new), the table of the tests that start a door (`daemon-call-guard-scripts`, its census and its count) | the design above |
+| Files the piece touches | `hooks/pi-agent-report.ts` (new), `package.json` (the asset), `src/editor/tlisp-api.ts` (the optional argument), `src/tlisp/core/agents/hooks.tlisp`, `docs/tmax/tlisp.texinfo` + `tmax.texinfo` (+ their `.info`), `rules/daemon-client.md`, `test/unit/pi-reports-888.test.ts` (new), the table of the tests that start a door (`daemon-call-guard-scripts`, its census and its count) | the design above |
 | Neighbours of the seams | `agent-hooks-811d` (the installer and the entries of the reference it reads), `agent-list-811c`, `agent-state-manifest-811b` (the folder of the agents holds `hooks.tlisp` as CODE), `command-docstrings-429`, `tlisp-repl-393`, `editor-api-registry`, `chore44-baseline-inventory`, `special-forms-428`, `description-rules-447`, `tlisp-reference-469`, `daemon-call-guard-scripts`, the census of SPEC-502, the readers of `package.json` and of `src/editor/tlisp-api.ts` | `rg -l 'agent-hooks\|tmax-agent-hook-path\|bin/tmaxclient\|build:tmax\|tlisp-api.ts' test/unit` |
 
 ## Open (proposals, until the user decides)
@@ -118,8 +118,14 @@ it is asked for pi. Measured on the real pi in a terminal of tmax, with no promp
   pi is not installed); (b) install whatever is on the PATH, as for claude and codex. Recommended: (a) — an
   extension is code pi runs at every start, and a program that is not installed leaves no folder in a HOME.
   State: open — built on (a).
-- **Q-7** The row of the real pi needs the program: where pi is not on the PATH the row is skipped and says
-  so; it is never a pass. Recommended: leave. State: open.
+- **Q-7 (asks)** The row of the real pi needs the program. pi is on the PATH of a shell that sourced nvm and
+  not on the PATH of the shell of a tab (RECORD-888, M-8). (a) The row looks on the PATH of the run, then among
+  the versions of nvm under the HOME of the run — the NAMES of its files alone — and, where neither names one, it is
+  skipped and prints its reason; under the private HOME of the wrapper of the suite no `.nvm` is found, so there the
+  row is SKIPPED and runs alone only (M-12); (b) a variable of the environment names the pi of the machine;
+  (c) the row reads the home of the ACCOUNT (as the guard of the daemon does) and runs in the suite too. Recommended:
+  (a) — a skip is never a pass and is printed; (c) would start the real pi in every full suite. State: open — built
+  on (a).
 - **Q-8** The two other agents of the installer are installed whether they are on the PATH or not (as piece 3
   built it); pi alone is looked up (Q-6). Recommended: leave — changing the two others is another piece.
   State: open.
@@ -139,6 +145,16 @@ it is asked for pi. Measured on the real pi in a terminal of tmax, with no promp
   skipping download.`, `ripgrep not found. …`): a terminal of tmax that runs pi with the variable holds them
   above its screen. For the lead: whether pi without the variable downloads the two programs, and where to,
   was not measured (the row never runs pi without it).
+- **Ctrl+D typed through `shell-send` did not end pi in a terminal of the daemon** (read twice, RECORD-888 M-9),
+  where it ends pi in a pseudo-terminal of its own. The cause is not found. For the lead.
+- **`binary-info-332` is red with the `bun` 1.3.9 of the PATH of a tab**, on main as on the branch
+  (`ModuleNotFound resolving "./src/tlisp/core"`); green with the 1.4.5 of the orders (RECORD-888 M-11). For the
+  lead.
+- **The rule `tmax-*` of `.gitignore` ignores any file named `tmax-…`** (RECORD-888 M-10): a file of the tree can
+  never take the name an installed file has here. For the lead: a negation for `hooks/`, or a narrower rule.
+- **The end of a turn of pi is never seen `done`**: pi draws its screen again within a few milliseconds of its own
+  report (RECORD-888 M-7), as Codex does; it is the case Q-1 of piece 3 put to the user (the report against the
+  screen).
 
 ## Where the rest is
 
