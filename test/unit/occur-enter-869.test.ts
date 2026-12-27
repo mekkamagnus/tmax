@@ -9,10 +9,10 @@
  * alone (`occur-ensure-keymap` in src/tlisp/core/commands/occur.tlisp), as in the buffers of
  * grep and dired: it is bound in the normal state alone, and in no other buffer.
  *
- * Eleven of the fifteen rows were seen RED on main `47bc8fb1a`, where the fix is not (the record of
- * the spec names them). Four rows are green there too: the guards of the other states of the editor
- * (the insert state, the visual state), and two that pin what the manual says of a key of a keymap
- * (another buffer's keymap is asked for its own buffer; a listing with no source buffer recorded).
+ * Twelve of the fifteen rows were seen RED on main `47bc8fb1a`, where the fix is not (the record of
+ * the spec names them). Three rows are green there too: the guards of the other states of the editor
+ * (the insert state, the visual state), and the row that pins what the manual says of the keymap of
+ * another buffer (that keymap is asked for its own buffer).
  */
 
 import { describe, expect, test } from "bun:test";
