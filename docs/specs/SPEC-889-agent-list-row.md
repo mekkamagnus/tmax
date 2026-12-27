@@ -43,7 +43,7 @@ its setup (it is started through the observer before the TUI client is attached)
 
 | ID | Criterion | Evidence |
 |---|---|---|
-| C-1 | The cause is named with its measure: on the sources of main the length of the temp folder ALONE decides the row — green under 39 bytes, red from 40 to 51, green from 52 — and the mechanism is read in the code and on the screen (a terminal of 80 cells; the command typed by its absolute path; the cut inside `bin/claude 60`). | RECORD, M-1 to M-3; `GRADE/889/logs/` |
+| C-1 | The cause is named with its measure: on the sources of main the length of the temp folder ALONE decides the row on the sources of main — green under 39 bytes, red from 40 to 51, green from 52 to 79 (from 80 the row of the agent is red: C-5) — and the mechanism is read in the code and on the screen (a terminal of 80 cells; the command typed by its absolute path; the cut inside `bin/claude 60`). | RECORD, M-1 to M-3; `GRADE/889/logs/` |
 | C-2 | Every difference the issue names is measured and excluded, or named: the tree (a copy by `git archive` against the worktree), the untracked files of the worktree, a folder of a former run, a state left by another test, the private HOME; and the load. | RECORD, M-4 to M-8 |
 | C-3 | The row is green on the band that was red and on both sides of it — 39, 40, 48, 51 and 52 bytes, each run alone in the worktree — and it was SEEN red on the sources before the fix at 40, 48 and 51. | RECORD, M-3 and M-11 |
 | C-4 | The row keeps what it proves: no assertion is removed or loosened; the two texts it asks of the view (`bin/claude 60`, `sh-3.2$`) are the same before and after. | the diff of the piece |
