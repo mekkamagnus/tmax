@@ -47,7 +47,9 @@ lines of its log name the head and prove the tree (the `occur.tlisp` of the copy
 | M-15 | The Info file after the fix of round 1, the build of its manual (C-7) | `makeinfo --no-split` under its own name in `GRADE/869/info-build/by-name-6/` (06:06), then `cmp` with `docs/tmax/tmax.info` | identical, byte for byte | `GRADE/869/info-build/by-name-6/` | — |
 | M-16 | A CORRECTION of two rows above (the coach of round 1, MEMBER-2 and MEMBER-3) | the probe run again with its log kept; the folder of the builds read | (1) M-4 named `by-name/tmax.info` (05:11) as the build compared byte for byte: that file was the build of the FIRST text of the tab; the build that was identical to the `.info` committed at `ede0dc9d1` is `by-name-2/tmax.info` (05:15); the build of the head is `by-name-6/` (M-15). (2) M-6 had no log: the probe `probe-mx-fikra.test.ts` now holds its two lines and was run again — `(occur)` → `lambda expects 1-1 arguments, got 0`; `(occur "")` → nil and the status line `occur: no pattern given` | `probes-2.log` | — |
 
-## Round 1 — 2026-12-27
+## The rounds
+
+### Round 1 — 2026-12-27
 
 - **Head:** `a79a5bee9`, "docs(specs): the record of the key Enter in the occur list — the runs alone under the lock before round 1 (the real client 30 of 30, the walk 9 of 9, the time of a row at its bound); the spec — one line out of the piece". **Grader:** glm-5.4[1m].
 - **Verdict:** C-1 MET; C-2 MET; C-3 MET; C-4 MET; C-5 MET; C-6 MET; C-7 MET (one finding MINOR); C-8 MET; C-9 NOT MET (findings 1 and 2). `GRADE: 8/10`.
