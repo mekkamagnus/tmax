@@ -6787,17 +6787,18 @@ is read with ‘comint-buffer-p’.
      give ‘t’ when the text was written.  It is not written, and the
      answer is ‘nil’, for a program that has ended, for a buffer that is
      not a comint buffer or whose name is misspelled, and for a program
-     whose input ‘comint-send-eof’ closed.  What is given is kept as an
-     input of that buffer as it stood, without the line break that ends
-     it and with its blanks, whether or not it was written: it is kept
-     also for a program that has ended; for a buffer that never was a
-     comint buffer nothing is kept.  With NOT-AN-INPUT ‘t’ nothing is
-     kept: the empty line that ‘comint-send-input’ sends on an empty
-     input line is not an input either.  The inputs kept are read with
-     ‘comint-history-prev’ and ‘comint-history-next’.  What the program
-     writes back goes into its buffer when it writes it.  To a console
-     the words of DATA are the arguments of one command, which runs
-     then, after the command before it if one runs.
+     whose input ‘comint-send-eof’ closed.  What reached the program is
+     kept as an input of that buffer as it stood, without the line break
+     that ends it and with its blanks.  One rule: a text that did not
+     reach the program is not kept, for a program that has ended and for
+     a closed input as for a buffer that is not a comint buffer.  With
+     NOT-AN-INPUT ‘t’ nothing is kept: the empty line that
+     ‘comint-send-input’ sends on an empty input line is not an input
+     either.  The inputs kept are read with ‘comint-history-prev’ and
+     ‘comint-history-next’.  What the program writes back goes into its
+     buffer when it writes it.  To a console the words of DATA are the
+     arguments of one command, which runs then, after the command before
+     it if one runs.
           (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
           (comint-send "no-such-buffer" "hello\n")      ; => nil
           (comint-send "no-such-buffer" "hello\n" t)    ; => nil
@@ -6809,12 +6810,12 @@ is read with ‘comint-buffer-p’.
           (comint-kill "*cat*")
           (buffer-switch "a.txt")
 
-     The input is kept also after the program has ended:
+     Nothing is kept for a program that has ended:
           (comint-run "sh" (list "-c" "sleep 30"))
           (comint-kill "*sh*")
           (comint-send "*sh*" "after the end\n")    ; => nil
           (buffer-switch "*sh*")
-          (comint-history-prev)            ; => "after the end"
+          (comint-history-prev)            ; => nil
           (buffer-switch "a.txt")
 
      An input is kept as it stood, an empty one is an input, and a text
@@ -6832,23 +6833,31 @@ is read with ‘comint-buffer-p’.
           (comint-history-prev)            ; => " "
           (comint-kill "*cat*")
           (buffer-switch "a.txt")
+     Nothing is kept after the end of the input either, and the answer
+     says so:
+          (comint-send-eof "*cat*")
+          (comint-send "*cat*" "after the end\n")         ; => nil
+          (buffer-switch "*cat*")
+          (comint-history-prev)            ; => "  spaced  "
+          (comint-kill "*cat*")
+          (buffer-switch "a.txt")
 
  -- Function: comint-send-eof name
      Send the end of the input to the program of the comint buffer NAME:
      the pipe it reads is closed.  A REPL (‘run-python’, ‘run-node’)
      ends by itself with the code 0; a program that reads nothing of its
-     input stays running; nothing more can be written to the program.
-     The answer is one word: ‘"sent"’ when the end was written now,
-     ‘"closed"’ when it was sent before, ‘"exited"’ when the program has
-     ended, ‘"console"’ for a console, whose program reads nothing of
-     the editor.  For a buffer that is not a comint buffer the answer is
-     ‘nil’.  NAME is a string; nothing else is accepted.  The command
-     ‘comint-eof’ asks this door: ‘C-d’ in the insert state of a prompt
-     buffer sends the end from an empty input line.
+     input stays running; nothing more can be written to the program:
+     ‘comint-send’ answers ‘nil’ then (the entry of ‘comint-send’ shows
+     it).  The answer is one word: ‘"sent"’ when the end was written
+     now, ‘"closed"’ when it was sent before, ‘"exited"’ when the
+     program has ended, ‘"console"’ for a console, whose program reads
+     nothing of the editor.  For a buffer that is not a comint buffer
+     the answer is ‘nil’.  NAME is a string; nothing else is accepted.
+     The command ‘comint-eof’ asks this door: ‘C-d’ in the insert state
+     of a prompt buffer sends the end from an empty input line.
           (comint-send-eof "no-such-buffer")             ; => nil
           (comint-run "sleep" (list "30"))
           (comint-send-eof "*sleep*")                    ; => "sent"
-          (comint-send "*sleep*" "late\n")
           (comint-send-eof "*sleep*")                    ; => "closed"
           (comint-kill "*sleep*")
           (comint-send-eof "*sleep*")                    ; => "exited"
@@ -11701,7 +11710,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  695)
+                                                             (line  704)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11722,7 +11731,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  695)
+                                                             (line  704)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11778,31 +11787,31 @@ Node: Editor API --- Modes298968
 Node: Editor API --- Files300157
 Node: Editor API --- JSON317334
 Node: Editor API --- Processes324160
-Node: Editor API --- Folds409484
-Node: Editor API --- Key Bindings420243
-Node: Editor API --- Modules420609
-Node: Editor API --- Hooks427388
-Node: Editor API --- Loading428178
-Node: Editor API --- Syntax430098
-Node: Editor API --- Major Modes451394
-Node: Editor API --- Minor Modes468983
-Node: Editor API --- Plugins475094
-Node: Editor API --- Windows476063
-Node: Editor API --- Registers476858
-Node: Editor API --- LSP477657
-Node: Editor API --- Navigation479826
-Node: Editor API --- Count Prefix497817
-Node: Editor API --- Dired498270
-Node: Editor API --- Replace508980
-Node: Editor API --- Indent509800
-Node: Editor API --- Miscellaneous510425
-Node: Editor API --- AST591322
-Node: Editor API --- Clipboard594891
-Node: Editor API --- Terminal & Viewport595628
-Node: Editor API --- Browse URL601715
-Node: Editor API --- Confirmations606063
-Node: Testing Framework623331
-Node: Index624710
+Node: Editor API --- Folds409898
+Node: Editor API --- Key Bindings420657
+Node: Editor API --- Modules421023
+Node: Editor API --- Hooks427802
+Node: Editor API --- Loading428592
+Node: Editor API --- Syntax430512
+Node: Editor API --- Major Modes451808
+Node: Editor API --- Minor Modes469397
+Node: Editor API --- Plugins475508
+Node: Editor API --- Windows476477
+Node: Editor API --- Registers477272
+Node: Editor API --- LSP478071
+Node: Editor API --- Navigation480240
+Node: Editor API --- Count Prefix498231
+Node: Editor API --- Dired498684
+Node: Editor API --- Replace509394
+Node: Editor API --- Indent510214
+Node: Editor API --- Miscellaneous510839
+Node: Editor API --- AST591736
+Node: Editor API --- Clipboard595305
+Node: Editor API --- Terminal & Viewport596042
+Node: Editor API --- Browse URL602129
+Node: Editor API --- Confirmations606477
+Node: Testing Framework623745
+Node: Index625124
 
 End Tag Table
 

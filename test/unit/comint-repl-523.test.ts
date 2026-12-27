@@ -36,6 +36,8 @@ const previousHome = process.env.HOME;
 
 /** A REPL of `sh`: it answers each line it reads with that line in brackets (an empty line with `[]`), and ends when its input ends. */
 const ECHO = "#!/bin/sh\nwhile IFS= read -r l; do echo \"[$l]\"; done\n";
+/** A program of comint that writes forty lines, then answers each line it reads with that line in brackets. */
+const FORTY = "#!/bin/sh\ni=0\nwhile [ \"$i\" -lt 40 ]; do echo \"line $i\"; i=$((i + 1)); done\nwhile IFS= read -r l; do echo \"[$l]\"; done\n";
 /** The stand-in of a program a console runs by line: it answers each word it is given and writes each call to its file. */
 const STAND_IN = `#!/bin/sh
 echo call >> "$0.log"
@@ -149,6 +151,7 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     process.env.TMAX_WORKSPACE_AUTOSAVE_MS = "2147483647";
     scripts = mkdtempSync(join(tmpdir(), PRIVATE_SCRIPTS));
     writeFileSync(join(scripts, "echo.sh"), ECHO, { mode: 0o755 });
+    writeFileSync(join(scripts, "forty.sh"), FORTY, { mode: 0o755 });
     // the stand-in stands OUTSIDE the private HOME: the console is given its path, and the PATH of the editor is not touched
     standIn = join(scripts, "console-stand-in");
     writeFileSync(standIn, STAND_IN, { mode: 0o755 });
@@ -303,19 +306,25 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
   // ── C-4: after the end of the input ──────────────────────────────────────
   test("C-4: after the end of the input, Enter sends nothing: the text stays on the input line, the transcript gains no line, the history keeps nothing, and the status line says that the input of the program is closed", { timeout: 60_000 }, async () => {
     startDeaf();
+    // the row proves its door: a line that reaches the program is an input of the history
+    await send("one");
+    expect(evalTlisp("(comint-history-prev)")).toBe("one");
     eof();
     expect(state().status).toContain(END_SENT);
     await type("late");
     await press("Enter");
-    expect(state()).toMatchObject({ buffer: NAME, mode: "insert", line: 0, column: 4, fixed: 0, lines: ["late"], process: "running" });
+    expect(state()).toMatchObject({ buffer: NAME, mode: "insert", line: 1, column: 4, fixed: 1, lines: ["one", "late"], process: "running" });
     expect(state().status).toContain("the input of the program is closed");
     expect(state().status).not.toContain(END_SENT);
-    // the history keeps nothing of the line that was not sent
+    // the history keeps nothing of the line that was not sent: the input before is the line that reached the program,
+    // and nothing stands after it (round 1, finding 1: the row read `late` on the input line and could not tell)
+    expect(evalTlisp("(comint-history-prev)")).toBe("one");
+    expect(evalTlisp("(comint-history-next)")).toBeNull();
     await press("M-p");
-    expect(input()).toEqual(["late"]);
+    expect(input()).toEqual(["one"]);
   });
 
-  test("C-4: comint-send answers t when the text was written to the program, and nil when it was not: a buffer that is not of comint, a program that has exited, a closed input; in a console it answers t and the command runs", { timeout: 60_000 }, async () => {
+  test("C-4: comint-send answers t when the text was written to the program, and nil when it was not: a buffer that is not of comint, a program that has exited, a closed input; a text that was not written is not an input of the history; in a console it answers t and the command runs", { timeout: 60_000 }, async () => {
     start();
     expect(evalTlisp(`(comint-send "${NAME}" "one\\n")`)).toBe(true);
     await until((ls) => ls.includes("[one]"), "the answer of the program to the line written by the primitive");
@@ -330,6 +339,14 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     expect(evalTlisp(`(comint-send-eof "${NAME}")`)).toBe("sent");
     expect(evalTlisp(`(comint-send "${NAME}" "two\\n")`)).toBeNull();
     expect(lines().includes("[two]")).toBe(false);
+    // one rule for the history: a text that did not reach the program is not kept, for a closed input and for a program that
+    // has exited alike; the one that reached it is kept
+    expect([evalTlisp("(comint-history-prev)"), evalTlisp("(comint-history-next)")]).toEqual(["one", null]);
+    show(DONE);
+    expect(evalTlisp("(comint-history-prev)")).toBeNull();
+    show("test");
+    expect(evalTlisp("(comint-history-prev)")).toBeNull();
+    show(NAME);
     // a console: the words of the text are the arguments of one command
     openConsole();
     expect(evalTlisp(`(comint-send "${CONSOLE}" "one\\n")`)).toBe(true);
@@ -375,7 +392,7 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     expect(evalTlisp(`(comint-send-eof "${NAME}")`)).toBe("sent");
   });
 
-  test("C-6: in a buffer of another mode C-d in the insert state is as before, and in a buffer of comint in the normal state it is half a page down: neither sends anything (a row that guards what must not change)", { timeout: 60_000 }, async () => {
+  test("C-6: in a buffer of another mode C-d in the insert state is as before, and in a buffer of comint in the normal state it is half a page down (the cursor moves): neither sends anything (a row that guards what must not change)", { timeout: 60_000 }, async () => {
     evalTlisp('(progn (buffer-switch "test") (editor-set-mode "insert") (cursor-move 1 1) t)');
     await press("C-d");
     // the final newline of the file is an empty last line of its buffer
@@ -387,6 +404,18 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     expect(state().mode).toBe("normal");
     await press("C-d");
     expect(state().lines).toEqual(["a"]);
+    expect(processOf(NAME)).toBe("running");
+    expect(state().status).not.toMatch(/end of the input/);
+    // the row proves what its title says of the normal state: over a buffer long enough, C-d moves the cursor by half a
+    // page (round 1, finding 6: with one line the row read that nothing was sent and nothing more)
+    evalTlisp(`(comint-run "sh" (list "${join(scripts!, "forty.sh")}") "${NAME}")`);
+    show(NAME);
+    await until((ls) => ls.length >= 41, "the forty lines the program writes");
+    evalTlisp('(progn (cursor-move 0 0) (editor-set-mode "normal") t)');
+    expect(state()).toMatchObject({ mode: "normal", line: 0, process: "running" });
+    await press("C-d");
+    expect(state().line).toBeGreaterThan(0);
+    expect(state().mode).toBe("normal");
     expect(processOf(NAME)).toBe("running");
     expect(state().status).not.toMatch(/end of the input/);
   });
@@ -446,17 +475,27 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     // the row proves its setup: the examples were read, and each expectation calls the name of the entry
     expect(read.length).toBeGreaterThan(3);
     expect(read.filter((line) => line.includes("(comint-send-eof")).length).toBe(read.length);
-    // the entry of comint-send: its answer
-    // the examples of comint-send end by showing again the buffer they began with: it is made here, as the reader of the reference makes it
+    // the entry of comint-send: its answer, and the rule of the history in its last block of examples (the call that
+    // closes the input sets that block up and carries no answer: the reader of the reference asks every CHECKED line to
+    // call the name of its entry or a reader)
     evalTlisp('(buffer-create "a.txt")');
     const sendAt = reference.indexOf("@deffn Function comint-send name data &optional not-an-input");
     expect(sendAt).toBeGreaterThan(0);
     const send = reference.slice(sendAt, reference.indexOf("@end deffn", sendAt));
-    expect(withoutMarks(send).replace(/\s+/g, " ")).toContain("give t when the text was written");
-    const readSend = readExamples(send, 3);
-undefined
-    expect(readSend.filter((line) => line.includes("=> t")).length).toBe(5);
-    expect(readSend.filter((line) => line.includes("=> nil")).length).toBe(4);
+    const sendFlat = withoutMarks(send).replace(/\s+/g, " ");
+    expect(sendFlat).toContain("give t when the text was written");
+    expect(sendFlat).toContain("a text that did not reach the program is not kept");
+    // the text written to a closed input is shown WITH its answer (round 1, finding 5)
+    expect(send).toContain('(comint-send "*cat*" "after the end\\n")         ; => nil');
+    const readSend = readExamples(send, 4);
+    // five examples write the text to a program; five write nothing (a buffer not made yet, a buffer that is not of comint,
+    // twice, a program that has ended, a closed input); and one history read shows that nothing was kept for a program that
+    // has ended
+    const answering = (call: string): string[] => readSend.filter((line) => line.includes(call));
+    expect(answering("(comint-send ").filter((line) => line.includes("=> t")).length).toBe(5);
+    expect(answering("(comint-send ").filter((line) => line.includes("=> nil")).length).toBe(5);
+    expect(answering("(comint-history-prev)").filter((line) => line.includes("=> nil")).length).toBe(1);
+    expect(readSend.filter((line) => line.includes("=> nil")).length).toBe(6);
   });
 
   test("C-8: the docstrings of comint-eof, run-node and comint-send-input say the rule, and the point Q-5 of SPEC-908 says that C-d is bound since #523", { timeout: 60_000 }, () => {

@@ -371,7 +371,8 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect(state().lines.slice(-1)).toEqual([""]);
   });
 
-  test("C-4: the byte comint-eof sends is not an input of the history: M-p after it gives the input before", { timeout: 60_000 }, async () => {
+  // #523: comint-eof sends the end of the input now (it sent a byte); the body of the row is as it was
+  test("C-4: the end of the input comint-eof sends is not an input of the history: M-p after it gives the input before", { timeout: 60_000 }, async () => {
     start("echo.sh");
     await send("one");
     evalTlisp("(comint-eof)");

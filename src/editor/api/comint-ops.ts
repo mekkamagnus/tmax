@@ -453,8 +453,8 @@ export function createComintOps(
 
 
   api.set("comint-send", (args: TLispValue[]): Either<AppError, TLispValue> => {
-    // The third argument, when it is `t`, says the text is not an input (the byte `comint-eof` sends): the
-    // history of the buffer keeps nothing of it.
+    // The third argument, when it is `t`, says the text is not an input: the history of the buffer keeps nothing of it
+    // (the empty line that comint-send-input sends on an empty input line is given so).
     if (args.length < 2 || args.length > 3) {
       return Either.left(createValidationError(
         'ConstraintViolation',
@@ -480,11 +480,13 @@ export function createComintOps(
 
     const bufferName = args[0]!.value as string;
     const data = args[1]!.value as string;
-    // #523: the answer says whether the text reached the program; it is kept as an input whether or not it did (as before)
     const written = manager.send(bufferName, data);
-    // The history keeps the input as it stood: without the line break that ends it, its blanks kept.
+    // The history keeps an input that reached the program as it stood: without the line break that ends it, its blanks
+    // kept. ONE rule (#523): a text that did not reach the program is not an input — a buffer that is not of comint, a
+    // program that has ended, an input whose end was sent. (Before this piece: such a text was kept for a program that
+    // had ended, and by the keys a line that was not sent was never kept: the command refuses it first.)
     const notAnInput = args.length === 3 && args[2]!.type === "boolean" && args[2]!.value === true;
-    if (!notAnInput) manager.pushHistory(bufferName, data.endsWith("\n") ? data.slice(0, -1) : data);
+    if (!notAnInput && written) manager.pushHistory(bufferName, data.endsWith("\n") ? data.slice(0, -1) : data);
     // not written: nil (the way a text that reached nothing always answered), not the boolean false
     return written ? Either.right(createBoolean(true)) : Either.right(createNil());
   });
