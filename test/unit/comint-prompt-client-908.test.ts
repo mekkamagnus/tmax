@@ -425,7 +425,10 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
   test.skipIf(!NODE)("C-7 (#523, round 2): M-x comint-eof is typed at the prompt of M-x on the empty input line of the REPL of Node: the prompt takes the name, the program is exited:0, and the status line of the screen says that the end was sent", { timeout: 180_000 }, async () => {
     await openPython("run-node", "*node-repl*", (line) => line.includes(".help"));
     expect(await evalIn("(comint-process-status (buffer-name))")).toBe("running");
-    // M-x is SPC ; in every buffer; the prompt draws its list
+    // M-x is SPC ; in the normal state (in the insert state of a buffer of comint the space bar types a space: the
+    // first run of this row typed ` ;` on the input line and waited for a prompt that never opened)
+    tui!.write("\x1b");
+    await tui!.waitForFrame((f) => f.text.includes("--NORMAL--"), "the normal state", tui!.mark(), 60_000);
     tui!.write(" ;");
     await tui!.waitForFrame((f) => /--M-X--/.test(f.text) && screenRows(f).some((row) => /^M-x\s+\d+\/\d+/.test(row)), "the prompt of M-x with its list drawn", tui!.mark(), 120_000);
     await typeAtMx("comint-eof");
