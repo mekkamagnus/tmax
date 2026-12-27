@@ -390,7 +390,14 @@ with its reason in a clause. The logs are under `GRADE/909/` (not committed); th
 - **Typechecks:** typecheck:src exit 0; typecheck:test exit 0; typecheck exit 0 — under the lock in each chain (c1: typecheck:src at 12:57:30, typecheck:test at 12:58:02, typecheck at 12:58:48; c2: typecheck:src at 14:34:47, typecheck:test at 14:35:11, typecheck at 14:35:48; c3: typecheck:src at 16:40:27, typecheck:test at 16:40:55, typecheck at 16:41:32).
 - **The readers that a bound ended under a load:** green ALONE under the lock (8 of 8 files exit 0): read in the section of the chains.
 - **The rows of the real client under a load of their own:** `none` as a run apart — the five rows through the real client ran in the suite of c3, under the load of the whole tree, and none is red there.
-- **Landing:** (written after the push)
+- **Landing:** **Landed on main `51ac18da3` on 2026-12-27 at 16:55**: the push `issue-909:main` without force, a
+  fast-forward over `05664b52d` (origin/main read equal to the head after it: 16:55:19); the content
+  check of the commits of the branch at exit 0 just before the push (16:54); no subject of the branch begins with a
+  closing keyword and names an issue, and none names #909: **#909 OPEN after the push**. One comment then (16:55:54,
+  https://github.com/mekkamagnus/tmax/issues/909#issuecomment-8116359472: what changed, the checks of the end, the decisions, the questions that stay open and what is out
+  of the piece), then `gh issue close 909`: **#909 CLOSED at 16:56:03** (closed / completed).
+  The head that lands holds the head of the last chain (`08735adf7`) and two commits of papers after it. The binary of
+  the user is not rebuilt by the tab and the tab is not closed by the tab: the lead's.
 - **Where the papers are:** the scripts and the logs of the tab under `GRADE/909/` (not committed); copies at each safe point under `~/.cache/tmax-tabs/work-909-gh-console/papers/`.
 
 Made by `GRADE/909/make-record-evidence.ts` at 2026-12-27 at 16:53 from the logs; the head at the making: `08735adf7`.

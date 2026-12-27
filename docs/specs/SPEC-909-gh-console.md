@@ -1,10 +1,11 @@
 # SPEC-909 — A GitHub console over `gh` on comint: `M-x gh`, a line, `Enter`, the output under the line (#909)
 
-Status: at 9 since round 2 (glm-5.4[1m], 2026-12-27 at 07:00:39; round 1: grade 8 at 05:33, its findings fixed), stop at
-the first 9. The branch `issue-909`, from main `f3f3c5e84`, rebased twice (on `9ef7ce59f`, then on `05664b52d`); the four
-findings MINOR of round 2 are fixed after the 9. The runs of the end are read in the record, under "The chains of the end"
-and "Evidence": three chains under the lock, the last on the head that lands with no row of the piece red; 51 of 52
-mutants killed by rows. The twelve points under Open that carry no decision stay proposals; Q-9 and Q-10 are DECIDED.
+Status: **landed on main `51ac18da3` on 2026-12-27 at 16:55**, grade 9 at round 2 (glm-5.4[1m], 2026-12-27 at 07:00:39; round 1:
+grade 8 at 05:33, its findings fixed); the branch `issue-909`, from main `f3f3c5e84`, rebased twice (on `9ef7ce59f`, then
+on `05664b52d`). **#909 CLOSED** at 16:56:03 by one comment (https://github.com/mekkamagnus/tmax/issues/909#issuecomment-8116359472) and the close command. The four findings MINOR of
+round 2 are fixed after the 9. The walks of the mutants (51 of 52 killed by rows), the three chains of the end and the
+Evidence are in the record, under "The chains of the end" and "Evidence". The twelve points under Open that carry no
+decision stay proposals; Q-9 and Q-10 are DECIDED (2026-12-27).
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-909-gh-console.md` beside this file. This file changes only when the goal, a
