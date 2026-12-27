@@ -2,7 +2,8 @@
 
 Status: **in grading, the branch `issue-523`** (from main `fe512888b`): piece 1 (#523) is built at `089579a58`, its rows
 seen red on a disposable copy of main as they land (`RECORD-523`, "The rows seen red on main"), round 1 said 7 at 01:05 on 2026-12-28
-(`RECORD-523`, "Piece 1 — Round 1": its findings are fixed), and round 2 follows. Pieces 2 to 5 are not started.
+(`RECORD-523`, "Piece 1 — Round 1": its findings are fixed), round 2 said 8 at 02:22 (its finding 1, MAJOR, is fixed:
+`comint-eof` declares `(interactive)`), and round 3 follows. Pieces 2 to 5 are not started.
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record
 file: `RECORD-523-comint-bugs.md` beside this file. This file changes only when the goal, a criterion, a decision, the
@@ -47,7 +48,7 @@ alone.
 
 | Piece | Issue | What it shows | Its criteria |
 |---|---|---|---|
-| 1 | #523 | A REPL of Node started without a file is a REPL; the end of the input of a program is a real end of file; `C-d` sends it | C-1 to C-9 (below, written before the build) |
+| 1 | #523 | A REPL of Node started without a file is a REPL; the end of the input of a program is a real end of file; `C-d` sends it; `comint-eof` is a command of `M-x` | C-1 to C-11 (below, written before the build; C-3 and C-4 amended after rounds 1 and 2) |
 | 2 | #525 | The prompt `>>> ` of Python is on the screen when Python writes it, through a real client | written before its build |
 | 3 | #528 | `run-node a/x.js` and `run-node b/x.js`: two buffers, two programs; the second ends neither the first nor its program | written before its build |
 | 4 | #623, #651 (and #952 when its rows show that it comes from the cause of #623) | `comint-kill` and the end of the editor end the program and what it started; `comint-list` names no buffer whose program is ended; the end of a program is one code path | written before its build |
@@ -84,7 +85,8 @@ piece it answered `nil` always. On Bun 1.4.5 a write after the end of a pipe thr
 **`comint-eof`** (`M-x`, and `C-d` in the `insert` state, bound in `comint-mode` alone):
 
 - On an empty input line of a program of comint, the end of the input is sent and the status line says so.
-- With text on the input line, nothing is sent and the status line says that the end is sent from an empty line.
+- With text on the input line, nothing is sent and the status line says that the end is sent from an empty line — unless the cause is the program's: a program that has exited and a console are named before the input line is read (one sentence by cause, round 2, finding 2).
+- `comint-eof` is a command of `M-x` (it declares `(interactive)`): the commands of the editor are 312 with it (round 2, finding 1; Q-12).
 - In a console nothing runs: the status line says that a console has no input to end. (On main the byte `\x04` was
   one word of a line of the console, and the command ran with it as an argument: measured, M-5.)
 - When the program has exited, when the end was sent before, or the buffer is not of comint: nothing is sent and the
@@ -147,7 +149,7 @@ Every member is found by a search of the code on main `fe512888b`.
 | The places on main that keep in the history a text the program did not receive | 1: the primitive `comint-send` keeps every text but those given with `t`, written or not; the entry of the reference says it and its second block of examples pins it for a program that has ended. With piece 1: 0 (one rule, Q-11) | `rg -n 'pushHistory' src/editor/api/comint-ops.ts`; `rg -n 'kept also after' docs/tmax/tlisp.texinfo` on main |
 | The examples of the reference where `comint-send` answers | 9: 6 where the text was written or queued (`tlisp.texinfo:7769`, `:7792`, `:7793`, `:7797`, `:7799`, `:7941`) and 3 where it was not (`:7767`, the line before its buffer is made; `:7770`, a buffer that is not of comint; `:7782`, a program that has ended) | `rg -n 'comint-send .*; => nil' docs/tmax/tlisp.texinfo` |
 | The commands of the module `editor/commands/comint` exported | 12 before and after piece 1: the piece exports none | `(export …)` of `comint.tlisp` |
-| The commands of the editor, and its callables | 311 commands and 1850 callables on main; with piece 1: 311 and 1851 (the primitive `comint-send-eof`) | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` |
+| The commands of the editor, and its callables | 311 commands and 1850 callables on main; with piece 1: 312 and 1851 (the primitive `comint-send-eof`; `comint-eof` declares `(interactive)` since round 2) | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` |
 | The names in the inventory of the API | 508 on main; 509 with piece 1 | `.chore44-baseline/api-names-static.txt`; `test/unit/editor-api-registry.test.ts` |
 | The files under `test/` that name comint | 16 on main; 17 with piece 1 (the file of rows of the editor of the process) | `git grep -l comint fe512888b -- test`; the same on the head |
 | The places on main that end a program of comint with one signal | 2: `ComintManager.kill` (`SIGTERM` alone, `alive` set to false at once) and `ComintManager.destroyAll` (called by nothing under `src`) — piece 4 | `rg -n 'SIGTERM|destroyAll' src`; `rg -n 'destroyAll' src` |
@@ -157,7 +159,7 @@ Every member is found by a search of the code on main `fe512888b`.
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the text. By the rule of
 the user of 2026-12-17 the piece is built on the recommended options and goes on; the lead brings the questions to the
-user. Points 1 to 3 are those the order of the tab names; points 4 to 9 are those of piece 1.
+user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are those of piece 1.
 
 - **Q-1 (asks)** The pieces, their order and what each lands. (a) The five pieces of the table above, in the order of
   the row of the task file, each landing alone at 9 on this branch. (b) Other pieces, or another order. Recommended
@@ -199,6 +201,11 @@ user. Points 1 to 3 are those the order of the tab names; points 4 to 9 are thos
   to any program of comint. (b) `-i` with a file too. Recommended: (a): measured on 2026-12-27, `node -i <file>` runs the file and exits 0 (`RECORD-523`, M-13). State: open;
   built on (a).
 - **Q-11 (asks)** What the history keeps when a text did not reach the program (round 1, finding 1). (a) ONE rule: a text that reached the program is kept as an input, a text that did not is not — a buffer that is not of comint, a program that has exited, an input whose end was sent. The rule of #908 for a program that has ended changes with it, and the second block of examples of the entry of `comint-send`. (b) As on main for a program that has ended (kept), and nothing for a closed input. Recommended: (a): the rule is one, and by the keys a line that was not sent was never kept (the command refuses it before the primitive). State: open; built on (a).
+
+- **Q-12 (asks)** Is `comint-eof` a command of `M-x`? (round 2, finding 1: the criterion said `M-x comint-eof`, and the function did not
+  declare `(interactive)`.) (a) It is: it declares `(interactive)`, the commands of the editor are 312, and a user in the normal state
+  reaches the end of the input by `M-x`. (b) It is not: `C-d` in the insert state alone sends it, and the papers drop `M-x`.
+  Recommended: (a): the papers promised `M-x`, and in the normal state no key sends the end. State: open; built on (a).
 
 ## Out of this piece
 

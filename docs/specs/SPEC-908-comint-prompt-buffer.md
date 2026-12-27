@@ -174,7 +174,7 @@ lead brings the questions to the user. Points 1 to 8 are those the order of the 
   held arrive on one line with the first line of the traceback when the program writes an end of line on
   its error stream (`RECORD-908`, M-5). Recommended: leave to #525. State: open; built so.
 - **Q-7 (asks)** `run-node`. Its buffer stays empty on main (#523). The rows and the measure are made with
-  Python; the mode is written for any program of comint. Recommended: node is #523. State: open; built so.
+  Python; the mode is written for any program of comint. Recommended: node is #523. State: open; built so. **AMENDED by #523 (2026-12-28):** `run-node` without a file starts a REPL (`node -i`).
 - **Q-8 (asks)** Where the name of the mode and its keys are declared once. (a) In the module
   `comint.tlisp`, through `editor/keymaps`; the lists that count the modes and the keys move with it.
   Recommended: (a). State: open; built on (a).
@@ -200,10 +200,10 @@ lead brings the questions to the user. Points 1 to 8 are those the order of the 
 
 ## Out of this piece
 
-- `run-node` without a file: Node on a pipe is not a REPL and its buffer stays empty (#523).
+- `run-node` without a file: Node on a pipe is not a REPL and its buffer stays empty (#523). **AMENDED by #523:** it is a REPL since that piece.
 - The prompt of Python is held back until its interrupt (#525).
 - Two files with the same name in two folders share one buffer (#528); #623, #651, #524.
-- `comint-eof`: on a pipe `\x04` is a byte of the input, not an end of file; no key is bound to it (#523). Since round 1 its byte is not kept in the history of the inputs.
+- `comint-eof`: on a pipe `\x04` is a byte of the input, not an end of file; no key is bound to it (#523). Since round 1 its byte is not kept in the history of the inputs. **AMENDED by #523:** the end of the input is the closing of the pipe, `C-d` is bound to `comint-eof` in the `insert` state, and `comint-eof` is a command of `M-x`.
 - The GitHub console over `gh`, the first consumer of this layer (#909).
 - The rest of RFC-059: the starter table, a pseudo-terminal by program, a prompt that joins the input
   line, the rule of the echo, a transcript a person edits, the keys that send a block from a file.
