@@ -1,0 +1,93 @@
+# RECORD-889 — the record of the run of the row of the agents list that is green from a copy and red in a folder of a tab (#889)
+
+The history of the rounds of `SPEC-889-agent-list-row.md`. A section is added after each round, and a
+line by finding in the table; nothing that is written is reworded, for the Status of a finding, which each
+round brings up to date. A correction is a new line that says what it corrects. This file is never read
+whole in a round: a round reads the spec, the section of the round before, and the table of findings.
+Rule: `rules/specs.md`.
+
+## Findings
+
+One line by finding. A finding that is fixed stays here with the round that closed it. The Status names rounds,
+never a sha: the commits of a fix are named, by sha and subject, in the section of their round.
+
+| ID | Round | Criterion | Severity | Finding | Status |
+|---|---|---|---|---|---|
+| — | — | — | — | No round yet. | — |
+
+## Measured before round 1
+
+Every measure was made on main `fb6a7e321` (the branch `issue-889` at its start), by `GRADE/889/row.ts`: it runs
+the row ALONE (`bun test test/unit/agent-list-811c.test.ts -t "<the row>"`) through `scripts/run-bounded.ts`, in
+the tree, under the TMPDIR and the HOME asked, and prints the head, the folder of the tree, the TMPDIR and its
+bytes, the HOME, and the load before and after each run. A private folder of an exact length is
+`/tmp/a889-<six>/x…x` under `/tmp`, made by the runner and removed by its exact name. A log is
+`GRADE/889/logs/<name>.log`, its raw output `<name>.run-<n>.raw.log`. The stamps of the logs are in UTC (`started
+…Z`): the first run began at `2026-12-27T21:28:59Z` and the last of M-13 ended at `2026-12-27T21:43:24Z`, the
+morning of 2026-12-28 local. Bun prints no line for a passing row of a filtered run: a pass is read from the
+count of bun (`1 pass`, `0 fail`) and the exit 0.
+
+- **M-1 — the row alone in the worktree, under the environment of the account** (`a-worktree-account-tmp`; the
+  TMPDIR of the account is `/var/folders/k7/9pkqzxmj2j9cfzv5nclrn_l80000gn/T`, 48 bytes): **RED in 10.3 s**, by the
+  assertion of the command line. The screen: `sh-3.2$ /var/folders/…/T/l811c-vault-qUIXrl/bin/` on one row and
+  `claude 60` on the next. The row asks that `bin/claude 60` be on ONE row (`:619` of main).
+- **M-2 — the tree is no part of it: a copy by `git archive` of `fb6a7e321`** (`/tmp/c889-2eKxOn/t`, `node_modules`
+  linked; 53 entries against the 56 of the worktree: no untracked file, no `.git`). Under the 48-byte folder:
+  **RED, the same screen** (`c-copy-account-tmp`). The worktree and the copy under a private folder of 16 bytes
+  (`/tmp/a889-<six>`): **GREEN, both** (`b-worktree-private-tmp`, `d-copy-private-tmp`).
+- **M-3 — the band, both boundaries measured** (the worktree; the HOME of the account): 39 bytes GREEN
+  (`f-worktree-tmp-39-bytes`); 40 RED (`e-worktree-tmp-40-bytes`: `…/bin/claude 6` and `0`); 48 RED
+  (`i-worktree-fresh-tmp-48-bytes`); 51 RED (`i-worktree-fresh-tmp-51-bytes`: `…/b` and `in/claude 60`); 52 GREEN
+  (`i-worktree-fresh-tmp-52-bytes`); 58 GREEN (`i-worktree-fresh-tmp-58-bytes`). The prompt of the shell is 8 cells
+  (`sh-3.2$ `), the vault `<TMPDIR>/l811c-vault-<six>` is 19 cells more than the TMPDIR, `/bin/claude 60` is 13:
+  `bin/claude 60` is whole on the first row of 80 cells under 40 bytes, and whole on the second row from 52.
+- **M-4 — the untracked files of the worktree: excluded.** The copy has none and is red (M-2); the worktree held
+  two (`AGENT889-ORDER.md`, `GRADE/`) and is green under a short folder.
+- **M-5 — a folder of a former run: excluded.** The folders of 48, 51, 52 and 58 bytes of M-3 were made by the
+  runner a second before the run and were empty; the row is red in two of them. The temp folder of the account held
+  no folder `l811c-*` when it was read (0), and the row is red under it.
+- **M-6 — a state left by another test: excluded.** Every run of this table is the row alone, in a process of its
+  own (`-t`); no other row ran.
+- **M-7 — the private HOME: no part of it.** The 48-byte folder with a private HOME (`/tmp/h889-<six>`): **RED**
+  (`g-worktree-account-tmp-private-home`); the 16-byte folder with a private HOME: **GREEN**
+  (`h-worktree-private-tmp-private-home`). The describe sets its own private HOME before its daemon starts.
+- **M-8 — the load: no part of the band.** The runs of M-1 to M-7 were made under a load of one minute from 66 to
+  108 (the take of ROWS863 held the lock); every red of the band came in 9 to 12 s, by its assertion. The runs of
+  M-11 to M-13 were made under a load of one minute from 8 to 37: the same verdicts.
+- **M-9 — why a copy was green and a worktree red.** The kit of the tab of #811 gives every file it runs a private
+  trio made under the TMPDIR of the tab (`one-here.ts`, `one.ts`, `one-on-tree.ts`: `makePrivateTrio(base)`): its
+  TMPDIR is `<the TMPDIR of the tab>/mb-<six>`, **58 bytes** under the folder of the account — from 52, the green
+  side of the band (M-3). The runs that were red were `bun test` under the environment of the account: 48 bytes.
+  Read in the papers of the lead (`tmax-lead-captures/grading-scripts-of-wt-713-2026-12-26/GRADE/`):
+  `811c/logs/red-1.log` to `step3.log` (the worktree; their first line says "the environment of the account is
+  INHERITED"): red; `811d/logs/neighbour-811c-3.log` and `-4.log` (the worktree, `bun test` through the runner
+  alone): red by `["sh-3.2$ …`; `811d/logs/round-1-neighbours.log`, `round-2-neighbours.log`,
+  `neighbours-m29-1.log` and `neighbours-r2-1.log` (the worktree, through the kit): green. **The same tree both
+  ways.** (The logs of the kit do not print the path of their trio: its length is read in the code of the kit and
+  is that which M-3 measured.)
+- **M-10 — the row in the FULL suite: another cause.** In the papers of the lead, five runs of the whole suite
+  under the private folder of 58 bytes (outside the band) name the row red, none by the command line: the chain of
+  #870 (`GRADE/870/kit/landing/c1-chain-suite.log`, the row in 81.4 s) by `takeKeys` — `timed out waiting for the
+  cursor back on line 1, column 1`, the mode line at the end `L1 C2`; the four chains of #909
+  (`GRADE-909-20261227-{1505,1527,landed}` and `GRADE/909/landing/c1-chain-suite.log`; 33.8 s in the one that
+  gives it) by `timed out waiting for the list again: /leader/`, a screen without its mode line. Both are waits of
+  the helper of the real client that ended by their deadline (10 s and 20 s). **Not understood, not reproduced
+  alone**: the row is green alone under 58 bytes (M-3, M-11). Out of this piece (the spec, Q-5).
+- **M-11 — after the fix, the row alone in the worktree** (the HOME of the account): 39, 40, 48, 51, 52 and 58
+  bytes: **GREEN, all six** (`k-after-fix-tmp-<n>-bytes`). 40, 48 and 51 were red in M-3 with the sources of main.
+- **M-12 — what the row still depends on, measured after the fix**: the row of the agent in the list holds the
+  path of the vault on one row of a screen of 120 cells. 68 and 69 bytes GREEN; 79 GREEN (`k-after-fix-tmp-79-bytes`);
+  **80 RED** and 81 RED (`k-after-fix-tmp-80-bytes`, `-81-`), by the assertion of the row of the agent (`:625`):
+  the path is cut in two.
+  - **Correction of M-12** (the same hour): the comment of the row said first "69 bytes or more … green at 68,
+    red at 69". That number was computed from the cells and written in the row BEFORE a run was made; the runs at
+    68 and 69 were green. The comment says 79 and 80 now, which are measured.
+- **M-13 — ten times in a row, and the whole file** (the worktree, the 48-byte folder of the account, the HOME of
+  the account): the row alone **10 of 10 GREEN**, 8.1 to 9.4 s by run (`l-ten-in-a-row-account-tmp`); the whole
+  file **21 pass, 0 fail** in 42 s (`m-whole-file-account-tmp`). The load of one minute was 8.47 to 12.26 at each
+  run; the averages of five and fifteen minutes were 35 to 43 and 50 to 54 (the take of ROWS863 still held the
+  lock: the machine was not idle).
+
+## Evidence (written once, at the end)
+
+None yet: written at the end.
