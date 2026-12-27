@@ -296,7 +296,7 @@ const lineOf = (ed: Editor, text: string): number => {
 
 /** The first line of the row of a task by the TEXT of its heading, read from the rows the view keeps (a title that wraps at a narrow window is not whole on any line of the buffer). */
 const lineOfTask = (ed: Editor, text: string): number => {
-  const rows = js(ed, `${M}/markdown-datatable-rows`) as [number, number, { text: string }][];
+  const rows = js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, { text: string }][];
   const found = rows.find(([, , task]) => task.text === text);
   if (!found) throw new Error(`no row of the view holds the task ${JSON.stringify(text)}: ${JSON.stringify(rows.map(([, , task]) => task.text))}`);
   return found[0];
@@ -307,7 +307,7 @@ const statesOf = (ed: Editor): string[] => lines(ed).filter((line) => /^ {2}\S/.
 
 /** The tasks the view names, read from the rows it built: (its file from the folder of the fixture, the line of its heading), in the order of the view. */
 const namedByView = (ed: Editor): [string, number][] =>
-  (js(ed, `${M}/markdown-datatable-rows`) as [number, number, { file: string; line: number }][]).map(([, , task]) => [task.file.slice(folder.length + 1), task.line]);
+  (js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, { file: string; line: number }][]).map(([, , task]) => [task.file.slice(folder.length + 1), task.line]);
 
 const at = (table: readonly string[], text: string): number => {
   const found = table.indexOf(text);
@@ -485,7 +485,7 @@ describe("#851: the default view is ONE list (C-4, C-9)", () => {
   test("the proof of the pairing: the title on each row is the text of the heading that stands at the line the row names, in that file (paired by the file, never by the view)", async () => {
     const ed = await editor();
     open(ed);
-    const rows = js(ed, `${M}/markdown-datatable-rows`) as [number, number, { file: string; line: number }][];
+    const rows = js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, { file: string; line: number }][];
     const seen = new Set<string>();
     for (const [first, , task] of rows) {
       // the reader apart from the view: the line of the file at the number the row names, read from the disk

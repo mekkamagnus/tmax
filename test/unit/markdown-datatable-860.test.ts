@@ -134,12 +134,12 @@ const openRaw = (ed: Editor, name: string, text: string): void => {
 
 /** The tasks the view names, read from the rows it built: (its file from the folder of the fixture, the line of its heading, its state, its scope tags), in the order of the view. */
 const rowsOf = (ed: Editor): [string, number, string, string[]][] =>
-  (js(ed, `${M}/markdown-datatable-rows`) as [number, number, { file: string; line: number; state?: string; tags?: string[] }][])
+  (js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, { file: string; line: number; state?: string; tags?: string[] }][])
     .map(([first, , task]) => [task.file.slice(folder.length + 1), task.line, (task.state ?? "") as string, (task.tags ?? []) as string[]] as [string, number, string, string[]]);
 
 /** The number of the first line of the row of the task (its file from the folder of the fixture, the line of its heading), or -1 when the view holds no such row. */
 const lineOfRow = (ed: Editor, file: string, line: number): number => {
-  const found = (js(ed, `${M}/markdown-datatable-rows`) as [number, number, { file: string; line: number }][])
+  const found = (js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, { file: string; line: number }][])
     .find(([, , task]) => task.file === inFolder(file) && task.line === line);
   return found ? found[0] : -1;
 };
@@ -199,7 +199,7 @@ const inBuffer = (ed: Editor, file: string, form: string): unknown => {
   return value;
 };
 
-const marks = (ed: Editor): unknown => js(ed, `${M}/markdown-datatable-marks`);
+const marks = (ed: Editor): unknown => js(ed, `(${M}/markdown-datatable-marks)`);
 const marksCount = (ed: Editor): number => (marks(ed) as unknown[]).length;
 
 beforeAll(() => {
@@ -753,7 +753,7 @@ describe("#860: the view after the write (C-9)", () => {
     await answer(ed, "next");
     expect(lineOfRow(ed, "one-long/long.md", 0)).toBe(first);
     // fewer tags leave more room to the title: the task wraps onto fewer lines, and is still ONE row
-    const [from, to] = (js(ed, `${M}/markdown-datatable-rows`) as [number, number][])[0]!;
+    const [from, to] = (js(ed, `(${M}/markdown-datatable-rows)`) as [number, number][])[0]!;
     expect(from).toBe(first);
     expect(to).toBeGreaterThan(first);
     expect(lines(ed).length).toBe(to + 2); // the last line of its wrap, then the empty line after

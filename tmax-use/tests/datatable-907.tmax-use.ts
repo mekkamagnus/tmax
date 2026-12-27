@@ -52,7 +52,7 @@ const expectThat = (ok: boolean, what: string, got?: unknown): void => { if (!ok
 /** One line by row of the view, read from the rows it built: its file, the line of its heading, its state and its tags. */
 const rowsOf = async (frame: Frame, folder: string): Promise<string[]> => {
   // the rows are an exported VARIABLE of the module: read as a symbol, never called
-  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")) ":" (hashmap-get (nth 2 row) "state") ":" (string-join "," (hashmap-get (nth 2 row) "tags")))) editor/commands/markdown/datatable/markdown-datatable-rows))');
+  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")) ":" (hashmap-get (nth 2 row) "state") ":" (string-join "," (hashmap-get (nth 2 row) "tags")))) (editor/commands/markdown/datatable/markdown-datatable-rows)))');
   return String(rows).split('\n').filter((one) => one.length > 0).map((one) => (one.startsWith(folder) ? one.slice(folder.length + 1) : one));
 };
 /** The session of the prompt as one string, `input|selection|candidates`, parted by blanks: a tag holds no blank. */

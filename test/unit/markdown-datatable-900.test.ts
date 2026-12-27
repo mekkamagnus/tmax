@@ -137,7 +137,7 @@ const metadata = (ed: Editor, text: string): Record<string, unknown> => js(ed, `
 
 /** The tasks the view names, read from the rows it built: (its file from the folder of the fixture, the line of its heading), in the order of the view. */
 const namedByView = (ed: Editor): [string, number][] =>
-  (js(ed, `${M}/markdown-datatable-rows`) as [number, number, { file: string; line: number }][])
+  (js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, { file: string; line: number }][])
     .map(([, , task]) => [task.file.slice(inFolder("journal").length + 1), task.line] as [string, number]);
 const firstLine = (ed: Editor): string => (js(ed, "(buffer-text)") as string).split("\n")[0]!;
 const filter = (ed: Editor): string | null => js(ed, `${M}/markdown-datatable-filter`) as string | null;
@@ -704,7 +704,7 @@ describe("#900: `t`, the edit of the tags, takes the same list through the same 
   /** The first task of the view on the fixture: `## fix the parser crash #todo #tmax` (daily.md, its first line). */
   const FIRST = "## fix the parser crash #todo #tmax";
   const diskLine = (): string => readFileSync(inFolder("journal", "daily.md"), "utf-8").split("\n")[0]!;
-  const tagsOfFirstRow = (ed: Editor): string[] => js(ed, `(hashmap-get (nth 2 (nth 0 ${M}/markdown-datatable-rows)) "tags")`) as string[];
+  const tagsOfFirstRow = (ed: Editor): string[] => js(ed, `(hashmap-get (nth 2 (nth 0 (${M}/markdown-datatable-rows))) "tags")`) as string[];
   /** The candidates of the prompt of `t` for an input, through its table. */
   const tCandidates = (ed: Editor, text: string): { value: string; display: string; spans: unknown }[] =>
     js(ed, `(${M}/markdown-datatable-tags-table ${lit(text)} "all-completions")`) as never;

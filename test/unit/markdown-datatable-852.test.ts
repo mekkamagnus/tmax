@@ -144,7 +144,7 @@ const openOne = (ed: Editor, name: string, body: string[]): void => {
 
 /** The tasks the view names, read from the rows it built: (its file from the folder of the fixture, the line of its heading), in the order of the view. */
 const namedByView = (ed: Editor): [string, number][] =>
-  (js(ed, `${M}/markdown-datatable-rows`) as [number, number, { file: string; line: number }][])
+  (js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, { file: string; line: number }][])
     .map(([, , task]) => [task.file.slice(folder.length + 1), task.line] as [string, number]);
 
 /** The rows the view holds, compared with what a match string keeps, by name. */

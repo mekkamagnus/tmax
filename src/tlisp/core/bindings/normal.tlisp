@@ -104,6 +104,8 @@
   (require-module editor/commands/adw-entry)
   (require-module editor/commands/windows)
   (require-module editor/commands/tabs)
+  ;; the row engine: the lists of rows (the datatable first) stand on it, so it loads before them
+  (require-module editor/commands/rows)
   (require-module editor/commands/markdown)
   ;; #278: capture (SPC r d -- compose-then-commit to the daily note).
   (require-module editor/commands/capture)

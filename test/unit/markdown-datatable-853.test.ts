@@ -124,7 +124,7 @@ const cursorText = (ed: Editor): string => js(ed, "(buffer-line (cursor-line))")
 const buffers = (ed: Editor): string[] => js(ed, "(buffer-list)") as string[];
 
 type Task = { file: string; line: number };
-const rowsOf = (ed: Editor): [number, number, Task][] => js(ed, `${M}/markdown-datatable-rows`) as [number, number, Task][];
+const rowsOf = (ed: Editor): [number, number, Task][] => js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, Task][];
 /** The tasks the view names, read from the rows it built: (its file, the line of its heading), in the order of the view. A task that two blocks select stands twice. */
 const namedByView = (ed: Editor): [string, number][] => rowsOf(ed).map(([, , task]) => [task.file.slice(folder.length + 1), task.line] as [string, number]);
 /** Where the rows stand: (the line of their first row, `file:line` of their task). */
@@ -469,7 +469,7 @@ describe("#853: a saved view opens in its own buffer (C-4)", () => {
     await press(ed, "q");
     expect(buffers(ed)).not.toContain(GTD_VIEW);
     expect(buffer(ed)).toBe("*scratch*");
-    expect(js(ed, `${M}/markdown-datatable-rows`)).toEqual([]);
+    expect(js(ed, `(${M}/markdown-datatable-rows)`)).toEqual([]);
   });
 
   test("the lines of the view: the title line names the title of the view; each block in the order of its definition, its rows in the order of the view; the cursor on the first row", async () => {
@@ -1036,14 +1036,14 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     openCode(ed, "gtd");
     bare(ed, VIEW, 3);
     await press(ed, "x");
-    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([[join(folder, "note.md"), 2]]);
+    expect(js(ed, `(${M}/markdown-datatable-marks)`)).toEqual([[join(folder, "note.md"), 2]]);
     expect(shown(ed)[0]).toBe("Marked: 1 row");
     bare(ed, GTD_VIEW, 3);
     await turnTo(ed, VIEW); // the cursor is on the first line of the buffer after the turn
-    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([[join(folder, "note.md"), 2]]); // the mark stayed in its view
+    expect(js(ed, `(${M}/markdown-datatable-marks)`)).toEqual([[join(folder, "note.md"), 2]]); // the mark stayed in its view
     executeTlisp(ed, `(cursor-move ${lineOfTask(ed, "note.md", 2)} 0)`); // as the view is drawn with its line of the marks
     await press(ed, "X");
-    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([]);
+    expect(js(ed, `(${M}/markdown-datatable-marks)`)).toEqual([]);
     // X pressed at once after a switch by code unmarks in the view of the buffer shown
     executeTlisp(ed, "(cursor-move 3 0)");
     await press(ed, "x");
@@ -1052,7 +1052,7 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     bare(ed, VIEW, 4);
     await press(ed, "X");
     await turnTo(ed, VIEW);
-    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([]);
+    expect(js(ed, `(${M}/markdown-datatable-marks)`)).toEqual([]);
     expect(shown(ed)[0]).toBe(`Datatable: ${folder} (7 tasks)`);
     await turnTo(ed, GTD_VIEW);
     bare(ed, VIEW, 3);
@@ -1110,20 +1110,20 @@ describe("#853: several views open at once, each with its own state (C-11)", () 
     openCode(ed); // the default view first: its buffer is there for the turn
     openCode(ed, "gtd");
     await press(ed, "x");
-    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([[join(folder, "daily.md"), 0]]);
+    expect(js(ed, `(${M}/markdown-datatable-marks)`)).toEqual([[join(folder, "daily.md"), 0]]);
     await turnTo(ed, VIEW);
-    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([]);
+    expect(js(ed, `(${M}/markdown-datatable-marks)`)).toEqual([]);
     expect(shown(ed)[0]).toBe(`Datatable: ${folder} (7 tasks)`);
     expect(shown(ed)[2]).toBe(ROW["daily.md:0"]);
     await press(ed, "j", "x"); // the first row (the cursor is on the first line after the turn), marked in the default view
     expect(shown(ed)[0]).toBe("Marked: 1 row");
     await turnTo(ed, GTD_VIEW);
-    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([[join(folder, "daily.md"), 0]]);
+    expect(js(ed, `(${M}/markdown-datatable-marks)`)).toEqual([[join(folder, "daily.md"), 0]]);
     expect(shown(ed)[0]).toBe("Marked: 1 row");
     await press(ed, "j", "X"); // the first row again (the cursor is on the first line after the turn): unmarked in the view it was marked in
-    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([]);
+    expect(js(ed, `(${M}/markdown-datatable-marks)`)).toEqual([]);
     await turnTo(ed, VIEW);
-    expect(js(ed, `${M}/markdown-datatable-marks`)).toEqual([[join(folder, "daily.md"), 0]]);
+    expect(js(ed, `(${M}/markdown-datatable-marks)`)).toEqual([[join(folder, "daily.md"), 0]]);
   });
 
   test("q closes the view of its buffer alone: the other view stays, with its state, and is the buffer shown when it was the buffer before", async () => {

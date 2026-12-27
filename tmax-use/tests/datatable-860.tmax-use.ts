@@ -38,7 +38,7 @@ type Door = { eval: (form: string) => Promise<unknown> }; // the rows are an exp
 /** One line by row of the view, read from the rows it built: its file, the line of its heading, its state and its tags. */
 const rowsOf = async (frame: Door, folder: string): Promise<string[]> => {
   // the rows are an exported VARIABLE of the module: read as a symbol, never called
-  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")) ":" (hashmap-get (nth 2 row) "state") ":" (string-join "," (hashmap-get (nth 2 row) "tags")))) editor/commands/markdown/datatable/markdown-datatable-rows))');
+  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")) ":" (hashmap-get (nth 2 row) "state") ":" (string-join "," (hashmap-get (nth 2 row) "tags")))) (editor/commands/markdown/datatable/markdown-datatable-rows)))');
   return String(rows).split('\n').filter((one) => one.length > 0).map((one) => (one.startsWith(folder) ? one.slice(folder.length + 1) : one));
 };
 const linesOf = async (path: string): Promise<string[]> => (await fs.readFile(path, 'utf-8')).split('\n');
@@ -107,7 +107,7 @@ test('#860: t asks the tags of the row with completion; Enter writes the one lin
   expectThat(afterFirst[0] === 'daily.md:0:todo:home', 'the first row with its new tag', afterFirst[0]);
   expectThat(same(afterFirst.slice(1), before.slice(1)), 'every other row as it was', afterFirst.slice(1));
   // and the cursor is on the first line of the row written (read from the rows the view built)
-  const rowLine = Number(await frame.eval('(nth 0 (nth 0 editor/commands/markdown/datatable/markdown-datatable-rows))'));
+  const rowLine = Number(await frame.eval('(nth 0 (nth 0 (editor/commands/markdown/datatable/markdown-datatable-rows)))'));
   const cursorAt = (await frame.cursor()) as { line: number; col: number }; // the door names the column col
   expectThat(cursorAt.line === rowLine && cursorAt.col === 0, 'the cursor on the first line, at column 0, of the row written', { cursorAt, rowLine });
   expectThat(String(await frame.statusLine()).includes('Tags written to 1 heading'), 'the status line to say what was written', await frame.statusLine());

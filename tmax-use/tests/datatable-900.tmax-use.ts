@@ -51,7 +51,7 @@ type Frame = { eval: (form: string) => Promise<unknown>; keys: (sequence: string
 /** The rows the view draws, as `file:line`, the folder of the fixture cut from the file. */
 const rowsOf = async (frame: Frame, folder: string): Promise<string[]> => {
   // the rows are an exported VARIABLE of the module: read as a symbol, never called; one line by row
-  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")))) editor/commands/markdown/datatable/markdown-datatable-rows))');
+  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")))) (editor/commands/markdown/datatable/markdown-datatable-rows)))');
   return String(rows).split('\n').filter((one) => one.length > 0).map((one) => one.startsWith(folder) ? one.slice(folder.length + 1) : one);
 };
 /** The session of the prompt as one string, `input|selection|candidates`: a tag holds no blank, so the blank separates. */

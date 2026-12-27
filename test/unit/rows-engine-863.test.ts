@@ -48,7 +48,17 @@ const ev = (ed: Editor, form: string): unknown => {
   };
   return plain(r.right);
 };
-/** A text as a literal of T-Lisp. */
+/** A form run in the editor; its error is KEPT for the freeze (a line by error, under the scene) instead of ending the run. */
+const errors: string[] = [];
+const tl = (ed: Editor, form: string): void => {
+  const r = ed.getInterpreter().execute(form) as { _tag: "Left" | "Right"; left?: { message?: string; details?: { failure?: { line?: number } }; variant?: string } };
+  if (r._tag === "Left") errors.push(`ERROR ${r.left?.variant ?? ""}: ${r.left?.message ?? ""} (datatable.tlisp or rows.tlisp, line ${r.left?.details?.failure?.line ?? "?"})`);
+};
+/** A key pressed in the editor; the errors of what it ran are kept by the freeze. */
+const press = async (ed: Editor, key: string): Promise<void> => {
+  await ed.handleKey(key);
+};
+
 const lit = (text: string): string => `"${text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t")}"`;
 
 // ── the fixture ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -117,18 +127,18 @@ const editor = async (): Promise<Editor> => {
   const fixture = await createEditorFixture({ initialContent: "the buffer the user is in\nsecond line\nthird line\n" });
   opened.push(fixture);
   const ed = fixture.editor;
-  executeTlisp(ed, `(${M}/markdown-datatable-folders-set (list ${lit(folder)}))`);
+  tl(ed, `(${M}/markdown-datatable-folders-set (list ${lit(folder)}))`);
   return ed;
 };
 /** The datatable open in the editor, on the fixture. */
 const datatable = async (): Promise<Editor> => {
   const ed = await editor();
-  executeTlisp(ed, `(${M}/markdown-datatable)`);
+  tl(ed, `(${M}/markdown-datatable)`);
   return ed;
 };
 /** The buffer under the cursor of the editor, the cursor put on LINE, column COLUMN. */
 const onLine = (ed: Editor, line: number, column = 0): void => {
-  executeTlisp(ed, `(cursor-move ${line} ${column})`);
+  tl(ed, `(cursor-move ${line} ${column})`);
 };
 /** The number of the first line of the row whose title holds TEXT, read from the buffer. */
 const rowOf = (ed: Editor, text: string): number => {
@@ -165,7 +175,7 @@ const GROUPS: Group[] = [
     { name: "the default view", run: async (say, ed) => { await say("opened", ed); } },
     { name: "the keys of the view", run: async (say, ed) => {
       for (const [key, label] of [["j", "j"], ["j", "j again"], ["k", "k"], ["Home", "Home"], ["End", "End"], ["G", "G"], ["C-d", "C-d"], ["C-u", "C-u"], ["C-l", "C-l"]] as const) {
-        await ed.handleKey(key);
+        await press(ed, key);
         await say(label, ed);
       }
     } },
@@ -173,193 +183,193 @@ const GROUPS: Group[] = [
       const row = rowOf(ed, "write the failing row first");
       onLine(ed, row + 1);
       await say("on the second line of a wrapped task", ed);
-      await ed.handleKey("k");
+      await press(ed, "k");
       await say("k", ed);
       onLine(ed, row + 1);
-      await ed.handleKey("j");
+      await press(ed, "j");
       await say("j", ed);
       onLine(ed, 0);
-      await ed.handleKey("j");
+      await press(ed, "j");
       await say("j on the title line", ed);
-      await ed.handleKey("k");
+      await press(ed, "k");
       await say("k on the first row", ed);
       onLine(ed, 1);
-      await ed.handleKey("k");
+      await press(ed, "k");
       await say("k on the blank line", ed);
     } },
     { name: "the marks", run: async (say, ed) => {
       onLine(ed, rowOf(ed, "call the bank"));
-      await ed.handleKey("x");
+      await press(ed, "x");
       await say("x on the first marked task", ed);
       onLine(ed, rowOf(ed, "write the agenda RFC"));
-      await ed.handleKey("x");
+      await press(ed, "x");
       await say("x on the second marked task", ed);
-      await ed.handleKey("x");
+      await press(ed, "x");
       await say("x again on a marked task", ed);
-      await ed.handleKey("X");
+      await press(ed, "X");
       await say("X", ed);
-      await ed.handleKey("X");
+      await press(ed, "X");
       await say("X again on a task not marked", ed);
       onLine(ed, 0);
-      await ed.handleKey("x");
+      await press(ed, "x");
       await say("x on the title line", ed);
     } },
     { name: "the pages right and left at a narrow window, and the columns", run: async (say, ed) => {
       onLine(ed, rowOf(ed, "file the issue"));
-      await ed.handleKey("L");
+      await press(ed, "L");
       await say("L", ed);
-      await ed.handleKey("C-b");
+      await press(ed, "C-b");
       await say("C-b", ed);
-      await ed.handleKey("C-f");
+      await press(ed, "C-f");
       await say("C-f", ed);
-      await ed.handleKey("H");
+      await press(ed, "H");
       await say("H", ed);
     } },
     { name: "g reads the files again", run: async (say, ed) => {
       onLine(ed, rowOf(ed, "call the bank"));
-      await ed.handleKey("g");
+      await press(ed, "g");
       await say("g", ed);
     } },
     { name: "the jumps", run: async (say, ed) => {
       // the row is read before the split: at the width of the narrower window its title wraps and is not whole on any line
       const row = rowOf(ed, "measure the gathering cost first");
-      await ed.handleKey("Tab");
+      await press(ed, "Tab");
       await say("Tab", ed);
-      executeTlisp(ed, "(window-prev)");
+      tl(ed, "(window-prev)");
       await say("back in the window of the list", ed);
       onLine(ed, row);
-      await ed.handleKey(" ");
+      await press(ed, " ");
       await say("the space bar", ed);
-      await ed.handleKey("Enter");
+      await press(ed, "Enter");
       await say("Enter", ed);
-      executeTlisp(ed, `(switch-to-buffer ${lit(VIEW)})`);
+      tl(ed, `(switch-to-buffer ${lit(VIEW)})`);
       await say("the list again, by switch-to-buffer", ed);
       onLine(ed, 0);
-      await ed.handleKey("Enter");
+      await press(ed, "Enter");
       await say("Enter on the title line", ed);
     } },
   ] },
   { name: "the filter", open: datatable, scenes: [
     { name: "the filter", run: async (say, ed) => {
-      executeTlisp(ed, `(${M}/markdown-datatable-filter-accept "tmax")`);
+      tl(ed, `(${M}/markdown-datatable-filter-accept "tmax")`);
       await say("the filter tmax", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable-filter-accept "next|doing")`);
+      tl(ed, `(${M}/markdown-datatable-filter-accept "next|doing")`);
       await say("the filter next|doing", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable-filter-accept "nothing")`);
+      tl(ed, `(${M}/markdown-datatable-filter-accept "nothing")`);
       await say("a filter that keeps no row", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable-filter-clear)`);
+      tl(ed, `(${M}/markdown-datatable-filter-clear)`);
       await say("cleared", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable-filter-accept "todo")`);
+      tl(ed, `(${M}/markdown-datatable-filter-accept "todo")`);
       onLine(ed, rowOf(ed, "fix the parser crash on lambdas"));
-      await ed.handleKey("x");
+      await press(ed, "x");
       await say("a mark under a filter", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable-filter-accept "next")`);
+      tl(ed, `(${M}/markdown-datatable-filter-accept "next")`);
       await say("the marked task left out by the filter", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable-filter-clear)`);
+      tl(ed, `(${M}/markdown-datatable-filter-clear)`);
       await say("the filter cleared: the star is back", ed);
     } },
   ] },
   { name: "what is not saved", open: editor, scenes: [
     { name: "what is not saved", run: async (say, ed) => {
-      executeTlisp(ed, `(find-file-open ${lit(join(folder, "daily.md"))})`);
-      executeTlisp(ed, '(progn (cursor-move 2 0) (buffer-insert "typed and not saved") t)');
-      executeTlisp(ed, `(${M}/markdown-datatable)`);
+      tl(ed, `(find-file-open ${lit(join(folder, "daily.md"))})`);
+      tl(ed, '(progn (cursor-move 2 0) (buffer-insert "typed and not saved") t)');
+      tl(ed, `(${M}/markdown-datatable)`);
       await say("opened from a buffer with changes not saved", ed);
       onLine(ed, rowOf(ed, "fix the parser crash on lambdas"));
-      await ed.handleKey("Enter");
+      await press(ed, "Enter");
       await say("Enter on a task of the file not saved", ed);
     } },
   ] },
   { name: "the views", open: editor, scenes: [
     { name: "a view of two blocks, a view of one block, a block that selects nothing", run: async (say, ed) => {
-      executeTlisp(ed, `(${M}/markdown-datatable-define-view "gtd" "Getting things done" '(("To Refile" "todo") ("Next" "next|doing") ("Done last week" "completed") ("Nothing here" "nothingtag")))`);
-      executeTlisp(ed, `(${M}/markdown-datatable-define-view "one" "One block" '(("Only the next" "next")))`);
-      executeTlisp(ed, `(${M}/markdown-datatable "gtd")`);
+      tl(ed, `(${M}/markdown-datatable-define-view "gtd" "Getting things done" '(("To Refile" "todo") ("Next" "next|doing") ("Done last week" "completed") ("Nothing here" "nothingtag")))`);
+      tl(ed, `(${M}/markdown-datatable-define-view "one" "One block" '(("Only the next" "next")))`);
+      tl(ed, `(${M}/markdown-datatable "gtd")`);
       await say("the view gtd", ed);
       onLine(ed, rowOf(ed, "measure the gathering cost first"));
-      await ed.handleKey("j");
+      await press(ed, "j");
       await say("j to the line after a block", ed);
-      await ed.handleKey("k");
+      await press(ed, "k");
       await say("k back", ed);
       onLine(ed, 1);
-      await ed.handleKey("x");
+      await press(ed, "x");
       await say("x in a view of blocks", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable "one")`);
+      tl(ed, `(${M}/markdown-datatable "one")`);
       await say("the view of one block", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable "nothingtag")`);
+      tl(ed, `(${M}/markdown-datatable "nothingtag")`);
       await say("a view whose name no block gives", ed);
     } },
     { name: "two views open at once", run: async (say, ed) => {
-      executeTlisp(ed, `(${M}/markdown-datatable-define-view "gtd" "Getting things done" '(("To Refile" "todo") ("Next" "next|doing")))`);
-      executeTlisp(ed, `(${M}/markdown-datatable)`);
+      tl(ed, `(${M}/markdown-datatable-define-view "gtd" "Getting things done" '(("To Refile" "todo") ("Next" "next|doing")))`);
+      tl(ed, `(${M}/markdown-datatable)`);
       onLine(ed, rowOf(ed, "call the bank"));
-      await ed.handleKey("x");
+      await press(ed, "x");
       await say("the default view, one task marked", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable "gtd")`);
+      tl(ed, `(${M}/markdown-datatable "gtd")`);
       onLine(ed, rowOf(ed, "Write the renderer spike"));
-      await ed.handleKey("x");
+      await press(ed, "x");
       await say("the view gtd, another task marked", ed);
-      executeTlisp(ed, `(switch-to-buffer ${lit(VIEW)})`);
+      tl(ed, `(switch-to-buffer ${lit(VIEW)})`);
       await say("the default view again", ed);
-      await ed.handleKey("q");
+      await press(ed, "q");
       await say("q in the default view", ed);
-      executeTlisp(ed, '(switch-to-buffer "*Datatable: gtd*")');
+      tl(ed, '(switch-to-buffer "*Datatable: gtd*")');
       await say("the view gtd again", ed);
-      await ed.handleKey("q");
+      await press(ed, "q");
       await say("q in the view gtd", ed);
     } },
   ] },
   { name: "the settings: the ellipsis, the state tags, no task", open: editor, scenes: [
     { name: "the ellipsis", run: async (say, ed) => {
-      executeTlisp(ed, `(${M}/markdown-datatable-ellipsis-toggle)`);
-      executeTlisp(ed, `(${M}/markdown-datatable)`);
+      tl(ed, `(${M}/markdown-datatable-ellipsis-toggle)`);
+      tl(ed, `(${M}/markdown-datatable)`);
       await say("the view with the ellipsis on", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable-ellipsis-toggle)`);
+      tl(ed, `(${M}/markdown-datatable-ellipsis-toggle)`);
       await say("the ellipsis turned off in the view", ed);
     } },
     { name: "the state tags in another order", run: async (say, ed) => {
-      executeTlisp(ed, `(${M}/markdown-datatable-state-tags-set (list "next" "todo"))`);
-      await ed.handleKey("g");
+      tl(ed, `(${M}/markdown-datatable-state-tags-set (list "next" "todo"))`);
+      await press(ed, "g");
       await say("two states only, next first", ed);
     } },
     { name: "no task", run: async (say, ed) => {
-      executeTlisp(ed, `(${M}/markdown-datatable-folders-set (list ${lit(join(folder, "empty-set"))}))`);
-      await ed.handleKey("g");
+      tl(ed, `(${M}/markdown-datatable-folders-set (list ${lit(join(folder, "empty-set"))}))`);
+      await press(ed, "g");
       await say("a folder with no task", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable-folders-set (list))`);
-      await ed.handleKey("g");
+      tl(ed, `(${M}/markdown-datatable-folders-set (list))`);
+      await press(ed, "g");
       await say("no folder at all", ed);
-      executeTlisp(ed, `(${M}/markdown-datatable-define-view "none" "A view with no task" '(("Nothing" "nothingtag")))`);
-      executeTlisp(ed, `(${M}/markdown-datatable "none")`);
+      tl(ed, `(${M}/markdown-datatable-define-view "none" "A view with no task" '(("Nothing" "nothingtag")))`);
+      tl(ed, `(${M}/markdown-datatable "none")`);
       await say("a view whose block selects nothing", ed);
     } },
   ] },
   { name: "the help and the keys that are no key", open: datatable, scenes: [
     { name: "the help", run: async (say, ed) => {
-      await ed.handleKey("?");
+      await press(ed, "?");
       await say("the page of the help", ed);
-      await ed.handleKey("q");
+      await press(ed, "q");
       await say("q on the page", ed);
     } },
     { name: "keys that are no key of the view, and the count", run: async (say, ed) => {
       for (const key of ["i", "d", "n", "l", "e", "S", ":"]) {
-        await ed.handleKey(key);
+        await press(ed, key);
         await say(key, ed);
       }
-      await ed.handleKey("3");
-      await ed.handleKey("j");
+      await press(ed, "3");
+      await press(ed, "j");
       await say("3 then j", ed);
     } },
   ] },
   { name: "q", open: editor, scenes: [
     { name: "q", run: async (say, ed) => {
       onLine(ed, 2, 3);
-      executeTlisp(ed, `(${M}/markdown-datatable)`);
+      tl(ed, `(${M}/markdown-datatable)`);
       onLine(ed, rowOf(ed, "call the bank"));
-      await ed.handleKey("Tab");
-      executeTlisp(ed, "(window-prev)");
+      await press(ed, "Tab");
+      tl(ed, "(window-prev)");
       await say("after Tab, back in the window of the list", ed);
-      await ed.handleKey("q");
+      await press(ed, "q");
       await say("q", ed);
     } },
   ] },
@@ -375,6 +385,7 @@ const freezeText = async (): Promise<string> => {
       await one.run(async (label, editor) => {
         out.push(`-- ${label}`);
         out.push(...snap(editor));
+        out.push(...errors.splice(0));
       }, ed);
     }
   }
@@ -389,12 +400,64 @@ describe("SPEC-863 piece 1: the freeze of the datatable (C-3)", () => {
       console.log(`the freeze written: ${FIXTURE} (${text.length} bytes, ${text.split("\n").length} lines)`);
       return;
     }
+    // the text of the branch, for a read of every difference (a file under GRADE/, never committed)
+    if (process.env.ROWS863_DUMP) writeFileSync(process.env.ROWS863_DUMP, text, "utf-8");
     const frozen = readFileSync(FIXTURE, "utf-8");
-    const mine = text.split("\n");
-    const theirs = frozen.split("\n");
-    const first = mine.findIndex((line, i) => line !== theirs[i]);
-    // the first line that differs, with what the fixture holds there
-    expect(first, first < 0 ? "" : `line ${first + 1}: the branch holds ${JSON.stringify(mine[first])} where main held ${JSON.stringify(theirs[first])}`).toBe(-1);
-    expect(mine.length).toBe(theirs.length);
+    const theirs = snaps(frozen);
+    const mine = snaps(text);
+    expect(mine.map((one) => one.name)).toEqual(theirs.map((one) => one.name)); // the same scenes under the same names
+    const wrong: string[] = [];
+    const changed = new Set<string>();
+    mine.forEach((one, i) => {
+      const main = theirs[i]!;
+      const name = `${one.group} / ${one.scene} / ${one.label}`;
+      if (JSON.stringify(one.lines) === JSON.stringify(main.lines)) return;
+      const intended = INTENDED[name];
+      if (intended && JSON.stringify(intended(main.lines)) === JSON.stringify(one.lines)) changed.add(name);
+      else wrong.push(`${name}: main held ${JSON.stringify(main.lines.slice(0, 8))}; the branch holds ${JSON.stringify(one.lines.slice(0, 8))}`);
+    });
+    // no difference that is not one of the intended ones, and each intended one is there
+    expect(wrong).toEqual([]);
+    expect([...changed].sort()).toEqual(Object.keys(INTENDED).sort());
   }, 240_000);
 });
+
+/** A snap of the freeze: its lines under the label of its scene, of its group. */
+type Snap = { group: string; scene: string; label: string; lines: string[] };
+const snaps = (text: string): Snap[] => {
+  const out: Snap[] = [];
+  let group = "";
+  let scene = "";
+  for (const line of text.split("\n")) {
+    if (line.startsWith("# ")) group = line.slice(2);
+    else if (line.startsWith("== ")) scene = line.slice(3);
+    else if (line.startsWith("-- ")) out.push({ group, scene, label: line.slice(3), lines: [] });
+    else if (out.length > 0 && !line.startsWith("#")) out[out.length - 1]!.lines.push(line);
+  }
+  return out;
+};
+
+/**
+ * The snaps where the branch DIFFERS from main, each intended and each the whole change: `q` gives the buffer shown
+ * before the list back BY ITS IDENTITY, with its cursor where it was when the list opened (the spec, C-5). Main
+ * put the cursor at the top of that buffer, and when that buffer was killed meanwhile it left on the screen
+ * whatever buffer the editor chose after the kill. Keyed by the group, the scene and the label; each holds the
+ * lines of the branch as a function of the lines of main. Every other snap is equal, line for line.
+ */
+const INTENDED: Record<string, (main: string[]) => string[]> = {
+  // the cursor stands where it was in the buffer before (line 2, column 3) when the view opened
+  "q / q / q": (main) => main.map((line) => (line.startsWith("cursor ") ? "cursor 2:3" : line)),
+  // the view was opened from *Datatable: one*, where the cursor stood on line 2
+  "the views / two views open at once / q in the default view": (main) => main.map((line) => (line.startsWith("cursor ") ? "cursor 2:0" : line)),
+  // the buffer before (*Datatable*) was killed by the q before it: by its identity it is not *Datatable* rebuilt, and *scratch* is shown
+  "the views / two views open at once / q in the view gtd": () => [
+    "buffer *scratch*",
+    "cursor 0:0",
+    "mode lisp-interaction",
+    "window 1:0",
+    "status ",
+    "| ;; This buffer is for text that is not saved, and for T-Lisp evaluation.",
+    "| ;; To create a file, visit it with :e FILE and enter text in its buffer.",
+    "| ",
+  ],
+};

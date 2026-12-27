@@ -36,7 +36,7 @@ const KEPT: Record<string, [string, number][]> = {
 
 const rowsOf = async (frame: { eval: (form: string) => Promise<unknown> }, folder: string): Promise<string[]> => {
   // the rows are an exported VARIABLE of the module: read as a symbol, never called; one line by row
-  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")))) editor/commands/markdown/datatable/markdown-datatable-rows))');
+  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")))) (editor/commands/markdown/datatable/markdown-datatable-rows)))');
   return String(rows).split('\n').filter((one) => one.length > 0).map((one) => one.startsWith(folder) ? one.slice(folder.length + 1) : one);
 };
 

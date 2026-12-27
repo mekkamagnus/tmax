@@ -177,14 +177,14 @@ const openRaw = (ed: Editor, files: Record<string, string>): void => {
 
 /** The tasks the view names, read from the rows it built: (its file from the folder of the fixture, the line of its heading, its state, its scope tags), in the order of the view. */
 const rowsOf = (ed: Editor): Row[] =>
-  (js(ed, `${M}/markdown-datatable-rows`) as [number, number, { file: string; line: number; state?: string; tags?: string[] }][])
+  (js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, { file: string; line: number; state?: string; tags?: string[] }][])
     .map(([, , task]) => {
       return [task.file.slice(folder.length + 1), task.line, (task.state ?? "") as string, (task.tags ?? []) as string[]] as Row;
     });
 
 /** The number of the first line of the row of the task (its file, the line of its heading), or -1 when the view holds no such row. */
 const lineOfRow = (ed: Editor, file: string, line: number): number => {
-  const found = (js(ed, `${M}/markdown-datatable-rows`) as [number, number, { file: string; line: number }][])
+  const found = (js(ed, `(${M}/markdown-datatable-rows)`) as [number, number, { file: string; line: number }][])
     .find(([, , task]) => task.file === inFolder(file) && task.line === line);
   return found ? found[0] : -1;
 };
@@ -241,9 +241,9 @@ const bufferLines = (ed: Editor, file: string): string[] => (inBuffer(ed, file, 
 const modified = (ed: Editor, file: string): unknown =>
   js(ed, `(mapcar (lambda (b) (hashmap-get b "modified")) (filter (lambda (b) (string= (hashmap-get b "name") ${lit(inFolder(file))})) (buffer-list-details)))`);
 
-const marksCount = (ed: Editor): number => (js(ed, `${M}/markdown-datatable-marks`) as unknown[]).length;
+const marksCount = (ed: Editor): number => (js(ed, `(${M}/markdown-datatable-marks)`) as unknown[]).length;
 /** The marks as they stand: (the file, the line) of each, in the order they were marked. */
-const marks = (ed: Editor): [string, number][] => js(ed, `${M}/markdown-datatable-marks`) as [string, number][];
+const marks = (ed: Editor): [string, number][] => js(ed, `(${M}/markdown-datatable-marks)`) as [string, number][];
 
 /** The candidates of the prompt of the refile for an input, through the table the prompt asks by name. */
 const candidates = (ed: Editor, value: string): { value: string; display: string }[] =>

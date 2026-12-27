@@ -42,7 +42,7 @@ type Door = { eval: (form: string) => Promise<unknown> }; // the rows are an exp
 /** The rows of the view, as `file:line:state:tags`, the file named from the folder of the fixture: the scan holds the canonical path of a file, and the folder of the test may be spelled otherwise. */
 const rowsOf = async (frame: Door): Promise<string[]> => {
   // the rows are an exported VARIABLE of the module: read as a symbol, never called
-  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")) ":" (hashmap-get (nth 2 row) "state") ":" (string-join "," (hashmap-get (nth 2 row) "tags")))) editor/commands/markdown/datatable/markdown-datatable-rows))');
+  const rows = await frame.eval('(string-join "\\n" (mapcar (lambda (row) (concat (hashmap-get (nth 2 row) "file") ":" (number-to-string (hashmap-get (nth 2 row) "line")) ":" (hashmap-get (nth 2 row) "state") ":" (string-join "," (hashmap-get (nth 2 row) "tags")))) (editor/commands/markdown/datatable/markdown-datatable-rows)))');
   return String(rows).split('\n').filter((one) => one.length > 0).map((one) => one.slice(one.lastIndexOf('/journal/') + '/journal/'.length));
 };
 const linesOf = async (path: string): Promise<string[]> => (await fs.readFile(path, 'utf-8')).split('\n');
@@ -123,7 +123,7 @@ test('#862: R asks for a destination with the list of the files under the input 
   expectThat(same(await linesOf(note), [...NOTE_AFTER_THE_FIRST, '']), 'note.md after the first move: the subtree under Work, one level deeper, a blank line parting it', await linesOf(note));
   const afterFirst = await rowsOf(frame);
   expectThat(afterFirst.join(' | ') === 'note.md:3:todo:tmax | note.md:5:todo: | daily.md:0:next:errand | daily.md:1:doing:', 'the rows after the first move: the task and its subtask under note.md', afterFirst);
-  const rowLine = Number(await frame.eval('(nth 0 (nth 0 editor/commands/markdown/datatable/markdown-datatable-rows))'));
+  const rowLine = Number(await frame.eval('(nth 0 (nth 0 (editor/commands/markdown/datatable/markdown-datatable-rows)))'));
   const cursorAt = (await frame.cursor()) as { line: number; col: number }; // the door names the column col
   expectThat(cursorAt.line === rowLine && cursorAt.col === 0, 'the cursor on the row of the task refiled', { cursorAt, rowLine });
   expectThat(String(await frame.statusLine()).includes('Refiled: 1 heading to note.md (under Work)'), 'the status line to say what moved', await frame.statusLine());
