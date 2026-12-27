@@ -213,6 +213,8 @@ user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are tho
   two streams read in their order.
 - The command menu of a program (#949); the list of GitHub issues (#950).
 - #952, unless piece 4 shows that it comes from the cause of #623 (Q-2).
+- What SPEC-500 and ADR-0197 still say of `run-node` and `comint-eof` (that the buffer of Node.js stays empty; that no key sends the end of
+  the input): piece 5 of this row (#524) amends them (round 2 of piece 1, finding 4).
 
 ## Where the rest is
 
