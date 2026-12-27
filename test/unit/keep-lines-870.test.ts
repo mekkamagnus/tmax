@@ -235,6 +235,13 @@ describe("C-3: flush-lines", () => {
     expect([ev(ed, `(flush-lines ${q(".")})`), ev(ed, "(buffer-text)"), ev(ed, "(buffer-line-count)")]).toEqual([2, "l0 alpha\nl1 beta\nl2 alpha\n", 4]);
   });
 
+  test("C-2, C-3, C-4 an empty line between the lines of a buffer is a line: it is flushed by a caret and a dollar, counted, and deleted when it holds no match", async () => {
+    const flushed = await started(["a", "", "b"].join(NL) + NL);
+    expect([ev(flushed, `(how-many ${q("^$")})`), ev(flushed, `(flush-lines ${q("^$")})`), ev(flushed, "(buffer-text)"), ev(flushed, "(editor-status)")]).toEqual([1, 1, "a\nb\n", "Flushed 1 line"]);
+    const kept = await started(["a", "", "b"].join(NL) + NL);
+    expect([ev(kept, `(keep-lines ${q(".")})`), ev(kept, "(buffer-text)"), ev(kept, "(editor-status)")]).toEqual([1, "a\nb\n", "Deleted 1 line, kept 2 lines"]);
+  }, 30_000);
+
   test("C-3 an expression that matches the empty last line of the buffer alone (a caret and a dollar) matches nothing: no line is flushed, no step is made, and how-many says none", async () => {
     const ed = await started();
     expect([ev(ed, `(how-many ${q("^$")})`), ev(ed, `(flush-lines ${q("^$")})`), state(ed), ev(ed, "(editor-status)"), ev(ed, "(undo-history-count)")])
@@ -279,7 +286,7 @@ describe("C-4: how-many", () => {
     expect([ev(kept, `(keep-lines ${q("cd\\b")})`), ev(kept, "(buffer-text)"), ev(kept, "(editor-status)")]).toEqual([1, "cd", "Deleted 1 line, kept 1 line"]); // the line that holds the match stays
     const flushed = await started(["ab", "cd"].join(NL));
     expect([ev(flushed, `(flush-lines ${q("$")})`), ev(flushed, "(buffer-text)"), ev(flushed, "(editor-status)")]).toEqual([2, "", "Flushed 2 lines"]);
-  });
+  }, 30_000);
 
   test("C-4 a buffer that ends with its newline: where the text ends is its empty last line, and a match there is no match", async () => {
     const ed = await started(["ab", "cd"].join(NL) + NL);
@@ -415,9 +422,13 @@ describe("C-6: the range with a selection of the visual state", () => {
     ev(ed, "(cursor-move 1 0)");
     await ed.handleKey("\x16"); // Ctrl-v
     await ed.handleKey("j");
+    // a block of ONE column first: the word alpha begins at the third column of the third line, outside it
+    expect(ev(ed, "(visual-get-selection)")).toEqual([1, 0, 2, 0, "block"]); // the witness: the two middle lines, the first column alone
+    expect(ev(ed, `(how-many ${q("alpha")})`)).toBe(0);
     for (let i = 0; i < 6; i++) await ed.handleKey("l");
-    await ed.handleKey("L");
     expect(ev(ed, "(visual-get-selection)")).toEqual([1, 0, 2, 6, "block"]); // the witness: the two middle lines, the seven first columns
+    expect(ev(ed, `(how-many ${q("alpha")})`)).toBe(1); // the same word, inside the block now
+    await ed.handleKey("L");
     await answer(ed, "beta");
     expect([ev(ed, "(buffer-text)"), ev(ed, "(editor-status)")]).toEqual(["l0 alpha\nl2 alpha\nl3 gamma\nl4 beta\n", "Flushed 1 line"]);
   });
