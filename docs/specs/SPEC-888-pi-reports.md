@@ -1,6 +1,6 @@
 # SPEC-888 — pi reports itself to the editor: a TypeScript extension, installed by the same door as the hooks (#888)
 
-Status: in grading, branch `issue-888` (2026-12-27, 15:25) — built on main `05664b52d`: the file of the piece 24 pass, 0 fail (the real pi in a terminal of tmax through the real client; the three typechecks at exit 0; 28 of 30 neighbours green under the lock, the two red read in RECORD-888 M-11); round 1 is next
+Status: at 9 (round 1) on 2026-12-27 at 15:45 — landing by the tab; main has not moved (`05664b52d`). Round 1: C-1 to C-9 MET, six findings MINOR (three of the code and its rows, three of the papers), fixed or corrected after the round (RECORD-888, "Round 1"); one of them found a defect of the compiled binary on main (RECORD-888, M-16). The runs of the end are made on the head that lands
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-888-pi-reports.md` beside this file. This file changes only when the goal, a
@@ -51,7 +51,8 @@ it is asked for pi. Measured on the real pi in a terminal of tmax, with no promp
 - **The place of the extension**: the seam of the hook script. `(tmax-agent-hook-path)` answers the script, as
   today; `(tmax-agent-hook-path "pi")` answers the extension — in the tree when tmax runs from its sources,
   beside the cache of the binary at `~/.cache/tmax/pi-agent-report.ts` when tmax runs compiled (an asset of
-  the binary, written again when the binary carries another text). No new callable.
+  the binary under its BASENAME, written again when the binary carries another text; the script is read under its
+  basename too since round 1 — RECORD-888, M-16). No new callable.
 - **The installer** (`src/tlisp/core/agents/hooks.tlisp`): after claude and codex, pi — when `pi` is on the
   PATH (`exec-lookup`: a program that is not installed gets no folder in the HOME). The folder
   `~/.pi/agent/extensions/` is made when absent; the extension is written only when it is not there or is not
@@ -145,8 +146,12 @@ it is asked for pi. Measured on the real pi in a terminal of tmax, with no promp
   skipping download.`, `ripgrep not found. …`): a terminal of tmax that runs pi with the variable holds them
   above its screen. For the lead: whether pi without the variable downloads the two programs, and where to,
   was not measured (the row never runs pi without it).
-- **Ctrl+D typed through `shell-send` did not end pi in a terminal of the daemon** (read twice, RECORD-888 M-9),
-  where it ends pi in a pseudo-terminal of its own. The cause is not found. For the lead.
+- **Ctrl+D typed through `shell-send` did not end pi in the row of the real pi, nor after a turn** (RECORD-888,
+  M-9 and its correction M-15), where it ends pi in a pseudo-terminal of its own and in a terminal whose view stays
+  shown. The cause is not found. For the lead.
+- **The binary the USER runs fails `M-x agent-hooks-install`** (read from `/usr/local/bin/tmax`, the build of
+  `9ef7ce59f`: RECORD-888, M-16): the primitive read its asset under a folder of the tree that the binary does not
+  have. The piece mends the primitive; the binary is built again by the lead at the landing.
 - **`binary-info-332` is red with the `bun` 1.3.9 of the PATH of a tab**, on main as on the branch
   (`ModuleNotFound resolving "./src/tlisp/core"`); green with the 1.4.5 of the orders (RECORD-888 M-11). For the
   lead.
