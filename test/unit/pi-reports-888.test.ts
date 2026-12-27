@@ -2,7 +2,7 @@ import { describe, test, expect, beforeAll, afterAll, beforeEach, afterEach } fr
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
-import piExtension, { AGENT, CLIENTS, EVENTS, clientOnPath } from "../../hooks/pi-agent-report.ts";
+import piExtension, { AGENT, CLIENTS, EVENTS, clientOnPath, deliver } from "../../hooks/pi-agent-report.ts";
 import { createEditorFixture, executeTlisp } from "../helpers/editor-fixture.ts";
 import { restoreClientEnv, startTuiInPty } from "../helpers/tui-client-pty.ts";
 import { testSocketPath } from "../fixtures/server-test-helpers.ts";
@@ -82,10 +82,11 @@ function removePrivate(path: string | undefined): void {
 
 /** A stand-in for the client of tmax in a folder of its own: by every name it is given under `tmaxclient`, else
  *  `tmax`. One call writes its arguments to `argv` (a line by argument, a line `--` after the last), its stdin
- *  to `stdin` and a line to `calls`; it ends with EXIT. It is not a door: it starts nothing. */
-function clientStandIn(exit = 0, name = "tmaxclient"): { folder: string; argv: (call: number) => string[]; stdin: (call: number) => string; calls: () => number } {
+ *  to `stdin` and a line to `calls`; it ends with EXIT, after WAIT seconds when WAIT is not 0. It is not a door:
+ *  it starts nothing. */
+function clientStandIn(exit = 0, name = "tmaxclient", wait = 0): { folder: string; argv: (call: number) => string[]; stdin: (call: number) => string; calls: () => number } {
   const folder = mkdtempSync(join(tmpdir(), "c888-"));
-  writeFileSync(join(folder, name), `#!/bin/sh\nprintf '%s\\n' "$@" >> '${folder}/argv'\nprintf -- '--\\n' >> '${folder}/argv'\nprintf '%s\\n' "$(cat)" >> '${folder}/stdin'\necho called >> '${folder}/calls'\nexit ${exit}\n`);
+  writeFileSync(join(folder, name), `#!/bin/sh\nprintf '%s\\n' "$@" >> '${folder}/argv'\nprintf -- '--\\n' >> '${folder}/argv'\nprintf '%s\\n' "$(cat)" >> '${folder}/stdin'\n${wait === 0 ? "" : `sleep ${wait}\n`}echo called >> '${folder}/calls'\nexit ${exit}\n`);
   chmodSync(join(folder, name), 0o755);
   const lines = (file: string): string[] => (existsSync(join(folder, file)) ? readFileSync(join(folder, file), "utf8").split("\n").filter((line) => line !== "") : []);
   return {
@@ -239,6 +240,42 @@ describe("#888 — the extension against the API of pi (a fake pi, a stand-in cl
       expect(launcher.argv(0)).toEqual(["--not-private", "-s", "/the-socket-of-a-daemon/s", "--agent-report", "--agent", "pi", "--terminal", "term-pi-1"]);
       expect(JSON.parse(launcher.stdin(0))).toEqual({ session_id: "s-launcher", hook_event_name: "Stop" });
     } finally { removePrivate(launcher.folder); }
+  });
+
+  test("Q-4 the handler AWAITS its client: a client that waits half a second before it writes has written when the handler answers — pi does not go on before its report is delivered", async () => {
+    const slow = clientStandIn(0, "tmaxclient", 0.5);
+    try {
+      await withFolderOnPath(slow.folder, async () => {
+        const handlers = fakePi();
+        await withEnv(BOTH, () => handlers.get("session_start")!({}, contextOf("s-slow")));
+        // read the moment the handler answers: the client is still a client of tmax that was WAITED for
+        expect(slow.calls()).toBe(1);
+      });
+      expect(JSON.parse(slow.stdin(0))).toEqual({ session_id: "s-slow", hook_event_name: "SessionStart" });
+    } finally { removePrivate(slow.folder); }
+  });
+
+  test("C-6 a client that cannot be STARTED is never waited for: its name is not there when the start is made, and the delivery answers", async () => {
+    // the lookup answered a moment before, and the program is gone: no handler of pi waits for it for ever
+    await expect(deliver(join(tmpdir(), "no-such-client-of-tmax-888"), "/the-socket-of-a-daemon/s", "term-pi-1", { hook_event_name: "SessionStart" })).resolves.toBeUndefined();
+    // and without the socket or the terminal nothing is started, and it answers all the same
+    await expect(deliver("/bin/echo", "", "term-pi-1", {})).resolves.toBeUndefined();
+    await expect(deliver("/bin/echo", "/the-socket-of-a-daemon/s", "", {})).resolves.toBeUndefined();
+  });
+
+  test("C-6 a session whose id cannot be read is reported without one, and pi is not failed", async () => {
+    const standIn = clientStandIn();
+    try {
+      await withFolderOnPath(standIn.folder, async () => {
+        const handlers = fakePi();
+        const broken = { sessionManager: { getSessionId: (): string => { throw new Error("no session is running"); } } } as unknown as { sessionManager: { getSessionId(): string | undefined } };
+        await withEnv(BOTH, async () => {
+          await expect(handlers.get("session_start")!({}, broken)).resolves.toBeUndefined();
+          await expect(handlers.get("agent_settled")!({}, broken)).resolves.toBeUndefined();
+        });
+      });
+      expect(JSON.parse(standIn.stdin(1))).toEqual({ hook_event_name: "Stop" });
+    } finally { removePrivate(standIn.folder); }
   });
 
   test("C-6 the client is looked up on the PATH as a program to run: the first of the names that is executable; nothing when the PATH is unset, or holds none of them, or holds one that cannot be run", () => {
@@ -666,17 +703,16 @@ describe("#888 — the REAL pi in a terminal of tmax, through the real client", 
       client.write("\x07");
       await client.waitForFrame((f) => f.text.includes("Some plain text here.") && !f.text.includes("Agent:"), "the file after C-g", client.mark(), 30_000);
     } finally {
-      // pi is ended through the terminal of the run (Ctrl+D is the exit of pi) while the observer is still up; the
-      // pid the run owns says whether it ended — and ends it by its number when it did not, its start time read again
-      if (piPid !== undefined && psOf(piPid) !== undefined && id !== "") {
-        await evalIn(`(shell-send ${lisp(id)} ${lisp("\x04")})`).catch(() => undefined);
-        const end = Date.now() + 15_000;
-        while (Date.now() < end && psOf(piPid) !== undefined) await sleep(250);
-        const left = psOf(piPid);
-        if (left !== undefined) {
-          if (left.start === piStart) process.kill(piPid, "SIGTERM");
-          const last = Date.now() + 10_000;
-          while (Date.now() < last && psOf(piPid) !== undefined) await sleep(250);
+      // pi is ended BY ITS NUMBER: the pid the run owns, with its start time read again first (a pid with another
+      // start time is another process, and is never signalled). Ctrl+D typed through `shell-send` was tried and
+      // measured twice not to end pi in a terminal of the daemon (it ends it in a pseudo-terminal of its own).
+      if (piPid !== undefined && id !== "") {
+        const seen = psOf(piPid);
+        if (seen !== undefined && seen.start === piStart) {
+          process.kill(piPid, "SIGTERM");
+          const end = Date.now() + 15_000;
+          while (Date.now() < end && psOf(piPid) !== undefined) await sleep(250);
+          console.log(`C-4 the real pi ended by SIGTERM to its pid: ${psOf(piPid) === undefined ? "it is gone" : "it is STILL RUNNING"}`);
         }
       }
       try { await client?.stop(); } catch { /* already gone */ }

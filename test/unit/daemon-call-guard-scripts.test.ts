@@ -276,7 +276,8 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(files).toEqual(Object.keys(TEST_FILES).sort());
     // A test of the way "settings" carries a private HOME and a private TMPDIR itself.
     const withSettings = Object.entries(TEST_FILES).filter(([, way]) => way === "settings");
-    expect(withSettings.length).toBe(13);
+    // #888 adds its file with the three settings: the 14.
+    expect(withSettings.length).toBe(14);
     // The check is SEEN to refuse (round 3, F-58): a source without its HOME settings does not
     // pass. It reads the FILE: the environment of each spawn of a TypeScript call is not read
     // here (SPEC-505 says so under Open).
