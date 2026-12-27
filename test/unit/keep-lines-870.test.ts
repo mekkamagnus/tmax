@@ -77,7 +77,7 @@ const searched = async (ed: Editor, pattern: string): Promise<void> => {
 };
 
 /** The buffer, the cursor and the state of the editor, as one list. */
-const state = (ed: Editor): unknown => ev(ed, "(list (buffer-text) (cursor-line) (cursor-column) (editor-mode) (visual-get-selection))");
+const state = (ed: Editor): unknown[] => ev(ed, "(list (buffer-text) (cursor-line) (cursor-column) (editor-mode) (visual-get-selection))") as unknown[];
 
 describe("C-1: the three are commands asked for by name, and no key is bound", () => {
   test("C-1 keep-lines asked for by name opens ONE prompt: its text, the state M-x, the last pattern of the search as its input and the history of occur; Enter runs it with the input; the answer is in the history", async () => {

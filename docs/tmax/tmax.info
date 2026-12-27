@@ -4355,6 +4355,55 @@ Replace operations are exposed as T-Lisp commands:
 ‘replace-apply-all’, ‘replace-exit’, and ‘replace-show-current’ for
 T-Lisp commands that need direct control over replace state.
 
+9.4 Keeping, Flushing and Counting Lines
+========================================
+
+Three commands work on the lines of the current buffer, each with a
+regular expression: ‘keep-lines’, ‘flush-lines’ and ‘how-many’.  No key
+is bound to them: take them from ‘M-x’, or bind them in the
+configuration.  Asked for by name, a command reads its expression in the
+minibuffer, with the history of occur.  Called from T-Lisp, it takes the
+expression as its argument and asks nothing:
+
+     (keep-lines "^[0-9]")
+     (flush-lines "TODO")
+     (how-many "foo")
+
+   The range is from the cursor to the end of the buffer.  When a
+selection of the visual state stands (the command bound to a key of that
+state, or called from T-Lisp), the range is the region alone, its lines
+taken whole, and a match is in the region when it begins there.  A
+selection with no character in it is no region: the command works from
+the cursor, and the status line ends with ‘(the region is empty: from
+the cursor)’.
+
+‘keep-lines’
+     Delete the lines that hold no match for the expression.  When the
+     cursor is not at its first column, the line of the cursor is kept
+     and is not searched.  The status line says ‘Deleted 5 lines, kept 2
+     lines’.
+‘flush-lines’
+     Delete the lines that hold a match.  The line of the cursor is
+     deleted only when a match begins on it at or after the cursor.  The
+     status line says ‘Flushed 3 lines’.
+‘how-many’
+     Say how many matches the range holds: ‘12 matches for "foo"’.  The
+     buffer does not change.
+
+   The lines are taken whole: a match split across lines keeps or
+deletes every line it lies in.  After ‘keep-lines’ and ‘flush-lines’ the
+cursor is at the first column of the line where the range began.  One
+undo gives every line back, with the cursor where it was.
+
+   An upper-case letter in the expression makes the match keep its case;
+otherwise the case is folded, as in the search of Emacs.  ‘^’ and ‘$’
+hold on each line.  The two commands that delete refuse a buffer
+read-only with ‘Buffer is read-only’; ‘how-many’ counts in it.  An empty
+expression is refused with ‘no expression given’, and one that does not
+parse with the words of the engine; the status line names the command.
+From T-Lisp a call returns the number of the lines deleted, or of the
+matches.
+
 
 File: tmax.info,  Node: Kill Ring,  Next: Buffer Management,  Prev: Search and Replace,  Up: Top
 
@@ -6660,6 +6709,7 @@ Index
 * filter, datatable:                     The filter of the view.
                                                              (line    6)
 * first steps:                           Basic Usage.        (line   24)
+* flush-lines:                           Search and Replace. (line   60)
 * folds, markdown:                       Markdown.           (line   89)
 * Frame:                                 Daemon/Client Architecture.
                                                              (line  112)
@@ -6685,6 +6735,7 @@ Index
 * helpgrep:                              Pages of Help.      (line  121)
 * hooks, of the agents:                  The List of the Agents.
                                                              (line   30)
+* how-many:                              Search and Replace. (line   60)
 * i:                                     Insert Mode.        (line    9)
 * if:                                    Configuration.      (line  247)
 * implementation, buffer:                Buffer Management.  (line   82)
@@ -6707,6 +6758,7 @@ Index
 * italic:                                Markdown.           (line  137)
 * JSON-RPC:                              Daemon/Client Architecture.
                                                              (line   88)
+* keep-lines:                            Search and Replace. (line   60)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
 * key-bind:                              Key Bindings.       (line 1985)
@@ -6929,23 +6981,23 @@ Node: Minor Modes102530
 Node: Key Bindings103723
 Node: Operators and Text Objects217613
 Node: Search and Replace219935
-Node: Kill Ring221529
-Node: Buffer Management223300
-Node: Dired226160
-Node: Markdown232737
-Node: The Markdown Datatable264702
-Node: The filter of the view272910
-Node: The edit of the tags276141
-Node: The marks of the view280094
-Node: The refile281589
-Node: Saved views287232
-Node: The ADW View289646
-Node: Configuration296557
-Node: Plugin System304304
-Node: Frontends306504
-Node: Troubleshooting308578
-Node: Command Reference311047
-Node: Index317661
+Node: Kill Ring223908
+Node: Buffer Management225679
+Node: Dired228539
+Node: Markdown235116
+Node: The Markdown Datatable267081
+Node: The filter of the view275289
+Node: The edit of the tags278520
+Node: The marks of the view282473
+Node: The refile283968
+Node: Saved views289611
+Node: The ADW View292025
+Node: Configuration298936
+Node: Plugin System306683
+Node: Frontends308883
+Node: Troubleshooting310957
+Node: Command Reference313426
+Node: Index320040
 
 End Tag Table
 

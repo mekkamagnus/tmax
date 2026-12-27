@@ -1,5 +1,6 @@
 (defmodule editor/commands/replace
-  (export query-replace replace-yes replace-no replace-all replace-quit replace-string)
+  (export query-replace replace-yes replace-no replace-all replace-quit replace-string
+          keep-lines flush-lines how-many keep-lines-accept flush-lines-accept how-many-accept replace-regexp-case-sensitive-p)
 
 ;; replace.tlisp — query-replace commands
 (defun query-replace (find replace &optional start end)
@@ -44,4 +45,271 @@
   "Exit replace mode."
   (replace-exit)
   (editor-set-mode "normal"))
+
+;; ── keep-lines, flush-lines and how-many: the three commands around occur ─────────
+;;
+;; A regular expression and the lines of ONE buffer, from the cursor to the end of the buffer, or
+;; on the region alone when a selection of the visual state stands. Asked for by name, a command
+;; reads its expression in the minibuffer, with the history of occur (its accept function is
+;; named for the minibuffer by its name, as the one of occur is); called from T-Lisp, it takes the
+;; expression as its argument. No key is bound: the three are commands of M-x, and a configuration
+;; binds them where it wants — a key of the visual state gives one of them its region.
+;;
+;; How a command is built. replace-lines-refusal says why it does nothing. replace-lines-range says
+;; where it works: (from-line from-column to-line to-column kind), the end excluded. Then, in ONE
+;; call, replace-lines-plan reads the whole lines of the range, finds the matches that BEGIN in the
+;; range and the lines they lie in, and makes the text that stays. The edit is ONE
+;; buffer-replace-range between undo-begin and undo-commit: one step of the history of the buffer,
+;; and the undo gives the lines and the cursor back.
+;;
+;; What is native is read natively: string-match-spans gives the matches and the newlines in one
+;; pass each (a walk of T-Lisp over a buffer of 5,000 lines costs about 30 ms by nth and 190 by
+;; cdr: the loops below go by nth). The expression is wrapped in (?m:…) so that ^ and $ hold on
+;; each line, as in Emacs; the engine answers an expression that does not parse by a LITERAL match,
+;; so the expression is asked of regexp-test first.
+
+(defun replace-regexp-case-sensitive-p (regexp)
+  "Say whether REGEXP is matched with its case: it holds an upper-case letter that no backslash quotes.
+The rule of the search of Emacs: a lower-case expression folds the case. The commands
+keep-lines, flush-lines and how-many follow it."
+  (let ((len (length regexp)) (i 0) (quoted nil) (found nil))
+    (while (and (not found) (< i len))
+      (let ((ch (substring regexp i (+ i 1))))
+        (cond
+          ((string= ch "\\\\") (setq quoted (not quoted)))
+          ((and (not quoted) (regexp-test "\\\\p{Lu}" ch)) (setq found t))
+          (t (setq quoted nil))))
+      (setq i (+ i 1)))
+    found))
+
+(defun replace-lines-refusal (regexp)
+  "Why the three commands do nothing with REGEXP, or nil: the expression is empty, or it is no regular expression (then the words of the engine)."
+  (if (string= regexp "")
+      "no expression given"
+      (condition-case nil
+        (progn (regexp-test (concat "(?m:" regexp ")") "") nil)
+        (error (words) words))))
+
+(defun replace-lines-range ()
+  "Where the three commands work: (from-line from-column to-line to-column kind), the end excluded.
+With a selection of the visual state that holds a character, the region alone and kind is region: a
+selection of lines is its lines, a selection of characters or a block is from the first character
+it touches to the last. With a selection that holds no character, from the cursor and kind is empty.
+Otherwise from the cursor to the end of the buffer, and kind is cursor."
+  (let ((sel (visual-get-selection)) (last-line (- (buffer-line-count) 1)))
+    (if (and sel (string= (editor-mode) "visual"))
+        (let* ((top (if (< (nth 0 sel) (nth 2 sel)) (nth 0 sel) (nth 2 sel)))
+               (bottom (if (< (nth 0 sel) (nth 2 sel)) (nth 2 sel) (nth 0 sel)))
+               (first-col (if (< (nth 1 sel) (nth 3 sel)) (nth 1 sel) (nth 3 sel)))
+               (last-col (if (< (nth 1 sel) (nth 3 sel)) (nth 3 sel) (nth 1 sel))))
+          (cond
+            ((and (string= (nth 4 sel) "char") (= (nth 0 sel) (nth 2 sel)) (= (nth 1 sel) (nth 3 sel)))
+             (list (cursor-line) (cursor-column) last-line (length (buffer-line last-line)) "empty"))
+            ((string= (nth 4 sel) "line")
+             (list top 0 bottom (length (buffer-line bottom)) "region"))
+            (t
+             (list top first-col bottom (+ last-col 1) "region"))))
+        (list (cursor-line) (cursor-column) last-line (length (buffer-line last-line)) "cursor"))))
+
+(defun replace-lines-plan (range regexp keep)
+  "The edit a command makes on RANGE for REGEXP, as (end-line end-column text deleted kept matches).
+END-LINE and END-COLUMN are the end of the edit in the buffer. KEEP says that the lines which hold a
+match stay and the others go; without it the lines which hold a match go. A line beyond the range is
+left alone, but for one a match that began in the range lies in. DELETED counts the lines that go,
+KEPT the lines that stay because they hold a match, MATCHES the matches that begin in the range. A
+range with no line gives no edit."
+  (let* ((from-line (nth 0 range))
+         (from-column (nth 1 range))
+         (to-line (nth 2 range))
+         (to-column (nth 3 range))
+         (region (string= (nth 4 range) "region"))
+         (last-line (- (buffer-line-count) 1)))
+    (if (> from-line to-line)
+        (list 0 0 "" 0 0 0)
+        (let* (;; from the first line of the range to the end of the buffer: a match that begins in the range can run past its end
+               (tail (buffer-get-range from-line 0 last-line (length (buffer-line last-line))))
+               (pieces (string-split tail "\n"))
+               ;; the empty last line of a buffer is no line: nothing can match in it, and it is not counted
+               (line-total (- (length pieces) (if (string= (last pieces) "") 1 0)))
+               ;; the last line of the range, counted from its first; the end of the range, as an offset in the tail
+               (limit (min (- to-line from-line) (- line-total 1)))
+               (newlines (string-match-spans "\n" tail))
+               (newline-count (length newlines))
+               (end-offset (if (= to-line from-line) to-column (+ to-column (car (nth (- to-line from-line 1) newlines)) 1)))
+               (spans (string-match-spans (concat "(?m:" regexp ")") tail (if (replace-regexp-case-sensitive-p regexp) t false)))
+               (span-count (length spans))
+               ;; the walk: one index by list, each going forward only; FURTHEST is the last line an edit reaches
+               (k 0) (i 0) (h 0)
+               (hits (list))
+               (matches 0)
+               (furthest limit))
+          ;; the lines each match lies in, when the match begins in the range
+          (while (< i span-count)
+            (let* ((span (nth i spans))
+                   (start (car span))
+                   (end (car (cdr span)))
+                   (in-range (and (>= start from-column) (or (not region) (< start end-offset)))))
+              (if in-range
+                  (progn
+                    (setq matches (+ matches 1))
+                    (let ((first-line 0) (last-hit 0) (j 0))
+                      (while (and (< k newline-count) (< (car (nth k newlines)) start)) (setq k (+ k 1)))
+                      (setq first-line k)
+                      (if (> end start)
+                          (while (and (< k newline-count) (< (car (nth k newlines)) (- end 1))) (setq k (+ k 1))))
+                      ;; a match that lies in the empty last line alone keeps or deletes no line
+                      (setq last-hit (min k (- line-total 1)))
+                      (if (<= first-line last-hit)
+                          (progn
+                            (if (> last-hit furthest) (setq furthest last-hit) nil)
+                            (setq j first-line)
+                            (while (<= j last-hit)
+                              (setq hits (cons j hits))
+                              (setq j (+ j 1)))))))))
+            (setq i (+ i 1)))
+          (setq hits (reverse hits))
+          ;; the lines that stay, from the first of the range to the furthest an edit reaches
+          (let* ((hits-count (length hits))
+                 (count (+ furthest 1))
+                 (line 0)
+                 (stays (list))
+                 (kept 0)
+                 (deleted 0))
+            (while (< line count)
+              (while (and (< h hits-count) (< (nth h hits) line)) (setq h (+ h 1)))
+              (let* ((holds (and (< h hits-count) (= (nth h hits) line)))
+                     ;; in the range a line stays when it holds a match or not, as KEEP says; beyond the range it
+                     ;; stays, but when a match that began in the range lies in it and the lines that hold one go
+                     (stays-now (if (<= line limit)
+                                    (or (and keep holds) (and (not keep) (not holds)))
+                                    (not (and (not keep) holds)))))
+                (if stays-now
+                    (progn
+                      (setq stays (cons (nth line pieces) stays))
+                      (if (and keep holds) (setq kept (+ kept 1)) nil))
+                    (setq deleted (+ deleted 1))))
+              (setq line (+ line 1)))
+            (setq stays (reverse stays))
+            ;; the newline after the last line of the edit goes with it, and is given back when a line stays:
+            ;; the edit ends at the first line after it, or where the text of the buffer ends
+            (let* ((after (+ from-line count))
+                   (after-exists (< after (buffer-line-count)))
+                   (end-line (if after-exists after (- after 1)))
+                   (end-column (if after-exists 0 (length (buffer-line end-line))))
+                   (stays-text (if (null stays) "" (string-join "\n" (append stays (if after-exists (list "") (list)))))))
+              (list end-line end-column stays-text deleted kept matches)))))))
+
+(defun replace-lines-count (n singular plural)
+  "N, a space, and SINGULAR for one, PLURAL otherwise."
+  (concat (number-to-string n) " " (if (= n 1) singular plural)))
+
+(defun replace-lines-said (name range plan)
+  "What the status line says of the edit PLAN a command NAME made on RANGE."
+  (concat
+    (if (string= name "keep-lines")
+        (concat "Deleted " (replace-lines-count (nth 3 plan) "line," "lines,") " kept " (replace-lines-count (nth 4 plan) "line" "lines"))
+        (concat "Flushed " (replace-lines-count (nth 3 plan) "line" "lines")))
+    (if (string= (nth 4 range) "empty") " (the region is empty: from the cursor)" "")))
+
+(defun replace-lines-run (name regexp)
+  "Run the command NAME (keep-lines, flush-lines or how-many) on REGEXP.
+A refusal is said and the value is nil. how-many counts and changes nothing. The other two leave
+the visual state when a selection stands, make the edit in one step of the history of the buffer,
+put the cursor at the first column of the line where the range began, and say what they did."
+  (let ((why (replace-lines-refusal regexp)))
+    (cond
+      (why
+       (progn
+         (message (concat name ": " why))
+         nil))
+      ((and (not (string= name "how-many")) (buffer-read-only-p))
+       (progn
+         (message "Buffer is read-only")
+         nil))
+      (t
+       (let* ((counts (string= name "how-many"))
+              (range (replace-lines-range))
+              ;; keep-lines works on the lines that START after the cursor: from a cursor not at its first column, the next line
+              (work (if (and (string= name "keep-lines") (> (nth 1 range) 0))
+                        (list (+ (nth 0 range) 1) 0 (nth 2 range) (nth 3 range) (nth 4 range))
+                        range))
+              (plan (replace-lines-plan work regexp (string= name "keep-lines"))))
+         (if (and (not counts) (not (string= (nth 4 range) "cursor"))) (visual-exit) nil)
+         (if (and (not counts) (> (nth 3 plan) 0))
+             (progn
+               (undo-begin name)
+               (buffer-replace-range (nth 0 work) 0 (nth 0 plan) (nth 1 plan) (nth 2 plan))
+               (cursor-move (nth 0 work) 0)
+               (undo-commit name))
+             nil)
+         (if counts
+             (progn
+               (message (concat (replace-lines-count (nth 5 plan) "match" "matches") " for \"" regexp "\""))
+               (nth 5 plan))
+             (progn
+               (message (replace-lines-said name range plan))
+               (nth 3 plan))))))))
+
+(defun replace-lines-prompt (prompt accept)
+  "Open the prompt PROMPT for an expression, read with the history of occur; its answer goes to ACCEPT."
+  (completing-read prompt "editor/completion/minibuffer/minibuffer-empty-table" nil nil (search-pattern-get) "occur-history" accept))
+
+(defun replace-lines-answer (name regexp)
+  "The answer REGEXP of the prompt, given to the command NAME; one NAME refuses is taken off the history of occur."
+  (if (replace-lines-refusal regexp) (editor/completion/minibuffer/minibuffer-history-drop-last "occur-history") nil)
+  (funcall name regexp))
+
+(defun keep-lines (&optional regexp)
+  "Delete the lines that hold no match for REGEXP, from the cursor to the end of the buffer.
+With a selection of the visual state, work on its region alone. Asked for by name, read the
+expression in the minibuffer, with the history of occur. The lines are taken whole: a match split
+across lines keeps every line it lies in. When the cursor is not at the first column, the line of
+the cursor is kept and is not searched. One undo gives every line back. An upper-case letter in the
+expression makes the match keep its case; otherwise the case is folded. A buffer read-only is
+refused. A call from T-Lisp returns the number of the lines deleted."
+  (interactive)
+  (if (stringp regexp)
+      (replace-lines-run "keep-lines" regexp)
+      (if (buffer-read-only-p)
+          (message "Buffer is read-only")
+          (replace-lines-prompt "Keep lines containing match for regexp: " "keep-lines-accept"))))
+
+(defun flush-lines (&optional regexp)
+  "Delete the lines that hold a match for REGEXP, from the cursor to the end of the buffer.
+The line of the cursor is deleted only when a match begins on it at or after the cursor. With a
+selection of the visual state, work on its region alone. Asked for by name, read the expression in
+the minibuffer, with the history of occur. The lines are taken whole: a match split across lines
+deletes every line it lies in. One undo gives every line back. An upper-case letter in the
+expression makes the match keep its case; otherwise the case is folded. A buffer read-only is
+refused. A call from T-Lisp returns the number of the lines deleted."
+  (interactive)
+  (if (stringp regexp)
+      (replace-lines-run "flush-lines" regexp)
+      (if (buffer-read-only-p)
+          (message "Buffer is read-only")
+          (replace-lines-prompt "Flush lines containing match for regexp: " "flush-lines-accept"))))
+
+(defun how-many (&optional regexp)
+  "Say how many matches REGEXP has, from the cursor to the end of the buffer.
+With a selection of the visual state, count its region alone. Asked for by name, read the
+expression in the minibuffer, with the history of occur. The buffer, the cursor and the selection do
+not change, and a buffer read-only is counted. An upper-case letter in the expression makes the
+match keep its case; otherwise the case is folded. A call from T-Lisp returns the number of the
+matches."
+  (interactive)
+  (if (stringp regexp)
+      (replace-lines-run "how-many" regexp)
+      (replace-lines-prompt "How many matches for regexp: " "how-many-accept")))
+
+(defun keep-lines-accept (regexp)
+  "Give the answer REGEXP of the prompt to keep-lines."
+  (replace-lines-answer "keep-lines" regexp))
+
+(defun flush-lines-accept (regexp)
+  "Give the answer REGEXP of the prompt to flush-lines."
+  (replace-lines-answer "flush-lines" regexp))
+
+(defun how-many-accept (regexp)
+  "Give the answer REGEXP of the prompt to how-many."
+  (replace-lines-answer "how-many" regexp))
 )

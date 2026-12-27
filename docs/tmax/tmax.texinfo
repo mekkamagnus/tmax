@@ -4690,6 +4690,61 @@ The lower-level editor API also exposes @code{replace-find-matches},
 @code{replace-show-current} for T-Lisp commands that need direct control
 over replace state.
 
+@section Keeping, Flushing and Counting Lines
+
+@cindex keep-lines
+@cindex flush-lines
+@cindex how-many
+
+Three commands work on the lines of the current buffer, each with a
+regular expression: @code{keep-lines}, @code{flush-lines} and
+@code{how-many}. No key is bound to them: take them from @kbd{M-x}, or
+bind them in the configuration. Asked for by name, a command reads its
+expression in the minibuffer, with the history of occur. Called from
+T-Lisp, it takes the expression as its argument and asks nothing:
+
+@example
+(keep-lines "^[0-9]")
+(flush-lines "TODO")
+(how-many "foo")
+@end example
+
+The range is from the cursor to the end of the buffer. When a selection
+of the visual state stands (the command bound to a key of that state, or
+called from T-Lisp), the range is the region alone, its lines taken
+whole, and a match is in the region when it begins there. A selection
+with no character in it is no region: the command works from the cursor,
+and the status line ends with @samp{(the region is empty: from the
+cursor)}.
+
+@table @code
+@item keep-lines
+Delete the lines that hold no match for the expression. When the cursor
+is not at its first column, the line of the cursor is kept and is not
+searched. The status line says @samp{Deleted 5 lines, kept 2 lines}.
+@item flush-lines
+Delete the lines that hold a match. The line of the cursor is deleted
+only when a match begins on it at or after the cursor. The status line
+says @samp{Flushed 3 lines}.
+@item how-many
+Say how many matches the range holds: @samp{12 matches for "foo"}. The
+buffer does not change.
+@end table
+
+The lines are taken whole: a match split across lines keeps or deletes
+every line it lies in. After @code{keep-lines} and @code{flush-lines}
+the cursor is at the first column of the line where the range began.
+One undo gives every line back, with the cursor where it was.
+
+An upper-case letter in the expression makes the match keep its case;
+otherwise the case is folded, as in the search of Emacs. @samp{^} and
+@samp{$} hold on each line. The two commands that delete refuse a
+buffer read-only with @samp{Buffer is read-only}; @code{how-many} counts
+in it. An empty expression is refused with @samp{no expression given},
+and one that does not parse with the words of the engine; the status
+line names the command. From T-Lisp a call returns the number of the
+lines deleted, or of the matches.
+
 @c ============================================================
 @node Kill Ring
 @chapter Kill Ring
