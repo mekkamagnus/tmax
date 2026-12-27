@@ -536,7 +536,12 @@ describe("#811 piece 2 — the list through the REAL client", () => {
     // the terminal is started the way a person starts one (SPC !): it has its view
     const agent = await evalIn("(shell-start)");
     expect(agent.startsWith("term-")).toBe(true);
-    await evalIn(`(shell-send ${lisp(agent)} ${lisp(`${join(vault!, "bin", "claude")} 60\r`)})`);
+    // The command is typed by its path from the folder of the shell (the vault), never by its absolute path. The
+    // terminal is 80 cells wide: it was started through the observer, before the TUI client was attached, and a
+    // terminal is 80 x 24 until a size is given. `sh-3.2$ <the temp folder>/l811c-vault-xxxxxx/bin/claude 60` is cut inside `bin/claude 60`
+    // when the temp folder is 40 to 51 bytes long, and the row asks for those words on ONE row (#889: green under
+    // a short private temp folder, red under the temp folder of the account, 48 bytes; RECORD-889).
+    await evalIn(`(shell-send ${lisp(agent)} ${lisp("bin/claude 60\r")})`);
     await evalIn("(shell-exit)");
     for (let i = 0; i < 60 && (await evalIn("(length (agent-of-terminal))")) !== "1"; i++) await sleep(250);
     expect(await evalIn("(length (agent-of-terminal))")).toBe("1");
@@ -613,9 +618,13 @@ describe("#811 piece 2 — the list through the REAL client", () => {
       const rows = rowsOf(list);
       const promptAt = rows.findIndex((row) => row.startsWith("Agent:"));
       expect(promptAt).toBeGreaterThan(0);
-      // the row of the one agent: the agent and its folder; the view behind the prompt (the command typed in its shell)
+      // the row of the one agent: the agent and its folder; the view behind the prompt (the command typed in its shell).
+      // What this row still depends on: the row of the agent is ONE row of a screen of 120 cells (`claude  idle  <the
+      // real path of the vault>  *terminal*`): a temp folder of 80 bytes or more cuts the PATH itself in two, and
+      // this row is red then (#889: green at 79 bytes, red at 80; RECORD-889).
       expect(rows.slice(promptAt + 1, -1).some((row) => row.includes("claude") && row.includes(vault!))).toBe(true);
-      // (the line of the command is longer than the 120 cells of the screen: the view wraps it on two rows)
+      // (the command is 23 cells on the terminal of 80 cells: one row of the view whatever the length of the temp
+      // folder — #889)
       expect(rows.some((row) => row.includes("bin/claude 60")) && rows.some((row) => row.includes("sh-3.2$")), JSON.stringify(rows.filter((row) => row.trim() !== ""))).toBe(true);
       // C-g: the file is back
       mark = client.mark();
