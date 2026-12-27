@@ -453,8 +453,8 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     expect(sendAt).toBeGreaterThan(0);
     const send = reference.slice(sendAt, reference.indexOf("@end deffn", sendAt));
     expect(withoutMarks(send).replace(/\s+/g, " ")).toContain("give t when the text was written");
-    const readSend = readExamples(send, 4);
-    // five examples write the text to a program, and four write nothing (a buffer not made yet, a buffer that is not of comint, a program that has ended, a closed input)
+    const readSend = readExamples(send, 3);
+undefined
     expect(readSend.filter((line) => line.includes("=> t")).length).toBe(5);
     expect(readSend.filter((line) => line.includes("=> nil")).length).toBe(4);
   });

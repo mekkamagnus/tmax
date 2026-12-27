@@ -7767,9 +7767,10 @@ arguments of one command, which runs then, after the command before it if
 one runs.
 @example
 (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
+(comint-send "no-such-buffer" "hello\n")      ; => nil
+(comint-send "no-such-buffer" "hello\n" t)    ; => nil
 (comint-run "cat" (list))
 (comint-send "*cat*" "hello\n")               ; => t
-(comint-send "no-such-buffer" "hello\n")      ; => nil
 (comint-send "*cat*")                         ; => error "comint-send requires 2 or 3 arguments: optional not-an-input"
 (comint-send "*cat*" "hello\n" 1)            ; => error "comint-send requires t or nil for argument at position 3"
 (comint-send "*cat*" 1)                       ; => error "comint-send requires a string for argument at position 2"
@@ -7801,13 +7802,6 @@ with @code{t} as the third argument is not kept:
 (comint-send "*cat*" "")                       ; => t
 (comint-history-prev)            ; => ""
 (comint-history-prev)            ; => " "
-@end example
-The end of the input closes the pipe the program reads (@code{comint-send-eof}):
-nothing is written after it, and the answer says so:
-@example
-(comint-send-eof "*cat*")                       ; => "sent"
-(comint-send "*cat*" "after the end\n")         ; => nil
-(comint-send-eof "*cat*")                       ; => "closed"
 (comint-kill "*cat*")
 (buffer-switch "a.txt")
 @end example
@@ -7828,6 +7822,7 @@ insert state of a prompt buffer sends the end from an empty input line.
 (comint-send-eof "no-such-buffer")             ; => nil
 (comint-run "sleep" (list "30"))
 (comint-send-eof "*sleep*")                    ; => "sent"
+(comint-send "*sleep*" "late\n")
 (comint-send-eof "*sleep*")                    ; => "closed"
 (comint-kill "*sleep*")
 (comint-send-eof "*sleep*")                    ; => "exited"

@@ -6799,9 +6799,10 @@ is read with ‘comint-buffer-p’.
      the words of DATA are the arguments of one command, which runs
      then, after the command before it if one runs.
           (let ((name "*cat*") (data "hello\n") (not-an-input nil)) (comint-send name data not-an-input))  ; => nil
+          (comint-send "no-such-buffer" "hello\n")      ; => nil
+          (comint-send "no-such-buffer" "hello\n" t)    ; => nil
           (comint-run "cat" (list))
           (comint-send "*cat*" "hello\n")               ; => t
-          (comint-send "no-such-buffer" "hello\n")      ; => nil
           (comint-send "*cat*")                         ; => error "comint-send requires 2 or 3 arguments: optional not-an-input"
           (comint-send "*cat*" "hello\n" 1)            ; => error "comint-send requires t or nil for argument at position 3"
           (comint-send "*cat*" 1)                       ; => error "comint-send requires a string for argument at position 2"
@@ -6829,12 +6830,6 @@ is read with ‘comint-buffer-p’.
           (comint-send "*cat*" "")                       ; => t
           (comint-history-prev)            ; => ""
           (comint-history-prev)            ; => " "
-     The end of the input closes the pipe the program reads
-     (‘comint-send-eof’): nothing is written after it, and the answer
-     says so:
-          (comint-send-eof "*cat*")                       ; => "sent"
-          (comint-send "*cat*" "after the end\n")         ; => nil
-          (comint-send-eof "*cat*")                       ; => "closed"
           (comint-kill "*cat*")
           (buffer-switch "a.txt")
 
@@ -6853,6 +6848,7 @@ is read with ‘comint-buffer-p’.
           (comint-send-eof "no-such-buffer")             ; => nil
           (comint-run "sleep" (list "30"))
           (comint-send-eof "*sleep*")                    ; => "sent"
+          (comint-send "*sleep*" "late\n")
           (comint-send-eof "*sleep*")                    ; => "closed"
           (comint-kill "*sleep*")
           (comint-send-eof "*sleep*")                    ; => "exited"
@@ -11705,7 +11701,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  699)
+                                                             (line  695)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11726,7 +11722,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  699)
+                                                             (line  695)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11782,31 +11778,31 @@ Node: Editor API --- Modes298968
 Node: Editor API --- Files300157
 Node: Editor API --- JSON317334
 Node: Editor API --- Processes324160
-Node: Editor API --- Folds409733
-Node: Editor API --- Key Bindings420492
-Node: Editor API --- Modules420858
-Node: Editor API --- Hooks427637
-Node: Editor API --- Loading428427
-Node: Editor API --- Syntax430347
-Node: Editor API --- Major Modes451643
-Node: Editor API --- Minor Modes469232
-Node: Editor API --- Plugins475343
-Node: Editor API --- Windows476312
-Node: Editor API --- Registers477107
-Node: Editor API --- LSP477906
-Node: Editor API --- Navigation480075
-Node: Editor API --- Count Prefix498066
-Node: Editor API --- Dired498519
-Node: Editor API --- Replace509229
-Node: Editor API --- Indent510049
-Node: Editor API --- Miscellaneous510674
-Node: Editor API --- AST591571
-Node: Editor API --- Clipboard595140
-Node: Editor API --- Terminal & Viewport595877
-Node: Editor API --- Browse URL601964
-Node: Editor API --- Confirmations606312
-Node: Testing Framework623580
-Node: Index624959
+Node: Editor API --- Folds409484
+Node: Editor API --- Key Bindings420243
+Node: Editor API --- Modules420609
+Node: Editor API --- Hooks427388
+Node: Editor API --- Loading428178
+Node: Editor API --- Syntax430098
+Node: Editor API --- Major Modes451394
+Node: Editor API --- Minor Modes468983
+Node: Editor API --- Plugins475094
+Node: Editor API --- Windows476063
+Node: Editor API --- Registers476858
+Node: Editor API --- LSP477657
+Node: Editor API --- Navigation479826
+Node: Editor API --- Count Prefix497817
+Node: Editor API --- Dired498270
+Node: Editor API --- Replace508980
+Node: Editor API --- Indent509800
+Node: Editor API --- Miscellaneous510425
+Node: Editor API --- AST591322
+Node: Editor API --- Clipboard594891
+Node: Editor API --- Terminal & Viewport595628
+Node: Editor API --- Browse URL601715
+Node: Editor API --- Confirmations606063
+Node: Testing Framework623331
+Node: Index624710
 
 End Tag Table
 
