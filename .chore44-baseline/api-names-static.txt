@@ -1,3 +1,4 @@
+# #523 — the end of the input of a program: 508 -> 509 — comint-send-eof (the pipe the program reads is closed).
 # #948 — the empty line of a prompt buffer: 507 -> 508 — comint-sends-empty-line-p (what Enter does on an empty input line of a buffer of comint: the program's).
 # #909 — the GitHub console over gh: 506 -> 507 — comint-console (a console: a buffer of comint whose program is run once by each input line).
 # #811 piece 3 — the hook by which the agents report themselves: 500 -> 503 — agent-reports (the reports the
@@ -165,6 +166,7 @@ comint-list
 comint-process-status
 comint-run
 comint-send
+comint-send-eof
 comint-sends-empty-line-p
 comint-signal
 comment-region-active-p

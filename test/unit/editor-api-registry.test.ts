@@ -36,7 +36,7 @@ import type { EditorRuntimeCaches } from "../../src/editor/runtime/caches.ts";
 
 describe("CHORE-44 Change 7 — editor API registry", () => {
   // ── AC7.1: live inventory matches the checked-in baseline ────────────
-  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (508 names)", () => {
+  test("AC7.1: createEditorAPI inventory equals the checked-in baseline (509 names)", () => {
     const baselinePath = join(import.meta.dir, "..", "..", ".chore44-baseline", "api-names-static.txt");
     const expected = readFileSync(baselinePath, "utf8")
       .split("\n")
@@ -113,8 +113,9 @@ describe("CHORE-44 Change 7 — editor API registry", () => {
     // #811 piece 5: 504 -> 506 — terminal-facts-last (the facts built from the table of processes read last) and
     // terminal-facts-refresh (the table read in a child process the editor does not wait for).
     // #909: 506 -> 507 — comint-console (a buffer of comint whose program is run once by each input line).
+    // #523: 508 -> 509 — comint-send-eof (the end of the input of a program: the pipe it reads is closed).
     // #948: 507 -> 508 — comint-sends-empty-line-p (what Enter does on an empty input line of a buffer of comint: the program's).
-    expect(live.length).toBe(508);
+    expect(live.length).toBe(509);
     expect(live).toEqual(expected);
   });
 
