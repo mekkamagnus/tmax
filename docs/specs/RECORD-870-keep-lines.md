@@ -50,6 +50,8 @@ committed). Each probe is an editor of the process (`createStartedEditor`), run 
 | M-17 | The rows of the fix of round 1 seen RED on the head before it | `GRADE/870/red-on-main.ts ecec5e016` with `KEEP870_BRANCH_HEAD=1` (02:59): a disposable copy of the tree of that commit, the files of rows copied IN from the worktree | **4 fail, 56 pass** of 60 (the 57 rows and the 3 of the real client) — red there: the two selections across lines (F-1), keep-lines on a region past the first column (F-3), a buffer whose last line has no newline (F-2), and the descriptions (F-4 and the MEMBER-1 of the coach). Green there by design: the three rows that read their witness where nothing could change (F-5, the MEMBER-3 of the coach: their new witnesses are read on the head alone) | `GRADE/870/logs/red-on-branch-before-fix-1.log` | 5 |
 
 
+## The rounds
+
 ### Round 1 — 2026-12-28
 
 - **Head:** `ecec5e016`, "docs(specs): the record — the Evidence of the end (the chain c1 under the lock …); the spec — its Status before round 1". **Grader:** glm-5.4[1m]. (A first start at 02:47:53 was VOID: the verifier still named the worktree of another tab and ended at once — its three files are under `GRADE/870/kit/round-1/void-1/`; the round ran again at 02:48:42 with the same grader.)
@@ -66,8 +68,6 @@ committed). Each probe is an editor of the process (`createStartedEditor`), run 
 - **Classes:** (1) the range read by a rule that is not its own — F-1 (the columns of a block for a selection of characters), F-3 (the rule of the cursor given to a region): one door by finding, `replace-lines-range` and `replace-lines-run`, three rows; (2) a rule built where it is false — F-2: the end of the text is the empty last line only when the buffer ends with its newline, two rows on the two shapes of buffer; (3) a sentence of the rule of the case and of the rule of keep-lines without its exception, in the manual and in the three descriptions — F-4, MEMBER-1, MEMBER-2: one row reads the three descriptions and the list of the manual takes the sentence; (4) rows that read their witness where nothing can change — F-5, MEMBER-3: the witness is made before the key (an answer on the history; the count of the undo read after the undo: one, as the history still holds its step — the three expectations first written there were wrong and were read in what they received).
 - **Fix:** the commit `f4699f147`, "fix(replace): round 1 of the three commands around occur — three defects of the range and the text of the rule of the case". The file of rows: 57 pass (`logs/round-2-rows-4.log`); the three mutants of the fix (M26 to M28) killed outside the lock (`logs/walk-rehearsal-3.log`); the three typechecks exit 0; the five rows that name the fix red on the head before it (M-17). The code changed after the chain c1: **the chain of the end runs again on the head that lands (c2)**; its lines are under Evidence.
 - **Tokens (bytes / 4):** prompt 10161, spec 4583, verdict 1381, coach 1689.
-
-## The rounds
 
 The chain of the end `c1` ran under the lock from 01:05:26 to 02:16:49 on 2026-12-28 at `e3b9355a9` (the walk, the two neighbours, the suite once, the sweep once, the three typechecks, the compare by name): its lines are under Evidence. The code changed after it in round 1: the chain `c2` runs again on the head that lands.
 
