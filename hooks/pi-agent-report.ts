@@ -40,20 +40,21 @@ export interface SessionContext { sessionManager: { getSessionId(): string | und
 export interface ExtensionAPI { on(event: keyof typeof EVENTS, handler: (event: unknown, ctx: SessionContext) => unknown): void }
 
 /**
- * The first of NAMES that can be run in the directories of the PATH, as a shell finds a program: the first
- * directory wins, and in it the first name. undefined when the PATH is unset or holds none of them. The program
- * is not run.
+ * The client of NAMES that can be run in the directories of the PATH, as the hook script finds it
+ * (`command -v tmaxclient || command -v tmax`): the first name wherever it is on the PATH comes before the second,
+ * so the client alone is taken over a launcher that stands in a folder before it. undefined when the PATH is unset
+ * or holds none of them. The program is not run.
  */
 export const clientOnPath = (names: readonly string[], path: string | undefined): string | undefined => {
   if (!path) return undefined;
-  for (const folder of path.split(delimiter)) {
-    for (const name of names) {
+  for (const name of names) {
+    for (const folder of path.split(delimiter)) {
       const candidate = join(folder, name);
       try {
         accessSync(candidate, constants.X_OK);
         return candidate;
       } catch {
-        // not here: the next name, the next directory
+        // not here: the next directory
       }
     }
   }

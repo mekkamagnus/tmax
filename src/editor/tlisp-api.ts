@@ -335,9 +335,12 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           }
           try {
             if (import.meta.dir.startsWith("/$bunfs")) {
+              // An asset is embedded under its BASENAME (src/editor/editor.ts says so of the core tree:
+              // `--asset ./src/tlisp/core` lands at /$bunfs/root/core): the script and the extension are at
+              // /$bunfs/root/<file>, whatever folder they sit in in the tree.
               return Either.right(createString(assetInstalled(
                 resolve(process.env.HOME ?? "~", ".cache", "tmax", file),
-                () => readFileSync(`/$bunfs/root/hooks/${file}`, "utf8"),
+                () => readFileSync(`/$bunfs/root/${file}`, "utf8"),
               )));
             }
             return Either.right(createString(resolve(import.meta.dir, "../../hooks", file)));
