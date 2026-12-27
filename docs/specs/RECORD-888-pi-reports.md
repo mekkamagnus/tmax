@@ -14,7 +14,12 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| | | | | | |
+| F-1 | 1 | C-7 | MINOR | The compiled branch of `tmax-agent-hook-path` was read by no row; the row written for it found that the primitive read the asset under a path that is not there in the binary (an asset is under its basename) — for the script of claude and codex as for the extension | fixed after round 1 (`3d68c4087`; the rows in `binary-info-332`) |
+| F-2 | 1 | C-4 | MINOR | The reason printed by the skip named one of the two places the row looks at | fixed after round 1 (`60d7439f4`) |
+| F-3 | 1 | C-2 | MINOR | The lookup of the client was not the one of the hook script (the first folder of the PATH against the first name wherever it is); a comment of the row said the contrary of its assertion | fixed after round 1 (`3d68c4087`, `60d7439f4`) |
+| F-4 | 1 | none (a line of the record, M-14) | MINOR | Two sentences of M-14 were by hand: no paper says that no pi was left and that the root was removed | corrected after round 1 (M-15) |
+| F-5 | 1 | none (lines of the record, M-7 and M-9) | MINOR | No paper says that the pi of M-7 ended; and the paper of M-14 shows Ctrl+D ending pi three times in a terminal of the daemon, where M-9 says the key does not end pi there | corrected after round 1 (M-15) |
+| F-6 | 1 | none (the summary of the evidence) | MINOR | The summary carried the test of the binary on main as a paper of the piece, and its text named `cost-1-under-lock.log` where the paper of the round is `cost-2-under-lock.log` | said after round 1 (the prompt of the next round names `cost-2`) |
 
 ## Measured before round 1
 
@@ -146,6 +151,33 @@ at 14:04: every time below is a time under that load, not a measure of a cost.
   variable out of its scope. The three numbers were printed before, and the daemon was shut down; no pi was left in the
   table of processes after the run, and the root of the probe was removed by its literal name.
 
+- **M-15 — two corrections of this record (round 1, F-4 and F-5)**. (a) **M-9 said too much.** The paper of the cost
+  (`cost-2-under-lock.log`: 14.88 s for the whole probe, three launches) shows Ctrl+D typed through `shell-send`
+  ENDING pi three times in a terminal of the daemon — each launch waited 400 ms and was ended by the key, or the probe
+  had run a minute more. So the key does not end pi in the ROW of the real pi (after the view of the terminal was left
+  by `shell-exit` and the real client had drawn the list; `build-7.log`) and after a turn (M-7); in a terminal whose
+  view stays shown it ends pi. The cause of the two cases where it does not is not found; for the lead. (b) **Two
+  sentences of M-14 and one silence of M-7 were by hand.** That no pi was left in the table of processes after the
+  probe of the cost, and that its root was removed by its literal name, were read by `ls` and `ps` in the shell of the
+  tab: no paper holds them. That the pi of M-7 (pid 24570) ended was read the same way at 14:47 — none was left —
+  after the paper said `STILL RUNNING` and the terminal was killed.
+- **M-16 — a defect of the compiled binary, found by the row the first round asked for** (F-1). An asset of the
+  binary is embedded under its BASENAME (`src/editor/editor.ts`: `--asset ./src/tlisp/core` lands at
+  `/$bunfs/root/core`), and `tmax-agent-hook-path` read `/$bunfs/root/hooks/<file>` since piece 3 of #811. Asked of
+  the binary built from this tree with the 1.4.5 of the order (15:55, a private trio typed in the command):
+  `/$bunfs/root/agent-report.sh` is there, `/$bunfs/root/hooks/agent-report.sh` is not. **Asked of the binary the
+  USER runs** (`/usr/local/bin/tmax`, the build of `9ef7ce59f` of the main checkout; 15:56, under a private trio
+  typed in the command, its daemon stopped by `--stop` on the same socket): `(tmax-agent-hook-path)` answers `ENOENT:
+  no such file or directory, open '/$bunfs/root/hooks/agent-report.sh'` — **so `M-x agent-hooks-install` fails in the
+  compiled editor on main.** The primitive reads `/$bunfs/root/<file>` now, for the script and for the extension
+  (`3d68c4087`). The rows: in `test/integration/binary-info-332.test.ts`, two (the script and the extension), seen
+  RED first on the code of the round (`GRADE/888/logs/round-1-fix-binary.log`: the binary answered an error for the
+  script and nothing for the extension), then **green** (`round-1-fix-binary-2.log`). The first rows of that file (a
+  cold start of a binary of 104 MB just built) were red by their bound of 5 s in these runs, under the load of the
+  suite of GH909 (34 to 40); the whole file was **3 pass, 0 fail** at a load of 11 before the rows were added
+  (`nb-332-bun145.log`). It is read again under the lock in the chain of the end. With the `bun` 1.3.9 of the PATH of
+  the tab the file is red at its build, on main as on the branch (M-11).
+
 ## The build (2026-12-27, 14:20 to 15:25)
 
 - **RED first, by stages** (`GRADE/888/logs/`): `red-stage1c.log` — the rows against a SKELETON of the extension (its
@@ -179,3 +211,32 @@ at 14:04: every time below is a time under that load, not a measure of a cost.
   before any push.
 - **The manuals** were built again from their sources (`make info` in `docs/tmax`, makeinfo 7.3): the paragraph of the
   manual moved the positions of its tag table; the two entries of the reference grew.
+
+## Round 1 — 2026-12-27
+
+- **Head:** `8cabfb0d9`, `docs(specs): the record — M-14, the cost under the lock; the log of the typechecks named
+  rightly` (eight commits from main `05664b52d`). **Grader:** glm-5.4[1m].
+- **Tokens:** the prompt 13,972 (55,889 bytes: the spec 4,078, the summary 3,641, the measures 3,366, the build
+  863); the verdict 1,085 (4,338 bytes); coach 0.
+- **Verdict:** C-1 to C-9 MET. Six findings, all MINOR. **`GRADE: 9/10` — THE BAR, at round 1**
+  (`GRADE/888/kit/round-1/grade.md`, 15:37:56 to 15:45:56). The loop stops here.
+- **Coach:** none (a 9).
+- **Classes:**
+  1. **"A promise of the compiled binary is read by no row"** (F-1). The row was written in the test of the built
+     binary — and it found that the promise was false: the asset is under its basename in the binary (M-16), for the
+     script of main as for the extension. Closed for both: the primitive, and two rows.
+  2. **"The extension mirrors the script"** (F-3): the lookup of the client is the lookup of the script now, and
+     the row asks what the script asks — seen red first (`GRADE/888/logs/red-r1-lookup.log`: 0 pass, 1 fail, the
+     launcher of the first folder answered).
+  3. **"A sentence says less or more than its paper"** (F-2, F-4, F-5, F-6): the reason of the skip names the two
+     places; two lines of the record are corrected (M-15), and the prompt of a next round names the right paper.
+- **Fix:** `3d68c4087` `fix(agents): the client is looked up as the hook script finds it, and the compiled binary
+  reads its assets under their basename`; `60d7439f4` `test(agents): the rows of the two fixes of round 1, and the
+  reason of the skip names the two places looked at`.
+- **After the fix** (under the load of the suite of GH909, 34 to 40): the file of the piece **24 pass, 0 fail**
+  (`GRADE/888/logs/round-1-fix-piece.log`, 104.7 s, the real pi ended by SIGTERM to its pid); the test of the built
+  binary **4 pass, 1 fail, then 3 pass, 2 fail** — its rows of a cold start red by their bound of 5 s under that load,
+  the two rows of the assets green both times (`round-1-fix-binary-2.log`, `-3.log`); the three typechecks exit 0
+  (`round-1-fix2-typecheck-*.log`).
+- **For the lead, from this round:** the binary the user runs fails `M-x agent-hooks-install` (M-16) until it is
+  built again from a head that holds `3d68c4087`.
