@@ -20,6 +20,7 @@ import { RemoteEditor } from "../../src/editor/remote-editor.ts";
 
 const COLS = 100, ROWS = 30;
 const PYTHON = Bun.which("python3");
+const NODE = Bun.which("node");
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 const screenRows = (frame: ScreenFrame): string[] => frame.text.split("\n").map((row) => row.replace(/\x1b\[[0-9;]*m/g, "").replace(/^\s*\d+\s*│/, "").trimEnd());
 /** The private folders this file makes under the temp folder of the run, by the prefix of their names. */
@@ -122,8 +123,8 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
   };
   /** The socket of the daemon of the test. */
   const sockPath = (): string => (server as unknown as { socketPath: string }).socketPath;
-  /** The client is up and takes keys; `M-x run-python` is typed at the prompt of M-x and Enter opens the REPL of Python. The setup proves itself. */
-  async function openPython(): Promise<void> {
+  /** The client is up and takes keys; `M-x run-python` is typed at the prompt of M-x and Enter opens the REPL of Python (#523: another starter, its buffer and the line of its banner can be named: `run-node`). The setup proves itself. */
+  async function openPython(command: string = "run-python", buffer: string = "*python-repl*", banner: (line: string) => boolean = (line) => line.includes("copyright")): Promise<void> {
     const observer = new RemoteEditor(sockPath());
     await observer.start();
     const send = (m: string, p: Record<string, unknown>): Promise<unknown> => (observer as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest(m, p);
@@ -152,13 +153,13 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     // M-x is SPC ; in every buffer
     tui.write(" ;");
     await tui.waitForFrame((f) => /--M-X--/.test(f.text) && screenRows(f).some((row) => /^M-x\s+\d+\/\d+/.test(row)), "the prompt of M-x with its list drawn", tui.mark(), 120_000);
-    await typeAtMx("run-python");
+    await typeAtMx(command);
     tui.write("\r");
-    await waitForBuffer((lines) => lines.some((l) => l.includes("copyright")), "the banner of Python");
+    await waitForBuffer((lines) => lines.some(banner), `the banner of ${command}`);
     // the mode line writes the major mode without its suffix: [comint]
     await tui.waitForFrame((f) => f.text.includes("--INSERT--") && f.text.includes("[comint]"), "the buffer of Python in the insert state, in its major mode", tui.mark(), 60_000);
-    // the row proves its own setup: the buffer is that of Python, in its major mode, in the insert state, the cursor on the input line
-    expect(await evalIn("(buffer-current)")).toBe("*python-repl*");
+    // the row proves its own setup: the buffer is that of the program, in its major mode, in the insert state, the cursor on the input line
+    expect(await evalIn("(buffer-current)")).toBe(buffer);
     expect(await evalIn("(major-mode-get)")).toBe("comint-mode");
     expect(await evalIn("(editor-mode)")).toBe("insert");
     await waitForBuffer((lines) => lines.length >= 3, "three lines: the banner and the input line");
@@ -389,5 +390,33 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     // the cursor of the terminal is on the input line under the answer, at its first column
     await cursorAt(tui!, { row: zero + 4, col: 5 }, "the cursor on the input line under the answer");
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([8, 0, "insert"]);
+  });
+
+  // The REPL of Node and the end of its input from the keyboard (the rows of the editor of the process are in
+  // comint-repl-523.test.ts): run-node is a REPL, and C-d ends its input.
+  test.skipIf(!NODE)("C-7 (#523): M-x run-node, 1+1, Enter: 2 is on the screen under the input; C-d on the empty input line ends the REPL: the status line of the screen says that the end was sent and the program is exited:0; 2+2, Enter: nothing is sent and the text stays on the input line of the screen", { timeout: 180_000 }, async () => {
+    await openPython("run-node", "*node-repl*", (line) => line.includes(".help"));
+    const banner = ((await evalIn("(buffer-lines)")) as string[]).length - 1;
+    expect(banner).toBeGreaterThan(0);
+    // the line and its Enter go in one write: a pause in the typing arms the completion
+    tui!.write("1+1\r");
+    // Node writes the result of an expression after a prefix on a pipe (`> 2` on v24)
+    const answered = await waitForBuffer((lines) => lines.slice(banner, -1).some((l) => /^(> )?2$/.test(l)), "the answer of Node to 1+1");
+    expect(answered.slice(banner)).toEqual(["1+1", expect.stringMatching(/^(> )?2$/), ""]);
+    const two = await rowOf(answered[banner + 1]!, "the answer of Node on the screen");
+    expect(rowsNow().slice(two - 1, two + 1)).toEqual(["1+1", answered[banner + 1]!]);
+    // the cursor of the terminal is on the empty input line under the answer, at its first column
+    await cursorAt(tui!, { row: two + 2, col: 5 }, "the cursor on the input line under the answer");
+    tui!.write("\x04"); // C-d
+    await tui!.waitForFrame((f) => screenRows(f).some((row) => row.includes("The end of the input is sent to the program of this buffer")), "the status line of the screen saying that the end was sent", tui!.mark(), 60_000);
+    const deadline = Date.now() + 60_000;
+    while ((await evalIn("(comint-process-status (buffer-name))")) !== "exited:0" && Date.now() < deadline) await sleep(30);
+    expect(await evalIn("(comint-process-status (buffer-name))")).toBe("exited:0");
+    tui!.write("2+2\r");
+    await tui!.waitForFrame((f) => screenRows(f).some((row) => row.includes("2+2")) && screenRows(f).some((row) => row.includes("nothing was sent")), "the text kept on the input line of the screen and the status line saying that nothing was sent", tui!.mark(), 60_000);
+    const lines = (await evalIn("(buffer-lines)")) as string[];
+    // nothing was sent: the text is the input line still, under a line that is not its answer
+    expect(lines[lines.length - 1]).toBe("2+2");
+    expect(lines.some((l) => /^(> )?4$/.test(l))).toBe(false);
   });
 });

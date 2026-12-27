@@ -170,11 +170,12 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect((before as unknown[]).slice(0, 4)).toEqual([null, null, null, null]);
   });
 
-  test("C-1: two bindings of the table name comint-mode: Enter and C-j; that both act in the insert state alone is measured by the rows of C-2, C-6 and C-10", { timeout: 60_000 }, () => {
+  // #523: C-d is bound in the table for comint-mode too; that it acts in the insert state alone is read by the rows of C-6 of SPEC-523
+  test("C-1: three bindings of the table name comint-mode: Enter, C-j and C-d; that the first two act in the insert state alone is measured by the rows of C-2, C-6 and C-10", { timeout: 60_000 }, () => {
     // every row of the table that names a major mode is (key command major-mode): asked for a mode that has no row.
     // The form of C-j holds a line break inside its string, as the reader of the source reads the escape
     const rows = (evalTlisp('(key-table-other-modes "no-major-mode-of-this-name")') as unknown[][]).filter((row) => row?.[2] === "comint-mode").map((row) => row.slice(0, 2));
-    expect(rows.sort()).toEqual([["C-j", "(buffer-insert \"\n\")"], ["Enter", "(comint-send-input)"]]);
+    expect(rows.sort()).toEqual([["C-d", "(comint-eof)"], ["C-j", "(buffer-insert \"\n\")"], ["Enter", "(comint-send-input)"]]);
   });
 
   // ── C-2: Enter in the insert state sends ─────────────────────────────────
@@ -400,7 +401,9 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect(state().lines.slice(-1)).toEqual(["dra"]);
   });
 
-  test("C-4: the primitive keeps an input as it was given without the line break that ends it, keeps nothing of a text sent with t, and takes two or three arguments", { timeout: 60_000 }, () => {
+  // #523: the primitive answers t when it wrote the text (it answered nil always); the row keeps its purpose, the
+  // history, and reads the answer of the call whose third argument is nil
+  test("C-4: the primitive keeps an input as it was given without the line break that ends it, keeps nothing of a text sent with t, takes two or three arguments, and answers t when it wrote the text", { timeout: 60_000 }, () => {
     start("echo.sh");
     const prev = (): unknown => evalTlisp("(comint-history-prev)");
     const next = (): unknown => evalTlisp("(comint-history-next)");
@@ -412,7 +415,7 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect([next(), next(), next(), next()]).toEqual([" ", "", null, null]);
     expect(String(either(`(comint-send "${NAME}")`).left?.message)).toBe("comint-send requires 2 or 3 arguments: optional not-an-input");
     expect(String(either(`(comint-send "${NAME}" "x" "/")`).left?.message)).toBe("comint-send requires t or nil for argument at position 3");
-    expect(evalTlisp(`(comint-send "${NAME}" "x" nil)`)).toBeNull();
+    expect(evalTlisp(`(comint-send "${NAME}" "x" nil)`)).toBe(true);
     expect(prev()).toBe("x");
   });
 
