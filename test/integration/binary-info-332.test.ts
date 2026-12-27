@@ -85,6 +85,25 @@ describe("#332 — the binary Info repro (integration)", () => {
     spawnSync(bin, ["--stop"], { env: privateEnv(flaggedSocket), timeout: 10_000 });
   });
 
+  // The hook script and the extension of pi are assets of the binary (the agents report themselves by a hook, pi
+  // by an extension): a compiled tmax answers their places beside the cache of the binary, and the files there hold
+  // the assets. An asset is embedded under its BASENAME. Deleting one from the --asset list fails here.
+  for (const [agent, file] of [["", "agent-report.sh"], ['"pi"', "pi-agent-report.ts"]] as [string, string][]) {
+    test(`(tmax-agent-hook-path ${agent}) answers ${file} beside the cache of the binary, and that file holds hooks/${file}`, () => {
+      // the cache is made by the call, under the private HOME of this test (never the HOME of the account)
+      const r = spawnSync(bin, ["-e", `(tmax-agent-hook-path ${agent})`], {
+        env: privateEnv(socket),
+        encoding: "utf8",
+        timeout: 30_000,
+      });
+      const out = r.stdout.trim().split("\n").pop() ?? "";
+      expect(r.stderr).toBe("");
+      expect(out).toBe(join(home, ".cache", "tmax", file));
+      expect(existsSync(out)).toBe(true);
+      expect(readFileSync(out, "utf8")).toBe(readFileSync(join(process.cwd(), "hooks", file), "utf8"));
+    });
+  }
+
   afterAll(() => {
     try {
       spawnSync(bin, ["--stop"], { env: privateEnv(socket), timeout: 10_000 });

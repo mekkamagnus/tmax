@@ -278,7 +278,7 @@ describe("#888 — the extension against the API of pi (a fake pi, a stand-in cl
     } finally { removePrivate(standIn.folder); }
   });
 
-  test("C-6 the client is looked up on the PATH as a program to run: the first of the names that is executable; nothing when the PATH is unset, or holds none of them, or holds one that cannot be run", () => {
+  test("C-6 the client is looked up on the PATH as the hook script finds it (the first name wherever it is, before the second; a program that can be run); nothing when the PATH is unset, or holds none of them, or holds one that cannot be run", () => {
     const standIn = clientStandIn(0, "tmax");
     try {
       const one = mkdtempSync(join(tmpdir(), "x888-"));
@@ -292,6 +292,9 @@ describe("#888 — the extension against the API of pi (a fake pi, a stand-in cl
         chmodSync(join(one, "tmaxclient"), 0o755);
         expect(clientOnPath(CLIENTS, one)).toBe(join(one, "tmaxclient"));
         expect(clientOnPath(CLIENTS, `${one}:${standIn.folder}`)).toBe(join(one, "tmaxclient"));
+        // THE LOOKUP OF THE HOOK SCRIPT (`command -v tmaxclient || command -v tmax`): the client alone is taken
+        // wherever it is on the PATH, before the launcher in a folder that comes before it
+        expect(clientOnPath(CLIENTS, `${standIn.folder}:${one}`)).toBe(join(one, "tmaxclient"));
       } finally { removePrivate(one); }
       expect(clientOnPath(CLIENTS, undefined)).toBeUndefined();
       expect(clientOnPath(CLIENTS, "")).toBeUndefined();
@@ -609,7 +612,7 @@ describe("#888 — the REAL pi in a terminal of tmax, through the real client", 
 
   const realPi = piOnThisMachine();
   // where no pi is on the PATH of this machine the row is SKIPPED, and says so: a skip is never a pass
-  if (realPi === undefined) console.log("C-4 the real pi: SKIPPED on this machine — no `pi` is on the PATH of the run");
+  if (realPi === undefined) console.log("C-4 the real pi: SKIPPED on this machine — no `pi` is on the PATH of the run, and no version of nvm under the HOME of the run names one");
   test.skipIf(realPi === undefined)("C-4 real pi in a terminal of tmax, under a private HOME and a private folder of configuration: after the start of its session the daemon holds the report of the start, the fact is the agent pi with its session, and the list of the agents shows it through the real client; no prompt is sent; pi is ended by a pid the run owns", { timeout: 300_000 }, async () => {
     const PI = realPi!;
     server = new TmaxServer(testSocketPath("pi-reports-888-real"), true);
