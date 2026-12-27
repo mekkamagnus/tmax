@@ -230,6 +230,46 @@ at 14:04: every time below is a time under that load, not a measure of a cost.
   (`walk-lock.sh`) on the head that lands. **Lesson**: a refusal is tried on what it must let through before it is
   trusted — the refusal had been read, never its other side.
 
+- **M-19 — the second take refused on a clean tree too, and a removal by a name not typed** (2026-12-27, about 17:50
+  and 18:10). The take `n2` (`GRADE/888/kit/logs/n2-take.log`... its line is in the output of the take, no log of the
+  chain was made) held the lock for **131 ms** and answered `REFUSED: the tree holds tracked changes; nothing runs`,
+  exit 2, on a clean tree: the same test as M-18, written the same way — a quote and a bracket with no blank between
+  — in `end2.sh`, written AFTER the first slip was mended in `walk-one.sh`. Measured on the line itself at 18:09:
+  under `sh` and under `bash` it refuses a clean tree. Both scripts read their dirty lines into a name now, and each
+  was tried BOTH ways before it was trusted again (it lets a clean tree through; it refuses a tree with ` M f`). The
+  place in the queue was lost once more; the take was queued again as `n3`. **And a slip of the tab against the rule
+  of the table of CLAUDE.md** (a removal by exact literal name): the disposable repository of nothing in which the
+  refusal was tried was removed through the name `mktemp` had answered in the same command (`/bin/rm -rf "$T"`), not
+  through a literal — a folder the same command had made under `/tmp/p888g-<six>`, and nothing else was near it. It
+  is said here because the rule admits no exception, and it will not be made again.
+- **M-20 — the names NEW in the suite, alone on both trees; the walk of the mutants** (the take `n3`,
+  `GRADE/888/kit/landing/n3-chain.log`; under the lock from 18:09:08 to 18:31:19; the load 7.9 to 9.9).
+  - **The eight new names are not the piece's**: the seven files that hold them, each ALONE under the lock on the
+    BRANCH (`logs/n3-branch.log`, 18:09:08 to 18:12:44) and on the TREE OF MAIN `05664b52d` (the clone the chain
+    made; `logs/n3-main.log`, 18:12:44 to 18:16:40): **7 of 7 green on both** — `process-ops` 5 of 0, `alt-chord-399`
+    40 of 0, `definition-source-426-real` 2 of 0, `hscroll-497-client` 24 of 0, `at-point-popup-client-807` 9 of 0,
+    `agent-list-811c` 21 of 0, `repl-completion-client-839` 10 of 0. They are rows of the real client, red by their
+    own bound under the load of the suite (28 at its end).
+  - **The walk** (`logs/n3-walk-under-lock.log`, 18:16:40 to 18:31:19; the control under the filter — the row of the
+    real pi left out — 23 pass, 0 fail; the tree at the end: 0 tracked files changed): of the 35 mutants,
+    **30 killed** as the script read them; **2 misread as faults and KILLED** — E8 (the handler does not await its
+    client) 17 pass 6 fail, E14 (the last folder of the PATH wins) 14 pass 9 fail: both runs ended whole, and the
+    `SyntaxError` the reader took for a module that did not load was a ROW's own `JSON.parse` on an empty stdin
+    (`logs/walk-E8.log`, `walk-E14.log`); the reader counts only a module that cannot be found now. **1 stood and was
+    killed after its row**: E10 (`?? ""` answered `"term-none"` for the variable of the terminal) — no row had
+    `TMAX_AGENT_TERMINAL` ABSENT from the environment, only empty; the row of the guards asks a third case
+    (`7e387395e`), and the mutant was walked again: **22 pass, 1 fail** (`logs/walk-E10.log`), the file at HEAD
+    after. **2 STAND, equivalent by measure**: E6 (`child.once("error", end)` made mute: on a start that fails, node
+    emits `close` after `error`, and the row of a client that cannot be started stays green) and I4 (the guard
+    `(file-exists-p folder)` dropped: `file-mkdir` of a folder that is there answers `false` and throws nothing in
+    the editor, as its rows showed under the mutant). Both lines stay: the first names what ends a delivery that
+    fails to start, the second is the shape of `agent-hooks-install-for` beside it.
+  - **On the head that lands** (the code of the chain and one row more): the file of the piece **23 pass, 0 fail, 1
+    skip** and `daemon-call-guard-scripts` **11 pass, 0 fail**, under a private HOME (`logs/end-piece.log`, 18:36);
+    the three typechecks exit 0 (18:34). The delta from the head of the chain `969a5ce92` is: two commits of the
+    record, and one row in the file of the piece. No source of the editor, of the daemon, of a client or of the
+    extension changed: the suite and the sweep are not run again; the typechecks and the file that sees the delta were.
+
 ## The build (2026-12-27, 14:20 to 15:25)
 
 - **RED first, by stages** (`GRADE/888/logs/`): `red-stage1c.log` — the rows against a SKELETON of the extension (its
@@ -292,3 +332,39 @@ at 14:04: every time below is a time under that load, not a measure of a cost.
   (`round-1-fix2-typecheck-*.log`).
 - **For the lead, from this round:** the binary the user runs fails `M-x agent-hooks-install` (M-16) until it is
   built again from a head that holds `3d68c4087`.
+
+## Evidence (written once, at the end)
+
+**Written at 2026-12-27, 18:40. The piece lands at `GRADE: 9/10` (round 1, 15:45).**
+
+- **The heads.** Round 1 on `8cabfb0d9`; the fixes of its findings `3d68c4087`, `60d7439f4`, `f2a828ee5`,
+  `969a5ce92`; the chain `c1` on `969a5ce92`; after it `c6aece542` (the record: M-17, M-18) and `7e387395e` (one
+  row: the variable of the terminal absent from the environment). The head that lands is named in the Status of the
+  spec.
+- **Full unit suite:** once, on `969a5ce92`, under the lock (`GRADE/888/kit/landing/c1-chain-suite.log`, 16:51:28 to
+  17:36:54, 45.4 minutes; the load 6.0 at its start and 28.7 at its end): **10,933 pass, 11 skip, 28 fail** of
+  10,973 tests in 537 files. Compared by name with the baseline of `f87d1ea52` (`c1-compare.log`): **20 as on main,
+  12 gone, 8 new**; the eight ran alone on the branch and on a tree of main and are green on both (M-20).
+- **Sweep:** once (`c1-chain-sweep.log`, 17:36:54 to 17:44:32): **72 passed, 1 failed** — `eval-47-tabs-viewport-misc`
+  at its step of the remote of git (`has-remote` not found): as on main and as in the landing of every piece since
+  the first of #811. Its two leftovers (`daily/2026-12-27.md`, `test-markdown-full.tex`) were read and removed by
+  their literal names.
+- **The three typechecks:** exit 0 in the chain (17:44 to 17:45) and again on the head that lands (18:34).
+- **The built binary** (`test/integration/binary-info-332.test.ts`, with the 1.4.5 of the orders first on the PATH,
+  under the lock; `c1-binary.log`): **5 pass, 0 fail** — its two new rows among them: `(tmax-agent-hook-path)` and
+  `(tmax-agent-hook-path "pi")` name a file beside the cache of the binary that holds the asset.
+- **The file of the piece:** in the chain 23 pass, 0 fail, 1 skip; on the head that lands **23 pass, 0 fail, 1 skip**
+  (`GRADE/888/kit/logs/end-piece.log`), beside `daemon-call-guard-scripts` 11 pass, 0 fail. The skip is the row of
+  the real pi under the private HOME of a runner (M-12). **The row of the real pi last ran green on the code that
+  lands**: `GRADE/888/logs/round-1-fix-piece.log` — 24 pass, 0 fail, the real pi 0.82.1 in a terminal of tmax through
+  the real client, under a private HOME (M-17); it was not run again by hand, by the word of the lead.
+- **The walk, once whole** (M-18, M-20; `logs/n3-walk-under-lock.log`): 35 mutants — **33 killed** (30 as the
+  script read them, E8 and E14 read in their own logs, E10 after its row), **2 stand by measure** (E6, I4).
+- **The reds before the fixes, each in its log:** `red-stage1c.log` (the rows against the skeleton and the code of
+  main), `red-on-main-1.log` (the file on a tree of main), `red-r1-lookup.log` (the lookup of the script),
+  `round-1-fix-binary.log` (the two assets in the built binary), `walk-E10.log` (the terminal absent).
+- **The real pi** (0.82.1): M-1, M-2 (the start and the shutdown under a private root), M-7 (the end of a turn with a
+  local stand-in for the model), M-14 (the cost under the lock). **The neighbours**: M-11.
+- **Not measured:** a turn of pi on the model of the account; a pi whose `PI_CODING_AGENT_DIR` points to another
+  folder (Q-5); why Ctrl+D typed through `shell-send` does not end pi in the row nor after a turn (M-15); the
+  compiled chain of a report (the cost ran from the sources).
