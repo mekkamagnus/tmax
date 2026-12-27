@@ -133,6 +133,19 @@ at 14:04: every time below is a time under that load, not a measure of a cost.
   alone into a disposable copy of main `05664b52d` (made by `git archive`): **0 pass, 1 fail** at its first line —
   `Cannot find module '../../hooks/pi-agent-report.ts'`: the extension is not there.
 
+- **M-14 — the cost, under the lock, the load in its log** (`GRADE/888/kit/probe-cost.test.ts` by `cost-lock.sh`, the
+  log `GRADE/888/kit/logs/cost-2-under-lock.log`; taken 15:36:31, ended 15:36:46; the load 2.98 / 4.11 / 6.97 at the
+  start and 3.09 / 4.09 / 6.91 at the end; tmax from its SOURCES, the client by `bin/tmaxclient` under bun 1.4.5):
+  1. the chain of a report through the EXTENSION (the handler awaits its client; the report is on the daemon): thirty
+     calls — **min 62 ms, median 64 ms, p95 69 ms** (three warm-ups left out);
+  2. the chain of the HOOK SCRIPT for comparison (`sh hooks/agent-report.sh pi`, its JSON on stdin, to its end):
+     thirty calls — min 72 ms, **median 76 ms**, p95 80 ms. The extension is not the slower way to report;
+  3. the REAL pi 0.82.1: from its launch typed in the terminal of tmax to the report of the start of its session read
+     on the daemon — **2,810 ms at the first launch, then 1,478 ms and 1,469 ms** (a new session each).
+  The line after them was not printed: a parenthesis was left out of an eval of the probe, and its `finally` named a
+  variable out of its scope. The three numbers were printed before, and the daemon was shut down; no pi was left in the
+  table of processes after the run, and the root of the probe was removed by its literal name.
+
 ## The build (2026-12-27, 14:20 to 15:25)
 
 - **RED first, by stages** (`GRADE/888/logs/`): `red-stage1c.log` — the rows against a SKELETON of the extension (its
@@ -156,7 +169,7 @@ at 14:04: every time below is a time under that load, not a measure of a cost.
   alone, and a session id that may be absent in a payload of strings. **Two faults of the PROBES**: a log read before
   its file was there (the pi of that run was ended by the runner); a handler called without the two variables of a
   terminal in the environment of the probe (the measure of the cost: taken again under the lock).
-- **The three typechecks** (`GRADE/888/logs/typecheck-*-2.log`, `-3.log`): `typecheck:src`, `typecheck:test` and
+- **The three typechecks** (`GRADE/888/logs/typecheck-typecheck-3.log`: the three commands wrote one behind the other into the log named for the last, their exit codes read apart): `typecheck:src`, `typecheck:test` and
   `typecheck` exit 0.
 - **The commits** (oldest first; the branch was pushed after them): `b3563d50a` docs(specs): SPEC-888 and its record —
   planned; `93772da4b` feat(agents): the extension, the installer, the optional argument of the hook path, the asset;
