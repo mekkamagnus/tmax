@@ -753,3 +753,17 @@ describe("SPEC-863 piece 1, after round 1-1: what the round asked", () => {
     expect(ev(ed, "(editor-mode)")).toBe("insert");
   });
 });
+
+describe("SPEC-863 piece 1: a list belongs to a buffer, never to a name", () => {
+  test("a buffer of a view killed by another way than q, whose name another buffer takes, has no list: the engine forgets the list of a buffer that is gone, and the keys of the stale buffer say that no task is on the line", async () => {
+    const ed = await datatable();
+    expect((ev(ed, `(${ENGINE}/rows-rows "${VIEW}")`) as unknown[]).length).toBe(13); // the witness: the view has its list
+    // the buffer of the view is killed by another way than q (the list of it stays in the engine until a list opens)
+    tl(ed, `(progn (buffer-kill "${VIEW}") (buffer-create "${VIEW}") (buffer-switch "${VIEW}") (buffer-set-read-only nil) (buffer-insert "  TODO      daily.md:       fix the parser crash on lambdas\n") t)`);
+    tl(ed, '(cursor-move 0 0)');
+    await press(ed, "Enter");
+    // the words of the datatable (the face is known by its mode) and no file opened
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-status)"), (ev(ed, "(buffer-list)") as string[]).filter((name) => name.endsWith(".md"))]).toEqual([VIEW, "No task on this line", []]);
+    expect(ev(ed, `(${ENGINE}/rows-rows "${VIEW}")`)).toEqual([]);
+  });
+});

@@ -974,8 +974,11 @@
   t)
 
 (defun markdown-datatable-enter ()
-  "What every command of a key of the view begins with: the state of the module follows the buffer current (markdown-datatable-follow), then the count a digit fed is dropped (markdown-datatable-drop-count)."
+  "What every command of a key of the view begins with: the state of the module follows the buffer current (markdown-datatable-follow); when the buffer shown has no list in the engine of the rows — a buffer that took the name of a view whose buffer was killed by another way than q —, the state of that view begins again (markdown-datatable-fresh), so that no key acts on rows that are not on the screen; then the count a digit fed is dropped (markdown-datatable-drop-count)."
   (markdown-datatable-follow)
+  (if (and (markdown-datatable-in-view-p) (not (editor/commands/rows/rows-list)))
+    (markdown-datatable-fresh (buffer-current) markdown-datatable-current)
+    nil)
   (markdown-datatable-drop-count))
 
 (defun markdown-datatable-take (name view)
