@@ -13,7 +13,12 @@ never a sha: the commits of a fix are named, by sha and subject, in the section 
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| — | — | — | — | No round yet. | — |
+| F-1 | 1 | none (a line of the record) | MINOR | M-3 said `/bin/claude 60` is 13 cells; it is 14 (13 without its slash), and the sum of M-3 read it as 13 | fixed at the bar after round 1 (a correction of M-3 in the record: the strings counted by `bun -e`, the two rows of 80 cells read on the screens) |
+| F-2 | 1 | none (a comment of the row) | MINOR | The comment of the row said the command is 23 cells; it is 13 (21 with the prompt of its shell) — the mistake of lesson 3, made again | fixed at the bar after round 1 (the commit `32da3149f`: the number counted) |
+| F-3 | 1 | C-1 | MINOR | "Green from 52" had no bound: from 80 bytes the row is red again by the assertion of the row of the agent (M-12) | fixed at the bar after round 1 (the commit `0d3cd2ff0`: the criterion says 52 to 79 on this machine) |
+| F-4 | 1 | C-5 | MINOR | The 80 bytes of the comment hold only where the real path of the vault is 8 bytes longer than the temp folder, as on macOS; the comment did not say so | fixed at the bar after round 1 (the commit `32da3149f`: a sentence in the comment) |
+| F-5 | 1 | C-9 | MINOR | The three logs of the typechecks held the commands and no exit, no head and no tree | fixed at the bar after round 1 (`GRADE/889/typecheck.ts`: the head, the folder, the status of the tree and the exit of each typecheck in one log; its run on the head that lands is in the Evidence) |
+| F-6 | 1 | none (the evidence) | MINOR | Every run of the table of the evidence named the head `fb6a7e321`: the runs after the fix ran on the fix before its commit, and the table did not say so | fixed at the bar after round 1 (`GRADE/889/evidence.ts` prints what each tree held at the start of its run; the chain of the end runs on committed heads) |
 
 ## Measured before round 1
 
@@ -42,6 +47,13 @@ count of bun (`1 pass`, `0 fail`) and the exit 0.
   (`sh-3.2$ `), the vault `<TMPDIR>/l811c-vault-<six>` is 19 cells more than the TMPDIR, `/bin/claude 60` is 13:
   `bin/claude 60` is whole on the first row of 80 cells under 40 bytes, and whole on the second row from 52.
 - **Correction of the `END` lines of b, d and f** (the same hour): their last line says `END RED: 0 of 1 green` while their run line says `exit 0; 1 pass; 0 fail`. The runner of the first hour read its verdict from a `(pass)` line that Bun prints for a FAILING row of a filtered run alone, and wrote RED beside a pass. The logs are not rewritten: the verdict of every run is read from the counts of bun and the exit of the runner (`GRADE/889/evidence.ts` reads them so), and the three cells were measured again by the runner corrected — 16 bytes (`h`), 39 bytes (`k-after-fix-tmp-39-bytes`).
+- **Correction of M-3** (after round 1): `/bin/claude 60` is **14** cells (13 without its slash), and the sum of M-3
+  read it as 13. Measured on the strings (`bun -e`): the prompt 8, `/l811c-vault-<six>` 19, `/bin/claude 60` 14,
+  `bin/claude 60` 13. The line is 8 + L + 19 + 14 cells; the first row of the terminal holds 80 (read on the
+  screens: `e-worktree-tmp-40-bytes` and `i-worktree-fresh-tmp-51-bytes`, two rows of 80 cells). So `bin/claude 60`
+  is whole on the first row while 8 + L + 19 + 14 is at most 80 (L at most 39), and whole on the second while
+  8 + L + 19 + 1 is 80 or more (L from 52). `claude  idle  ` is 14 cells too: the row of the agent holds the path
+  of the vault while 14 + L + 8 + 19 is at most 120 (L at most 79), which is M-12.
 - **M-4 — the untracked files of the worktree: excluded.** The copy has none and is red (M-2); the worktree held
   two (`AGENT889-ORDER.md`, `GRADE/`) and is green under a short folder.
 - **M-5 — a folder of a former run: excluded.** The folders of 48, 51, 52 and 58 bytes of M-3 were made by the
@@ -88,6 +100,32 @@ count of bun (`1 pass`, `0 fail`) and the exit 0.
   file **21 pass, 0 fail** in 42 s (`m-whole-file-account-tmp`). The load of one minute was 8.47 to 12.26 at each
   run; the averages of five and fifteen minutes were 35 to 43 and 50 to 54 (the take of ROWS863 still held the
   lock: the machine was not idle).
+
+## Round 1 — 2026-12-28
+
+- **Head:** `6dc082494`, "docs(specs): SPEC-889 — its Status: in grading, round 1". **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 to C-5, C-7, C-9 and C-11 MET; C-6, C-8 and C-10 DEFERRED (the parts their words give to the
+  chain of the end). `GRADE: 9/10` — THE BAR, at round 1. Six findings, all MINOR, none in an assertion
+  (`GRADE/889/round-1/grade.md`).
+- **Coach:** none (a 9: no round below the bar).
+- **Classes:** a number written before it was counted (F-1, F-2, F-4: three numbers of the tab, two of them the
+  mistake of lesson 3 of `docs/learnings.md`, made again in the same piece); an evidence that does not say which
+  tree it ran on (F-5, F-6); a criterion without its bound (F-3).
+- **Fix:** by class, each read against the code and the logs before it was made —
+  1. The numbers: counted by `bun -e` on the strings themselves (the prompt 8, `/l811c-vault-<six>` 19,
+     `/bin/claude 60` 14, `bin/claude 60` 13, `claude  idle  ` 14), and the two rows of 80 cells read on the screens
+     of `e-worktree-tmp-40-bytes` and `i-worktree-fresh-tmp-51-bytes`. The record: the correction of M-3 (F-1, in
+     this commit). The row: its two comments (F-2 and F-4) in `32da3149f`.
+  2. The evidence: `GRADE/889/typecheck.ts` runs the three typechecks and writes the head, the folder, the status of
+     the tree and the exit of each (F-5); `GRADE/889/evidence.ts` prints what each tree held at the start of its run,
+     so the runs made on the fix before its commit are seen to be (F-6). The chain of the end runs on committed heads.
+  3. The criterion: C-1 says its bound, 52 to 79 (F-3), in `0d3cd2ff0`, a commit of its own.
+- **What the round changed in the tree of the tab:** the walker of the mutants was rehearsed by hand on both sides
+  after the verdict: its control GREEN (`walk-rehearsal2`); one mutant, L21, read FAULT at its first rehearsal —
+  the reader asked for the exit 0 of a run that is red when it is killed (`walk-rehearsal3-L21`) — and KILLED at its
+  second, the file HEAD again after each (`walk-rehearsal4-L21`). The tree held no tracked change after either.
+- **Tokens (bytes / 4):** prompt 30368 (7592); spec 2451; the evidence 1535; measured 1933 (the three read
+  from the line of the maker of the prompt, in tokens alone); verdict 4947 (1237); coach 0.
 
 ## Evidence (written once, at the end)
 

@@ -959,7 +959,9 @@ of the account, 48. The papers are in `GRADE/889/` of the tab (RECORD-889, M-1 t
    (`GRADE/889/row.ts`); a table of its logs is made by a script, never typed (`evidence.ts`).
 3. **A number is measured BEFORE it is written in a row.** "69 bytes" was computed from the cells and written in the
    comment of the row; the runs at 68 and 69 were green, and the measure said 80. The arithmetic had left out where
-   the cut falls against what the row asks (the path, not the whole row).
+   the cut falls against what the row asks (the path, not the whole row). In the same tab, an hour later, a comment
+   of the row said "23 cells" for a command of 13: a count of cells is made by the machine on the string itself
+   (`"bin/claude 60".length`), never in the head, before it is written.
 4. **The verdict of a run is read from the counts of bun and the exit of the runner**, never from a line that Bun
    prints for a failing row alone: the runner of the first hour read its `END` line from that line and wrote RED
    beside `1 pass`, `0 fail`, exit 0, in three logs (b, d and f). The logs stay; the record corrects them.
