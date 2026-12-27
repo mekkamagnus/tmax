@@ -42,6 +42,11 @@ be replaced across many files. Nothing in tmax can act on LINES across many file
 - 2026-12-17, 13:12 (the word of the user, the rule of the orders): **"Recommended options at
   once"** — a question no longer stops a piece: the tab goes on at once on the recommended option
   and the lead brings the questions to the user.
+- 2026-12-27, 16:43 (a dialog of the lead; the block "THE USER DECIDED" at the end of the order of the
+  tab): **"Edit its buffer, not saved (Recommended)"** — Q-4 is decided: a file open in the editor with
+  changes not saved is edited in its BUFFER by an edit or a replace through the list, never saved behind the
+  back of the user; a file not open is written on the disk. The piece was built on that option already:
+  nothing changes.
 
 ## The pieces
 
@@ -120,7 +125,8 @@ each recommended option and goes on at once. Q-8 to Q-12 are the tab's.
   a macro in `*Occur*` (#944). Built on it (C-5).
 - **Q-4 (asks)** A file open in the editor with changes not saved. Recommended: an edit or a replace
   through the list is written in its BUFFER, not saved behind the back of the user (as the refile
-  does, #862); a file not open is written on the disk. Built on it in pieces 4 and 5.
+  does, #862); a file not open is written on the disk. Built on it in pieces 4 and 5. State: DECIDED
+  2026-12-27: "Edit its buffer, not saved (Recommended)".
 - **Q-5 (asks)** A newline typed in a row in the edit mode: discarded (the list creates no row).
   Built on it in piece 4.
 - **Q-6 (asks)** The replace. Recommended: `S` asks for the replacement once; then from marked row to
