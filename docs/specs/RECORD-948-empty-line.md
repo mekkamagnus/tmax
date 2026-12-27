@@ -156,4 +156,19 @@ The criteria marked `(record)` in the spec are judged from these lines. A run th
 - **Typechecks:** typecheck:src exit 0 at 21:57:43; typecheck:test exit 0 at 21:58:02; typecheck exit 0 at 21:58:35 (under the lock in the chain; before round 1 too: M-12).
 - **The readers before round 1:** 17 files, each alone on the head (M-9, M-11): 16 green; `helpful-rich-help` is red ALONE on a disposable copy of main `4b116f07a` too, the same row (M-10): main's.
 - **The rows of the real client under a load of their own:** `none` as a run apart — the 9 rows of `comint-prompt-client-908.test.ts` (the row of the piece among them) and the 5 of the console ran in the suite of c1, under the load of the whole tree, and none is red there. No row of the piece reads a path on the screen (the row C-9 reads lines of code and digits), so a private folder as long as the one of the wrapper changes nothing in it; the suite of c1 ran under that folder.
-- **Landing:** written after the push, in the commit of the landing.
+- **Landing:** **Landed on main `15b01347e` on 2026-12-27 at 22:11:54**: the push `issue-948:main` without force, a
+  fast-forward over `4b116f07a` (origin/main read equal to the head after it); the content check of the commits of the
+  branch at exit 0 just before the push (22:11:41; `GRADE/948/logs/landing-check-content.log`); no subject of the branch
+  begins with a closing keyword and names an issue, and none names #948. **#948 OPEN after the push** (read at 22:12);
+  one comment then (22:12:34, https://github.com/mekkamagnus/tmax/issues/948#issuecomment-8122313733: what changed, the
+  rows, the checks of the end, the points that stay open and what is out of the piece), then `gh issue close 948`:
+  **#948 CLOSED at 22:12:45** (closed, completed; its timeline names the comment and the close, and no commit). The head
+  that lands is `15b01347e`: the head of the take (`3611cde90`, which held the record of round 1 and the Status at 9) and
+  ONE commit of papers after it (this Evidence: 58 lines of the record, and no other file). The binary of the user is
+  not rebuilt by the tab and the tab is not closed
+  by the tab: the lead's.
+- **Where the papers are:** the scripts and the logs of the tab under `GRADE/948/` (not committed); copies at each safe
+  point under `~/.cache/tmax-tabs/work-948-empty-line/papers/`.
+
+The sections of the walk, of the chain and the Evidence were made by `GRADE/948/make-record-evidence.ts` on 2026-12-27 at
+22:10 from the logs; the head at the making: `3611cde90`. The lines of the landing were written after the push.
