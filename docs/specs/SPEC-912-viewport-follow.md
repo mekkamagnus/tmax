@@ -1,6 +1,6 @@
 # SPEC-912 — the view holds the top a renderer draws from: `k` walks the cursor up the rows and the page does not move under it (#912)
 
-Status: in grading, branch `issue-912` (built from main `9ef7ce59f`); round 1 at 7 and round 2 at 7 on 2026-12-27 (nine findings and six members, fixed or answered); the runs of the end are made on `66f31b669`: 18 mutants killed, the suite once with its 37 rows red compared by name, the sweep once, the typechecks (the record, the Evidence); round 3 to come
+Status: at 9 (round 3) on 2026-12-27 — landing by the tab; the branch `issue-912` is built from main `9ef7ce59f`; round 1 at 7 and round 2 at 7: their findings (nine, with six members of the coaches) fixed or answered; the runs of the end are made on `66f31b669` (the code of the head before its rebase): 18 mutants killed, the suite once with its 37 rows red compared by name (24 as on main, 13 new, each green alone on the branch, 8 gone), the sweep once (the step of #344 failed, as on main), the three typechecks at exit 0 (the record, the Evidence)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-912-viewport-follow.md` beside this file. This file changes only when the goal, a
