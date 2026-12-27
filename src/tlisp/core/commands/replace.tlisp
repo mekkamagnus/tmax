@@ -100,8 +100,16 @@ Otherwise from the cursor to the end of the buffer, and kind is cursor."
     (if (and sel (string= (editor-mode) "visual"))
         (let* ((top (if (< (nth 0 sel) (nth 2 sel)) (nth 0 sel) (nth 2 sel)))
                (bottom (if (< (nth 0 sel) (nth 2 sel)) (nth 2 sel) (nth 0 sel)))
-               (first-col (if (< (nth 1 sel) (nth 3 sel)) (nth 1 sel) (nth 3 sel)))
-               (last-col (if (< (nth 1 sel) (nth 3 sel)) (nth 3 sel) (nth 1 sel))))
+               ;; a block is a rectangle: its smallest and its largest column; a selection of characters runs from
+               ;; its top end to its bottom end, and each column is the one of ITS line
+               (block (string= (nth 4 sel) "block"))
+               (anchor-top (< (nth 0 sel) (nth 2 sel)))
+               (first-col (if block
+                              (if (< (nth 1 sel) (nth 3 sel)) (nth 1 sel) (nth 3 sel))
+                              (if anchor-top (nth 1 sel) (nth 3 sel))))
+               (last-col (if block
+                             (if (< (nth 1 sel) (nth 3 sel)) (nth 3 sel) (nth 1 sel))
+                             (if anchor-top (nth 3 sel) (nth 1 sel)))))
           (cond
             ((and (string= (nth 4 sel) "char") (= (nth 0 sel) (nth 2 sel)) (= (nth 1 sel) (nth 3 sel)))
              (list (cursor-line) (cursor-column) last-line (length (buffer-line last-line)) "empty"))
@@ -148,9 +156,14 @@ range with no line gives no edit."
             (let* ((span (nth i spans))
                    (start (car span))
                    (end (car (cdr span)))
-                   ;; a match is in the range when it begins there, and never where the text ends: an empty match in
-                   ;; the empty last line of a buffer (a caret and a dollar) is the end of the text, not a line
-                   (in-range (and (< start (length tail)) (>= start from-column) (or (not region) (< start end-offset)))))
+                   ;; a match is in the range when it begins there. Where the text ends is no beginning when the
+                   ;; buffer ends with its newline (the empty last line: a caret and a dollar match the end of the
+                   ;; text, not a line); a buffer whose last line has no newline ends in that line, and a match that
+                   ;; begins there is in the range
+                   (ends-with-newline (string-suffix-p "\n" tail))
+                   (in-range (and (or (not ends-with-newline) (< start (length tail)))
+                                  (>= start from-column)
+                                  (or (not region) (< start end-offset)))))
               (if in-range
                   (progn
                     (setq matches (+ matches 1))
@@ -230,8 +243,10 @@ put the cursor at the first column of the line where the range began, and say wh
       (t
        (let* ((counts (string= name "how-many"))
               (range (replace-lines-range))
-              ;; keep-lines works on the lines that START after the cursor: from a cursor not at its first column, the next line
-              (work (if (and (string= name "keep-lines") (> (nth 1 range) 0))
+              ;; keep-lines works on the lines that START after the cursor: with no region (the kinds cursor and
+              ;; empty), from a cursor not at its first column the range begins at the next line. A region is
+              ;; searched from its own first character, whatever its column
+              (work (if (and (string= name "keep-lines") (> (nth 1 range) 0) (not (string= (nth 4 range) "region")))
                         (list (+ (nth 0 range) 1) 0 (nth 2 range) (nth 3 range) (nth 4 range))
                         range))
               (plan (replace-lines-plan work regexp (string= name "keep-lines"))))
@@ -264,9 +279,11 @@ put the cursor at the first column of the line where the range began, and say wh
   "Delete the lines that hold no match for REGEXP, from the cursor to the end of the buffer.
 With a selection of the visual state, work on its region alone. Asked for by name, read the
 expression in the minibuffer, with the history of occur. The lines are taken whole: a match split
-across lines keeps every line it lies in. When the cursor is not at the first column, the line of
-the cursor is kept and is not searched. One undo gives every line back. An upper-case letter in the
-expression makes the match keep its case; otherwise the case is folded. A buffer read-only is
+across lines keeps every line it lies in. When no selection stands and the cursor is not at the
+first column, the line of the cursor is kept and is not searched; a region is searched from its
+first character. One undo gives every line back. An upper-case letter in the
+expression makes the match keep its case (but for one that a backslash quotes); otherwise the case is
+folded. A buffer read-only is
 refused. A call from T-Lisp returns the number of the lines deleted."
   (interactive)
   (if (stringp regexp)
@@ -281,7 +298,8 @@ The line of the cursor is deleted only when a match begins on it at or after the
 selection of the visual state, work on its region alone. Asked for by name, read the expression in
 the minibuffer, with the history of occur. The lines are taken whole: a match split across lines
 deletes every line it lies in. One undo gives every line back. An upper-case letter in the
-expression makes the match keep its case; otherwise the case is folded. A buffer read-only is
+expression makes the match keep its case (but for one that a backslash quotes); otherwise the case is
+folded. A buffer read-only is
 refused. A call from T-Lisp returns the number of the lines deleted."
   (interactive)
   (if (stringp regexp)
@@ -295,7 +313,8 @@ refused. A call from T-Lisp returns the number of the lines deleted."
 With a selection of the visual state, count its region alone. Asked for by name, read the
 expression in the minibuffer, with the history of occur. The buffer, the cursor and the selection do
 not change, and a buffer read-only is counted. An upper-case letter in the expression makes the
-match keep its case; otherwise the case is folded. A call from T-Lisp returns the number of the
+match keep its case (but for one that a backslash quotes); otherwise the case is folded. A call
+from T-Lisp returns the number of the
 matches."
   (interactive)
   (if (stringp regexp)

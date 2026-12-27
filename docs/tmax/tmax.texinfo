@@ -4719,9 +4719,10 @@ cursor)}.
 
 @table @code
 @item keep-lines
-Delete the lines that hold no match for the expression. When the cursor
-is not at its first column, the line of the cursor is kept and is not
-searched. The status line says @samp{Deleted 5 lines, kept 2 lines}.
+Delete the lines that hold no match for the expression. With no
+selection, when the cursor is not at its first column, the line of the
+cursor is kept and is not searched; a region is searched from its first
+character. The status line says @samp{Deleted 5 lines, kept 2 lines}.
 @item flush-lines
 Delete the lines that hold a match. The line of the cursor is deleted
 only when a match begins on it at or after the cursor. The status line
@@ -4736,8 +4737,9 @@ every line it lies in. After @code{keep-lines} and @code{flush-lines}
 the cursor is at the first column of the line where the range began.
 One undo gives every line back, with the cursor where it was.
 
-An upper-case letter in the expression makes the match keep its case;
-otherwise the case is folded, as in the search of Emacs. @samp{^} and
+An upper-case letter in the expression makes the match keep its case,
+but for one that a backslash quotes; otherwise the case is folded, as in
+the search of Emacs. @samp{^} and
 @samp{$} hold on each line. The two commands that delete refuse a
 buffer read-only with @samp{Buffer is read-only}; @code{how-many} counts
 in it. An empty expression is refused with @samp{no expression given},

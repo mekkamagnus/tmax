@@ -4378,9 +4378,10 @@ the cursor, and the status line ends with ‘(the region is empty: from
 the cursor)’.
 
 ‘keep-lines’
-     Delete the lines that hold no match for the expression.  When the
-     cursor is not at its first column, the line of the cursor is kept
-     and is not searched.  The status line says ‘Deleted 5 lines, kept 2
+     Delete the lines that hold no match for the expression.  With no
+     selection, when the cursor is not at its first column, the line of
+     the cursor is kept and is not searched; a region is searched from
+     its first character.  The status line says ‘Deleted 5 lines, kept 2
      lines’.
 ‘flush-lines’
      Delete the lines that hold a match.  The line of the cursor is
@@ -4395,14 +4396,14 @@ deletes every line it lies in.  After ‘keep-lines’ and ‘flush-lines’ the
 cursor is at the first column of the line where the range began.  One
 undo gives every line back, with the cursor where it was.
 
-   An upper-case letter in the expression makes the match keep its case;
-otherwise the case is folded, as in the search of Emacs.  ‘^’ and ‘$’
-hold on each line.  The two commands that delete refuse a buffer
-read-only with ‘Buffer is read-only’; ‘how-many’ counts in it.  An empty
-expression is refused with ‘no expression given’, and one that does not
-parse with the words of the engine; the status line names the command.
-From T-Lisp a call returns the number of the lines deleted, or of the
-matches.
+   An upper-case letter in the expression makes the match keep its case,
+but for one that a backslash quotes; otherwise the case is folded, as in
+the search of Emacs.  ‘^’ and ‘$’ hold on each line.  The two commands
+that delete refuse a buffer read-only with ‘Buffer is read-only’;
+‘how-many’ counts in it.  An empty expression is refused with ‘no
+expression given’, and one that does not parse with the words of the
+engine; the status line names the command.  From T-Lisp a call returns
+the number of the lines deleted, or of the matches.
 
 
 File: tmax.info,  Node: Kill Ring,  Next: Buffer Management,  Prev: Search and Replace,  Up: Top
@@ -6981,23 +6982,23 @@ Node: Minor Modes102530
 Node: Key Bindings103723
 Node: Operators and Text Objects217613
 Node: Search and Replace219935
-Node: Kill Ring223908
-Node: Buffer Management225679
-Node: Dired228539
-Node: Markdown235116
-Node: The Markdown Datatable267081
-Node: The filter of the view275289
-Node: The edit of the tags278520
-Node: The marks of the view282473
-Node: The refile283968
-Node: Saved views289611
-Node: The ADW View292025
-Node: Configuration298936
-Node: Plugin System306683
-Node: Frontends308883
-Node: Troubleshooting310957
-Node: Command Reference313426
-Node: Index320040
+Node: Kill Ring224017
+Node: Buffer Management225788
+Node: Dired228648
+Node: Markdown235225
+Node: The Markdown Datatable267190
+Node: The filter of the view275398
+Node: The edit of the tags278629
+Node: The marks of the view282582
+Node: The refile284077
+Node: Saved views289720
+Node: The ADW View292134
+Node: Configuration299045
+Node: Plugin System306792
+Node: Frontends308992
+Node: Troubleshooting311066
+Node: Command Reference313535
+Node: Index320149
 
 End Tag Table
 

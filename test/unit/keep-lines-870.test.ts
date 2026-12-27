@@ -118,10 +118,13 @@ describe("C-1: the three are commands asked for by name, and no key is bound", (
   test("C-1 Escape closes the prompt: nothing runs, no line changes, the history of occur is as it was, the editor is in the normal state", async () => {
     const ed = await started();
     await ask(ed, "keep-lines");
-    for (const ch of "beta") await ed.handleKey(ch);
-    expect(prompt(ed)).toEqual({ prompt: "Keep lines containing match for regexp: ", input: "beta" }); // the witness: the prompt is open with the answer typed
+    await answer(ed, "beta");
+    expect([ev(ed, "(buffer-text)"), ev(ed, HISTORY)]).toEqual(["l1 beta\nl4 beta\n", ["beta"]]); // the witness: one answer is on the history
+    await ask(ed, "keep-lines");
+    for (const ch of "gamma") await ed.handleKey(ch);
+    expect(prompt(ed)).toEqual({ prompt: "Keep lines containing match for regexp: ", input: "gamma" }); // the witness: the prompt is open with an answer typed
     await ed.handleKey("Escape");
-    expect([prompt(ed), ev(ed, "(editor-mode)"), ev(ed, HISTORY), ev(ed, "(buffer-text)"), ev(ed, "(undo-history-count)")]).toEqual([null, "normal", [], CONTENT, 0]);
+    expect([prompt(ed), ev(ed, "(editor-mode)"), ev(ed, HISTORY), ev(ed, "(buffer-text)"), ev(ed, "(undo-history-count)")]).toEqual([null, "normal", ["beta"], "l1 beta\nl4 beta\n", 1]);
   });
 
   test("C-1 from T-Lisp each runs with its argument and asks nothing", async () => {
@@ -269,6 +272,20 @@ describe("C-4: how-many", () => {
     expect([ev(ed, `(how-many ${q("aa")})`), ev(ed, `(how-many ${q("aaa")})`), ev(ed, `(how-many ${q("a$")})`)]).toEqual([3, 2, 2]);
   });
 
+  test("C-2, C-3, C-4 a buffer whose last line has no newline ends in that line: a match that begins where the text ends is in the range", async () => {
+    const counted = await started(["ab", "cd"].join(NL));
+    expect(ev(counted, `(how-many ${q("$")})`)).toBe(2); // the end of each line
+    const kept = await started(["ab", "cd"].join(NL));
+    expect([ev(kept, `(keep-lines ${q("cd\\b")})`), ev(kept, "(buffer-text)"), ev(kept, "(editor-status)")]).toEqual([1, "cd", "Deleted 1 line, kept 1 line"]); // the line that holds the match stays
+    const flushed = await started(["ab", "cd"].join(NL));
+    expect([ev(flushed, `(flush-lines ${q("$")})`), ev(flushed, "(buffer-text)"), ev(flushed, "(editor-status)")]).toEqual([2, "", "Flushed 2 lines"]);
+  });
+
+  test("C-4 a buffer that ends with its newline: where the text ends is its empty last line, and a match there is no match", async () => {
+    const ed = await started(["ab", "cd"].join(NL) + NL);
+    expect([ev(ed, `(how-many ${q("$")})`), ev(ed, `(how-many ${q("^$")})`), ev(ed, `(flush-lines ${q("$")})`), ev(ed, "(buffer-text)")]).toEqual([2, 0, 2, ""]);
+  });
+
   test("C-4 a match split across lines is one match", async () => {
     const ed = await started(["ab", "cd", "ab", "cd"].join(NL) + NL);
     expect(ev(ed, `(how-many ${q("b[\\s\\S]c")})`)).toBe(2);
@@ -283,7 +300,7 @@ describe("C-5: the cursor, the selection and the undo after keep-lines and flush
     ev(ed, `(flush-lines ${q("beta")})`);
     expect([ev(ed, "(buffer-text)"), ev(ed, "(cursor-line)"), ev(ed, "(cursor-column)"), ev(ed, "(undo-history-count)")]).toEqual(["l0 alpha\nl2 alpha\nl3 gamma\n", 1, 0, 1]);
     await ed.handleKey("u");
-    expect([state(ed), ev(ed, "(editor-status)")]).toEqual([before, "Undid: flush-lines"]);
+    expect([state(ed), ev(ed, "(editor-status)"), ev(ed, "(undo-history-count)")]).toEqual([before, "Undid: flush-lines", 1]); // the history still holds the step, at its older end
   });
 
   test("C-5 after keep-lines ONE undo gives every line back and puts the cursor where it was, when the line of the cursor is gone", async () => {
@@ -293,7 +310,7 @@ describe("C-5: the cursor, the selection and the undo after keep-lines and flush
     ev(ed, `(keep-lines ${q("alpha")})`);
     expect([ev(ed, "(undo-history-count)"), ev(ed, "(buffer-text)"), ev(ed, "(cursor-line)")]).toEqual([1, "l0 alpha\nl1 beta\nl2 alpha\n", 3]);
     await ed.handleKey("u");
-    expect(state(ed)).toEqual(before);
+    expect([state(ed), ev(ed, "(undo-history-count)")]).toEqual([before, 1]); // the history still holds the step, at its older end
   });
 
   test("C-5 when every line of the range is flushed the cursor is on the last line of the buffer, at its first column", async () => {
@@ -358,6 +375,38 @@ describe("C-6: the range with a selection of the visual state", () => {
     await flushed.handleKey("L");
     await answer(flushed, "b\\nc");
     expect([ev(flushed, "(buffer-text)"), ev(flushed, "(editor-status)"), ev(flushed, "(undo-history-count)")]).toEqual(["x\n", "Flushed 2 lines", 1]);
+  });
+
+  test("C-6 a selection of characters that runs down (its top end on the second line) and one that runs up (its top end on the first): each column is the one of ITS line; a match beyond the last character of the region, or before its first, is not in it", async () => {
+    const down = await started();
+    bound(down);
+    ev(down, "(cursor-move 1 7)"); // the end of the second line is the anchor
+    await down.handleKey("v");
+    await down.handleKey("j");
+    for (let i = 0; i < 5; i++) await down.handleKey("h"); // the cursor on the third line, at its third column
+    expect(ev(down, "(visual-get-selection)")).toEqual([1, 7, 2, 2, "char"]); // the witness: the region ends BEFORE the word alpha of the third line
+    expect([ev(down, `(how-many ${q("alpha")})`), ev(down, `(flush-lines ${q("alpha")})`), ev(down, "(buffer-text)"), ev(down, "(editor-status)")]).toEqual([0, 0, CONTENT, "Flushed 0 lines"]);
+    const up = await started();
+    bound(up);
+    ev(up, "(cursor-move 1 0)"); // the start of the second line is the anchor
+    await up.handleKey("v");
+    await up.handleKey("k");
+    for (let i = 0; i < 4; i++) await up.handleKey("l"); // the cursor on the first line, at its fifth column
+    expect(ev(up, "(visual-get-selection)")).toEqual([1, 0, 0, 4, "char"]); // the witness: the region begins INSIDE the word alpha of the first line
+    expect([ev(up, `(how-many ${q("alpha")})`), ev(up, `(flush-lines ${q("alpha")})`), ev(up, "(buffer-text)")]).toEqual([0, 0, CONTENT]);
+  });
+
+  test("C-6 keep-lines on a region that begins past the first column: the first line of the region is searched from the first character of the region, as every line", async () => {
+    const ed = await started();
+    bound(ed);
+    ev(ed, "(cursor-move 1 4)");
+    await ed.handleKey("v");
+    await ed.handleKey("j");
+    await ed.handleKey("$");
+    await ed.handleKey("K");
+    expect(ev(ed, "(visual-get-selection)")).toEqual([1, 4, 2, 7, "char"]); // the witness: from the second line at its fifth column to the end of the third
+    await answer(ed, "gamma");
+    expect([ev(ed, "(buffer-text)"), ev(ed, "(editor-status)"), ev(ed, "(undo-history-count)")]).toEqual(["l0 alpha\nl3 gamma\nl4 beta\n", "Deleted 2 lines, kept 0 lines", 1]);
   });
 
   test("C-6 a block: the lines it touches are taken whole", async () => {
@@ -456,6 +505,13 @@ describe("C-7: the case rule, and the caret and the dollar on each line", () => 
     expect([rule("abc"), rule("aBc"), rule("\\Sx"), rule("\\\\S"), rule("É"), rule(""), rule("x(?i:y)Z")].map((v) => v === true)).toEqual([false, true, false, true, true, false, true]);
   });
 
+  test("C-7 the description of each of the three commands says that a letter a backslash quotes does not keep the case, and the one of keep-lines says that its line is kept when no selection stands", async () => {
+    const ed = await started();
+    const said = (name: string): string => String(ev(ed, `(documentation '${name})`));
+    expect([said("keep-lines"), said("flush-lines"), said("how-many")].map((text) => text.includes("a backslash quotes"))).toEqual([true, true, true]); // the witnesses: the three descriptions are read
+    expect(said("keep-lines").includes("When no selection stands")).toBe(true);
+  });
+
   test("C-7 the caret and the dollar hold on each line for the three commands", async () => {
     const ed = await started();
     expect([ev(ed, `(how-many ${q("^l")})`), ev(ed, `(how-many ${q("a$")})`), ev(ed, `(flush-lines ${q("^l3")})`), ev(ed, "(buffer-text)")]).toEqual([5, 5, 1, "l0 alpha\nl1 beta\nl2 alpha\nl4 beta\n"]); // a dollar: the five lines end in a
@@ -474,12 +530,13 @@ describe("C-8: the refusals", () => {
 
   test("C-8 an expression that does not parse, asked for by name: the status line names the command and the engine says why; the answer leaves the history of occur; no line changes", async () => {
     const ed = await started();
+    ev(ed, '(editor/completion/minibuffer/minibuffer-history-add-to "occur-history" "beta")');
     await ask(ed, "flush-lines");
     await answer(ed, "(2");
-    expect([ev(ed, "(editor-mode)"), prompt(ed), ev(ed, "(editor-status)"), ev(ed, "(buffer-text)"), ev(ed, HISTORY)]).toEqual(["normal", null, "flush-lines: Invalid regular expression: missing )", CONTENT, []]);
+    expect([ev(ed, "(editor-mode)"), prompt(ed), ev(ed, "(editor-status)"), ev(ed, "(buffer-text)"), ev(ed, HISTORY)]).toEqual(["normal", null, "flush-lines: Invalid regular expression: missing )", CONTENT, ["beta"]]); // the refused answer is not on the history
     await ask(ed, "how-many");
     await answer(ed, "beta");
-    expect(ev(ed, HISTORY)).toEqual(["beta"]); // the history holds what was accepted alone
+    expect(ev(ed, HISTORY)).toEqual(["beta", "beta"]); // the refused answer never entered: the history holds the answer of before and the one of now
   });
 
   test("C-8 an expression that does not parse, from T-Lisp: said, and nil", async () => {
