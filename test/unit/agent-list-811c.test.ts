@@ -621,10 +621,12 @@ describe("#811 piece 2 — the list through the REAL client", () => {
       // the row of the one agent: the agent and its folder; the view behind the prompt (the command typed in its shell).
       // What this row still depends on: the row of the agent is ONE row of a screen of 120 cells (`claude  idle  <the
       // real path of the vault>  *terminal*`): a temp folder of 80 bytes or more cuts the PATH itself in two, and
-      // this row is red then (#889: green at 79 bytes, red at 80; RECORD-889).
+      // this row is red then (#889: green at 79 bytes, red at 80; RECORD-889). The 80 holds where the real path of the
+      // vault is 8 bytes longer than the temp folder, as on macOS (`/tmp` is `/private/tmp`, and the folder of the
+      // account the same): the row is 14 cells and the path 27 more than the folder, in a screen of 120.
       expect(rows.slice(promptAt + 1, -1).some((row) => row.includes("claude") && row.includes(vault!))).toBe(true);
-      // (the command is 23 cells on the terminal of 80 cells: one row of the view whatever the length of the temp
-      // folder — #889)
+      // (the command is 13 cells, 21 with the prompt of its shell: one row of the terminal of 80 cells, and of the
+      // view, whatever the length of the temp folder — #889)
       expect(rows.some((row) => row.includes("bin/claude 60")) && rows.some((row) => row.includes("sh-3.2$")), JSON.stringify(rows.filter((row) => row.trim() !== ""))).toBe(true);
       // C-g: the file is back
       mark = client.mark();
