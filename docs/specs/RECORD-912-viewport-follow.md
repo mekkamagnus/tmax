@@ -15,7 +15,7 @@ their round.
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
 | F-1 | 1 | C-5, C-6 | MAJOR | The rule that holds the top reads every fold of the model, while in a split the renderer of a pane is given no fold: with a fold between the top and the cursor the top held is above the top the pane draws from, and each k moves the page again (measured before the fix: held 2, the pane drawn from 8) | fixed after round 1, closed round 2 |
-| F-2 | 1 | C-7, C-10 | MAJOR | The green of the files of rows that read viewport-top-get is in no run at the head: M-9 said they were not run when round 1 began | fixed after round 1; NOT closed round 2 (finding 1 there: F-9); fixed after round 2 |
+| F-2 | 1 | C-7, C-10 | MAJOR | The green of the files of rows that read viewport-top-get is in no run at the head: M-9 said they were not run when round 1 began | fixed after round 1; NOT closed round 2 (finding 1 there: F-9); fixed after round 2, closed round 3 |
 | F-3 | 1 | C-7 | MINOR | L goes one row under the window with the bar of the tabs (terminal-height-get answers the whole terminal): a cause in T-Lisp, not named under Out of this piece | answered in the spec after round 1 — closed round 2 |
 | F-4 | 1 | none | MINOR | M-12 names round-1-near.log, which was not there when the grader read (the run was alive) | a line of the record: corrected after round 1 (M-14) — closed round 2 |
 | F-5 | 1 | C-5 | MINOR | The comment of the row under wrap side by side says the first row is the line 17: the gutter numbers the lines from 1; the top held is 16 | fixed after round 1, closed round 2 |
@@ -23,13 +23,13 @@ their round.
 | F-7 | 1 (a member, by the coach) | C-7, C-10 | MAJOR | Six files of rows that read what the piece writes are in no list of neighbours (at-point-popup-807, at-point-popup-client-807, completion-at-point-807, completion-key-905, word-completion-931, render-wrap-highlight): the class of F-2 | fixed after round 1, closed round 2 |
 | F-8 | 1 (a member, by the coach) | C-1, C-11 | MINOR | No mutant touches the guard written only on a change | fixed after round 1, closed round 2 |
 
-| F-9 | 2 | C-7, C-10 | MAJOR | Nine files of rows that read viewport-top-get were in no run at the head; run alone, two were red by what they received: seven pins of the top the editor left stale (80) in the two files of rows of the heading picker and of the preview of a list (#690) | fixed after round 2 |
-| F-10 | 2 | C-7 | MINOR | The row of a switch of window could not fail for what it named: both panes ended with the cursor on their last row, and the follow wrote the top 2 again whatever the switch kept | fixed after round 2 |
-| F-11 | 2 | C-10 | MINOR | The typechecks at the code of the fix of round 1 were in no log that names its head and its exit | fixed after round 2 |
-| F-12 | 2 | C-11 | MAJOR | No run of the end at the head: the walk of the mutants, the suite with its compare by name, the sweep and the typechecks | fixed after round 2 |
-| F-13 | 2 (a member, by the coach) | C-7 | MINOR | The rows of the buffers of comint (which set the top by T-Lisp) in no list: comint-prompt-client-908, variable-page-425, tlisp-reference-469 | fixed after round 2 |
-| F-14 | 2 (a member, by the coach) | C-8 | MINOR | Two pins computed by the rule that wrote the value (wire-window-449 after G; markdown-datatable-851 after End): they stood for any held top in which the rows of the cursor fit | fixed after round 2 |
-| F-15 | 2 (a member, by the coach) | C-10 | MINOR | A log cited for the file alone at the head named no head (rows-branch-r2-5.log, written before the commit) | fixed after round 2 |
+| F-9 | 2 | C-7, C-10 | MAJOR | Nine files of rows that read viewport-top-get were in no run at the head; run alone, two were red by what they received: seven pins of the top the editor left stale (80) in the two files of rows of the heading picker and of the preview of a list (#690) | fixed after round 2, closed round 3 |
+| F-10 | 2 | C-7 | MINOR | The row of a switch of window could not fail for what it named: both panes ended with the cursor on their last row, and the follow wrote the top 2 again whatever the switch kept | fixed after round 2, closed round 3 |
+| F-11 | 2 | C-10 | MINOR | The typechecks at the code of the fix of round 1 were in no log that names its head and its exit | fixed after round 2, closed round 3 |
+| F-12 | 2 | C-11 | MAJOR | No run of the end at the head: the walk of the mutants, the suite with its compare by name, the sweep and the typechecks | fixed after round 2, closed round 3 |
+| F-13 | 2 (a member, by the coach) | C-7 | MINOR | The rows of the buffers of comint (which set the top by T-Lisp) in no list: comint-prompt-client-908, variable-page-425, tlisp-reference-469 | fixed after round 2, closed round 3 |
+| F-14 | 2 (a member, by the coach) | C-8 | MINOR | Two pins computed by the rule that wrote the value (wire-window-449 after G; markdown-datatable-851 after End): they stood for any held top in which the rows of the cursor fit | fixed after round 2, closed round 3 |
+| F-15 | 2 (a member, by the coach) | C-10 | MINOR | A log cited for the file alone at the head named no head (rows-branch-r2-5.log, written before the commit) | fixed after round 2, closed round 3 |
 ## Measured before round 1
 
 The piece is the change of the second run through the engine (the workspace `879d078c`, the run
@@ -217,6 +217,15 @@ measure; every log is under `GRADE/912/logs/`.
   (`T4` leaves no row green: every row reads the top, and the window of the whole terminal moves it in each.) The tree
   was at HEAD after every mutant ("the tree after the walk: 0 tracked changes"). The list holds eighteen: T1 to T13
   of `editor.ts` and P1 to P5 of `horizontal-scroll.ts` (`GRADE/912/mutants-list.ts`, its `--check` green).
+- **M-21 Two sentences of the papers, said by round 3 (its one finding, MINOR).** (1) M-17 names the last run of
+  `preview-of-a-list-690` (`round-3-rows3-…`: 13 pass) and not the two before it: `round-3-rows-preview-of-a-list-690.log`
+  and `round-3-rows2-preview-of-a-list-690.log` are 12 pass, 1 fail, by what the row received — its last pin, at the
+  line 408, read `Expected: "120:5:98", Received: "120:5:99"`: under the prompt (twenty-two rows) the follow before the
+  key of C-g moves the view by a row, and after the prompt closed (twenty-three) the view stays there (Q-6, built on
+  (a)); the pin was corrected to 99 and the row says why in its comment. (2) The first line of the Evidence says that
+  its runs were made on `66f31b669`, "the head that goes to round 3": the head of round 3 is `b8705e320`, which
+  differs from `66f31b669` in its two files of docs alone, so the runs stand for the head of the round and for the
+  head that lands.
 - **M-9 The neighbours — not yet run when round 1 began.** The files of rows that read the top of
   the viewport are 64 (`rg -l 'viewport-top-get\|viewportTop\|getVisibleViewportTop\|getWrappedViewportTop'
   test/unit --glob '*.test.ts'`): a list of more than twenty test files is heavy (rules/machine.md
@@ -259,6 +268,15 @@ measure; every log is under `GRADE/912/logs/`.
 - **Classes:** (1) a green a criterion names with no run at the head (finding 1, MEMBER-1: the class of F-2 and F-7); (2) a row that cannot fail for what it names (finding 2, MEMBER-2); (3) a log the record names that names no head and no exit (finding 3, MEMBER-3); (4) a run of the end not made at the head (finding 4).
 - **Fix:** by class. (1) The nine files ran alone: two red by what they received — seven pins of the stale top in the rows of #690, moved to the top the screen draws from (M-17); the class closed by the search of the primitive: twenty files, each alone at the head (M-17). (2) The row of a switch of window reads a top only the pane kept, the lower pane its own, and a mutant T13 stands for it; the two pins of other pieces find the top as drawn from the first line. (3) M-18 names the three typechecks with their heads and their exits; the file alone at the head is read in `round-2-unit.log` (its first line names the head). (4) The walk of the mutants (M-20) and the chain of the end (the Evidence) ran on `66f31b669`. The rows: `66f31b669`, "test(editor): three pins that could not fail for what they name are made exact, and seven pins of the rows of the heading picker move to the top the screen draws from". The three files whose pins were made exact, each alone at that head: 13, 13 and 49 pass, 0 fail (`round-3-rows-*.log`).
 - **Tokens (bytes / 4):** prompt 14881, spec 3769, verdict 1689, coach 1466 (its prompt 6517).
+
+## Round 3 — 2026-12-27
+
+- **Head:** `b8705e320`, "docs(specs): RECORD — round 2 (grade 7: four findings and three members, their classes and the fix), the rows F-9 to F-15, the Status of F-1 to F-8, M-17 to M-20, and the Evidence". **Grader:** glm-5.4[1m].
+- **Verdict:** the rows carried: F-2, F-9, F-10, F-11, F-12, F-13, F-14 and F-15 — closed. Every criterion C-1 to C-11 MET. One finding, MINOR, of the papers (two sentences of the record: M-21). `GRADE: 9/10` (`GRADE/912/round-3/grade.md`, 11:29 to 11:34).
+- **Coach:** none (a round at the bar has none).
+- **Classes:** none of the code; one of the papers: a sentence that skips what a run received before a pin was corrected, and a head named for a round that was not its own.
+- **Fix:** M-21 corrects both sentences; nothing changes in the code or in the rows. The evidence of the live half of the round is under `GRADE/912/round-3/SUMMARY.md`: the seven files of rows of the piece alone at the head (`round-3-unit.log`: 13, 13, 58, 49, 13, 13 and 21 pass), the file under a long folder (`round-3-long.log`: 13 pass), the thirteen rows red on the copy of main (`round-3-red-on-main.log`: 0 pass, 13 fail), the measure made again at the head (`round-3-measure-on-branch.log`), and the runs of the end (the Evidence).
+- **Tokens (bytes / 4):** prompt 28200, spec 4078, verdict 931, coach 0.
 
 ## Evidence (written once, at the end)
 
