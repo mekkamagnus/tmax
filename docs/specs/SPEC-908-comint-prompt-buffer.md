@@ -7,6 +7,11 @@ command (https://github.com/mekkamagnus/tmax/issues/908#issuecomment-8101129754)
 commit of the Evidence. The walks of the mutants (34 of 34 killed by rows), the three chains of the end and the Evidence
 are in the record, under "The chains of the end" and "Evidence". The points under Open stay proposals.
 
+**Amended by #948 (2026-12-27).** The user reversed the point Q-4: in a program that waits on the input of its buffer
+(a REPL) `Enter` on an empty input line SENDS the empty line. The paragraph of `comint-send-input` under "What is built"
+and the criterion C-11 say so where they said the other rule; the rows of the rule as it stands are those of
+`SPEC-948-empty-line.md`.
+
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-908-comint-prompt-buffer.md` beside this file. This file changes only when the goal, a
 criterion, a decision, the census, a point under Open, a point under "Out of this piece" or
@@ -29,6 +34,8 @@ this is built here.
 
 - 2026-12-17: "Insert-mode RET sends the input region; normal-mode Enter on a prompt line copies that line into a fresh input region; C-c interrupt / C-d EOF work in insert mode." (the four questions on the keys of comint, quoted in RFC-059, D1; the issue #908 says these decisions stand).
 - 2026-12-17: "Keep the shipped `comint-*` T-Lisp names; grow keyword arguments." (RFC-059, D2).
+- 2026-12-27: "Send the empty line (Recommended)" (the dialog of the lead at about 16:27, on the open point Q-4; the
+  issue #948: in a REPL the empty line is sent, in the console of `gh` an empty line sends nothing).
 - 2026-12-17: "Recommended options at once": a question no longer stops a piece (RFC-059, word 26 of the lead).
 
 ## What is built
@@ -60,7 +67,9 @@ of a key gives `C-j` to `Enter` unless a binding of the mode in the table holds 
 
 - `comint-send-input`: the input is sent to the program with one end of line. It becomes lines of the
   transcript, a new empty input line opens under it, and the cursor is at its start. The editor stays in the
-  state it was in. An empty input sends nothing: the buffer and the history are as they were. When the
+  state it was in. An empty input sends nothing in a console, where a line is one call: the buffer and the
+  history are as they were. In a REPL (a program `comint-run` started) the empty line is sent and is not kept in the
+  history (AMENDED by #948, which reversed Q-4: before it an empty input sent nothing in every buffer). When the
   program has exited nothing is sent and the status line says so, on an empty input too. The history of the undo of the buffer is
   forgotten: what was sent never comes back with `u`.
 - `comint-copy-input` (`Enter`, `normal` state): with the cursor on a line of the transcript, the text of that
@@ -107,7 +116,7 @@ empty line of a new buffer, and follows the banner of the program to the input l
 | C-8 | Through the real client in a pseudo-terminal: `M-x run-python`, `1+1`, `Enter`, and `2` is on the screen under the input, the cursor on the next input line | `test/unit/comint-prompt-client-908.test.ts`, the rows `C-8 …` |
 | C-9 | A line the program writes goes above the input: text typed before it arrives stays on the input line, before the cursor; a change of a line of the transcript is refused; a line that arrives in a buffer that is not shown changes neither the buffer shown nor its cursor | `test/unit/comint-prompt-908.test.ts`, the rows `C-9 …` |
 | C-10 | `C-j` adds a line to the input, and `Enter` sends the input whole, its breaks included | the same file, the rows `C-10 …` |
-| C-11 | An empty input sends nothing; when the program has exited, `Enter` sends nothing and the status line says so, on an empty input too | the same file, the rows `C-11 …` |
+| C-11 | An empty input sends nothing in a console, where a line is one call; in a REPL the empty line is sent and is not kept in the history (AMENDED by #948, which reversed Q-4: before it an empty input sent nothing in every buffer); when the program has exited, `Enter` sends nothing and the status line says so, on an empty input too | `test/unit/comint-empty-line-948.test.ts` and `test/unit/gh-console-909.test.ts` for the empty input (the rows of SPEC-948); the same file, the row `C-11 …` for the program that exited |
 | C-12 | The manual has the section of the mode, its six keys are items of its tables, and every reader of the keys and of the modes passes; the entries of the reference of T-Lisp for `comint-send` and `comint-history-prev` say what the code does (AMENDED after round 1: the piece changes these two primitives), and their examples give what they say | `test/unit/manual-mode-keys-470.test.ts`, `test/unit/manual-keys-470.test.ts`, `test/unit/tlisp-reference-469.test.ts` |
 | C-13 | Every new row is seen red before the change with the files of code of main as the base of the branch holds them (`352eaa04e` before the first rebase, `9f819d8b4` after it, `1652d5ebd` after the second, for the rows as they land: AMENDED after round 2, finding 3, and before the landing), save the two rows that guard what must not change, and green on the head of each round `(record)` | the table of the record |
 | C-14 | The three typechecks pass | `bun run typecheck:src`, `typecheck:test`, `typecheck` |
@@ -151,13 +160,8 @@ lead brings the questions to the user. Points 1 to 8 are those the order of the 
   rule of the fixed lines and the refusal is said; the cursor is not brought to the input. State: open.
 - **Q-3 (asks)** A newline inside an input. (a) `C-j` inserts a newline in the input, as in the prompt of
   T-Lisp; `Enter` always sends. (b) `C-j` sends too. Recommended: (a). State: open; built on (a).
-- **Q-4 (asks)** `Enter` on an empty input line. (a) Nothing is sent and no empty line is in the history.
-  (b) An empty line is sent to the program and nothing is written in the buffer nor in the history.
-  Recommended by the lead: (a). **The tab recommends (b)**: measured on main, Python runs a block (a `for`,
-  a `def`) only after an empty line reaches it, and `C-c C-c` ends the block with `KeyboardInterrupt`
-  without running it (`RECORD-908`, M-8); the same for a block written on one line (`RECORD-908`, M-12): with (a)
-  no compound statement of Python can run from the buffer. RFC-059 says the same in its section 3.3. State: open;
-  built on (a); (b) is one branch of `comint-send-input`.
+- **Q-4 (asks)** `Enter` on an empty input line. DECIDED 2026-12-27: "Send the empty line (Recommended)"
+  (#948: `SPEC-948-empty-line.md`).
 - **Q-5 (asks)** The end of file and the interrupt. `C-c C-c` interrupts (in the piece). `C-d` on an empty
   input line is not bound here: on a pipe the end of file is a byte, not an end of file (#523).
   Recommended: not bound. State: open; built so.
