@@ -38,6 +38,7 @@ history, an end by the user. RFC-059 is not accepted: nothing of it beyond this 
   - **E.** Plain output, no colour.
 - 2026-12-17: "Recommended options at once": a question no longer stops a piece (RFC-059, word 26 of the lead).
 - 2026-12-27: "Not read, as built (Recommended)" (Q-9: a line is cut on blanks and no quote is read; a reader of quotes is for phase 2), and "It waits in order (Recommended)" (Q-10: a line given while a command runs waits for it) (the dialog of the lead at 16:43, brought to the tab in the order of the tab, "THE USER DECIDED").
+- 2026-12-27: in the console an empty line sends nothing, as built (the issue #948, "Where it holds", on the answer "Send the empty line (Recommended)" of the user to Q-4 of #908: a REPL sends the empty line, a console sends nothing).
 
 ## What is built
 
@@ -161,7 +162,7 @@ lead brings the questions to the user. Points 1 to 8 are those the order of the 
 - **Q-7 (asks)** `gh` is not installed. (a) What the system said lands in the buffer with its line of exit; the console
   stays. Recommended: (a). State: open; built on (a): on Bun 1.4.5 the words are
   `Executable not found in $PATH: "gh"`, and the code is 127 (the code of a shell).
-- **Q-8 (asks)** An empty line on `Enter`. As comint does since #908: nothing is sent. State: open; built so.
+- **Q-8 (asks)** An empty line on `Enter`. DECIDED 2026-12-27: an empty line sends nothing, as built (#948).
 - **Q-9 (asks)** How a line becomes arguments. DECIDED 2026-12-27: "Not read, as built (Recommended)".
 - **Q-10 (asks)** A line given while a command runs. DECIDED 2026-12-27: "It waits in order (Recommended)".
 - **Q-11 (asks)** `C-c C-c` in the console. (a) It ends the command that runs (`[exit 130]`) and the console stays.
