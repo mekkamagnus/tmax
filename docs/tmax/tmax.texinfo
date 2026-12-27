@@ -846,7 +846,9 @@ the session of each terminal, so a session is found again after the daemon
 restarts (@code{agent-reports}, in the T-Lisp reference).  The entries of
 another integration (herdr's among them) are never touched: each hook
 writes to its own socket, and a hook of tmax writes nothing outside a
-terminal of tmax.
+terminal of tmax.  For @code{pi}, which has no hooks, it writes an
+extension under @file{~/.pi/agent/extensions/}.  pi loads it at its start,
+and it reports as the hooks do.
 
 @node The Buffer of the Agents
 @section The Buffer of the Agents

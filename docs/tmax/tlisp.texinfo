@@ -8387,7 +8387,7 @@ answer is the list; with @var{id}, the hashmap of that terminal, or
 @end example
 @end deffn
 
-@deffn Function tmax-agent-hook-path
+@deffn Function tmax-agent-hook-path &optional agent
 Give the absolute path of the hook script the agents report themselves
 through (@code{hooks/agent-report.sh}): in the tree when tmax runs from
 its sources; beside the cache of the binary, at
@@ -8395,9 +8395,16 @@ its sources; beside the cache of the binary, at
 first time it is asked for, and again when the binary carries another text:
 a script changed by an upgrade reaches the config of the agents through
 here).  @code{agent-hooks-install} copies it beside the config of each
-agent.
+agent.  With the argument @code{"pi"}, the extension of pi
+(@code{hooks/pi-agent-report.ts}): pi has no hooks, and the file it loads
+is written from the same two places --- in the tree, or beside the cache of
+the binary at @file{~/.cache/tmax/pi-agent-report.ts} when tmax runs
+compiled.  The extension reports through the same client as the script,
+and outside a terminal of tmax it starts nothing.  Another agent is
+refused: tmax writes no file for it.
 @example
 (string-suffix-p "agent-report.sh" (tmax-agent-hook-path))                 ; => t
+(string-suffix-p "pi-agent-report.ts" (tmax-agent-hook-path "pi"))     ; => t
 @end example
 @end deffn
 
@@ -8427,6 +8434,17 @@ When a config is refused, the script stays beside it; no entry calls it.
 Codex asks you to review the hooks before it runs them the first time: at
 your first prompt choose @samp{Trust all and continue}; Claude Code runs them
 at once.
+
+pi has no hooks: its extension is written under @file{~/.pi/agent/extensions/}
+(@code{tmax-agent-report.ts}, the file @code{hooks/pi-agent-report.ts} of
+tmax), and pi loads it at its start; it reports the start of its session and
+the end of a turn as the hooks do.  The extension is written only when
+@code{pi} is on the @env{PATH} (a program that is not installed leaves no
+folder in your home), and when it is not there the message of the command
+says so; an extension of another name beside it is never touched, and a file
+that is already the one of tmax is not written again.  The extension calls
+the same client as the hook, and outside a terminal of tmax it starts
+nothing.
 @example
 (agent-hooks-install)
 @end example

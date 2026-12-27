@@ -734,7 +734,9 @@ session of each terminal, so a session is found again after the daemon
 restarts (‘agent-reports’, in the T-Lisp reference).  The entries of
 another integration (herdr's among them) are never touched: each hook
 writes to its own socket, and a hook of tmax writes nothing outside a
-terminal of tmax.
+terminal of tmax.  For ‘pi’, which has no hooks, it writes an extension
+under ‘~/.pi/agent/extensions/’.  pi loads it at its start, and it
+reports as the hooks do.
 
 
 File: tmax.info,  Node: The Buffer of the Agents,  Prev: The List of the Agents,  Up: Editing Modes
@@ -6913,37 +6915,37 @@ Node: Command Mode21228
 Node: M-x Mode22859
 Node: The View of a Terminal23816
 Node: The List of the Agents26246
-Node: The Buffer of the Agents28916
-Node: Major Modes31817
-Node: Built-in Major Modes32922
-Node: The Index of a Buffer40398
-Node: Mode Detection41394
-Node: Buffers of the Tools44300
-Node: The Buffer of the REPL73833
-Node: The Prompt Buffer of a Program83067
-Node: The GitHub Console86706
-Node: Pages of Help88571
-Node: Minor Modes102376
-Node: Key Bindings103569
-Node: Operators and Text Objects217459
-Node: Search and Replace219781
-Node: Kill Ring221375
-Node: Buffer Management223146
-Node: Dired226006
-Node: Markdown232583
-Node: The Markdown Datatable264548
-Node: The filter of the view272756
-Node: The edit of the tags275987
-Node: The marks of the view279940
-Node: The refile281435
-Node: Saved views287078
-Node: The ADW View289492
-Node: Configuration296403
-Node: Plugin System304150
-Node: Frontends306350
-Node: Troubleshooting308424
-Node: Command Reference310893
-Node: Index317507
+Node: The Buffer of the Agents29070
+Node: Major Modes31971
+Node: Built-in Major Modes33076
+Node: The Index of a Buffer40552
+Node: Mode Detection41548
+Node: Buffers of the Tools44454
+Node: The Buffer of the REPL73987
+Node: The Prompt Buffer of a Program83221
+Node: The GitHub Console86860
+Node: Pages of Help88725
+Node: Minor Modes102530
+Node: Key Bindings103723
+Node: Operators and Text Objects217613
+Node: Search and Replace219935
+Node: Kill Ring221529
+Node: Buffer Management223300
+Node: Dired226160
+Node: Markdown232737
+Node: The Markdown Datatable264702
+Node: The filter of the view272910
+Node: The edit of the tags276141
+Node: The marks of the view280094
+Node: The refile281589
+Node: Saved views287232
+Node: The ADW View289646
+Node: Configuration296557
+Node: Plugin System304304
+Node: Frontends306504
+Node: Troubleshooting308578
+Node: Command Reference311047
+Node: Index317661
 
 End Tag Table
 
