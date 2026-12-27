@@ -251,7 +251,14 @@ SUMMARY: 52 mutants; killed by rows 48; stood 1; fault of a mutant 1; fault of a
   generator parses TypeScript since. Walked again (w2).
   M36 src/editor/api/comint-ops.ts: FAULT OF THE MUTANT (not loaded) (Ran 1 test across 1 file. [105.00ms]; 0 pass, 0 fail)
 
-<W2_SECTION>
+The walks again (w2 and w3), each mutant whose run of w1 was no proof:
+
+| Walk | Head | When | The mutants | Result | Log (`GRADE/909/`) |
+|---|---|---|---|---|---|
+| w2 | `f3f0d917c` | 11:16:50 to 11:28:07 on 2026-12-27, under the lock | M28 alone: the call gave three ids as three arguments where the walker takes them as one, and the guard of the take stopped it before the chain | M28 killed by rows (Ran 44 tests across 1 file. [677.04s]; 0 pass, 44 fail) | `walk-w2.log`, `logs/walk-M28-w2.log` |
+| w3 | `f3f0d917c` | 11:30:55 to 11:43:54 on 2026-12-27, under the lock | M35 and M36 (one argument) | M35 killed by rows (Ran 44 tests across 1 file. [677.02s]; 0 pass, 44 fail); M36 killed by rows (Ran 44 tests across 1 file. [100.93s]; 43 pass, 1 fail) | `walk-w3.log`, `logs/walk-M35-w3.log`, `logs/walk-M36-w3.log` |
+
+So, of the 52 mutants: **51 killed by rows**, each in a run that ended whole (48 in w1, M28 in w2, M35 and M36 in w3), and **M19 is an equivalent mutant by measure** (it stood in w1). No file of code of the piece changed after w1: the diff of each of the seven files of code of the piece against the main under it, the places apart, is ONE text at the three bases (`f3f3c5e84`, `9ef7ce59f`, `05664b52d`; the maker of the Evidence compares them and refuses any other). No mutant names the file of the real client (the one file of rows that changed after the walks): every mutant's rows are the file of the editor, which did not change.
 
 ## The rebase on main `9ef7ce59f` (09:41 to 09:44 on 2026-12-27)
 
@@ -335,7 +342,55 @@ Between the second chain and the landing main had moved again, by 32 commits fro
 - The two built Info files were taken from main in the three commits that carry the manuals and built again from the merged sources; the content check over the commits of the rebase: exit 0 (`git rebase --continue` runs no hook).
 - The census of the spec is counted again at `05664b52d`: 310 commands and 1846 callables on main, 311 and 1849 with the piece; 506 names in the inventory of the API, 507 with the piece.
 
+
+## The chains of the end (11:43:54 on 2026-12-27 to 16:51:06)
+
+3 chains under the lock of the machine (`GRADE/909/heavy-chain-in-lock.sh`, inside the takes of the end: the full unit suite once, the sweep once, the three typechecks, the compare by name with the baseline of main `f87d1ea52`, the nearest head of main below the piece that has one), each on the head of its hour; the logs are under `GRADE/909/landing/` (not committed). After the first chain one row of the piece was red in the suite BY THE LENGTH OF ITS FOLDER (a row of the real client that waited for a whole path on the screen): fixed, and the chain ran again. After the second chain MAIN MOVED a second time (the landings of #869 and #912: their delta touches `src/editor/editor.ts`, a file of code of the piece): the branch was rebased on `05664b52d`, and the chain ran a third time on the head that lands (the lighter set was not the tab's to take).
+
+| Chain | Head | Under the lock | Suite | Sweep | Typechecks | Compare by name |
+|---|---|---|---|---|---|---|
+| c1 | `f3f0d917c` | 11:43:54 to 12:58:50 | 10,913 pass, 46 fail, 10 skip, 1 todo (10,970 tests across 536 files, 65 min) | 72 passed, 1 failed (498 s) | exit 0 (three) | 23 as on main, 23 new, 9 gone |
+| c2 | `10db34a07` | 13:25:00 to 14:35:49 | 10,916 pass, 43 fail, 10 skip, 1 todo (10,970 tests across 536 files, 61 min) | 72 passed, 1 failed (504 s) | exit 0 (three) | 27 as on main, 16 new, 5 gone |
+| c3 | `08735adf7` | 15:36:47 to 16:41:33 | 10,951 pass, 36 fail, 10 skip, 1 todo (10,998 tests across 538 files, 56 min) | 72 passed, 1 failed (476 s) | exit 0 (three) | 21 as on main, 15 new, 11 gone |
+
+- **The sweep, each time:** playbooks/eval-47-tabs-viewport-misc.yaml — the failure known on main (#344: the records of #839 item 5, #900, #811 piece 5, #862, #905, #907 and #908 say so of their sweeps).
+- **c1, read.** Of its 46 failures (in 24 files, 46 rows), ONE was a row of the piece: C-3: through the real client: the command runs in the folder of the file that was shown when M-x gh ran — red by the length of its folder (the screen cuts a path at its edge under the private folder of the wrapper; green alone where the folder is short). FIXED in `10db34a07`: the row reads the start of the folder as the screen holds it, and is green alone under a temp folder of 123 bytes (`logs/p909-client-long-tmp-1.log`) and of 58 bytes (`logs/p909-client-short-tmp-1.log`). The 24 files ran ALONE on the branch in the take (`logs/landing-c1-alone-*.log`): 17 green, 7 red; the red ran on a disposable copy of main `9ef7ce59` and are red there with the same counts: main's.
+- **c2, read.** Of its 43 failures (in 21 files, 43 rows), none was a row of the piece. The 21 files ran ALONE on the branch in the take (`logs/landing-c2-alone-*.log`): 15 green, 6 red; the red ran on a disposable copy of main `9ef7ce59` and are red there with the same counts: main's.
+- **c3, read (the head that lands).** 10,951 pass, 36 fail, 10 skip, 1 todo. **The rows of the piece: the wrapper gave bun 538 files (every file of test/unit one level deep save adw-* and the tabled one, counted at 08735adf7) and the line Ran of the suite names 538: the two files of the piece are among them; no line of the log names a row of the piece as (fail), (skip), (todo) or (only): its 49 rows stand in the two files, none red.** Of its failures (in 21 files, 36 rows), every file ran ALONE on the branch in the take (`logs/landing-c3-alone-*.log`): 15 green, 6 red (confirmation-mediate.test.ts, editor-fixture-isolation.test.ts, helpful-rich-help.test.ts, markdown-module-boundaries.test.ts, save-as-mode-detect.test.ts, test-core-bindings-split.test.ts); each ran on a disposable copy of main `05664b52` (`logs/landing-c3-alone-main.log`; the tool prints the head and the folder of the tree it ran in) and is red there with the same counts: main's.
+  - the tree: a disposable copy of 05664b52, made by git archive at 2026-12-27T08:50:48.239Z
+  - test/unit/confirmation-mediate.test.ts	exit 1	2 pass	8 fail	4005 ms
+  - test/unit/editor-fixture-isolation.test.ts	exit 1	9 pass	1 fail	3536 ms
+  - test/unit/helpful-rich-help.test.ts	exit 1	9 pass	1 fail	3918 ms
+  - test/unit/markdown-module-boundaries.test.ts	exit 1	3 pass	2 fail	739 ms
+  - test/unit/save-as-mode-detect.test.ts	exit 1	4 pass	1 fail	2145 ms
+  - test/unit/test-core-bindings-split.test.ts	exit 1	4 pass	1 fail	2201 ms
+- **The readers that a bound ended under a load** ran ALONE first under the lock (11:03:18 to 11:16:50, a load of 4 to 17): END GREEN: 8 of 8 files exit 0
+  - test/unit/fixed-lines-393.test.ts	exit 0	39 pass	0 fail	300965 ms
+  - test/unit/tlisp-reference-469.test.ts	exit 0	30 pass	0 fail	394838 ms
+  - test/unit/buffer-default-directory.test.ts	exit 0	48 pass	0 fail	24543 ms
+  - test/unit/comint-prompt-client-908.test.ts	exit 0	8 pass	0 fail	39759 ms
+  - test/unit/t1-major-modes.test.ts	exit 0	7 pass	0 fail	4643 ms
+  - test/unit/t2-major-modes.test.ts	exit 0	9 pass	0 fail	6263 ms
+  - test/unit/t3-major-modes.test.ts	exit 0	8 pass	0 fail	6361 ms
+  - test/unit/completion-at-point-807.test.ts	exit 0	46 pass	0 fail	34341 ms
+- The head of the last chain is the head that lands (the maker refuses any other). The lighter set was not used: the whole chain ran on the head that lands.
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not make is written `none`,
-with its reason in a clause.
+with its reason in a clause. The logs are under `GRADE/909/` (not committed); the section above tells each chain.
+
+- **The rows SEEN red on main:** the section "The rows seen red on main" — 49 rows as they land (44 in the editor of the
+  process, 5 through the real client): 45 red with the files of code of main `05664b52d` as the base of the branch holds
+  them (`logs/p909-red-on-main-9-both.log`), 4 green by design (the guards: three of C-8, one of C-1); all
+  49 green on the head (`logs/round-end2-rows.log`: 44 and 5 pass).
+- **Full unit suite:** 3 times under the lock — c1 on `f3f0d917c`: 10,913 pass, 46 fail, 10 skip, 1 todo (10,970 tests across 536 files, 65 min); c2 on `10db34a07`: 10,916 pass, 43 fail, 10 skip, 1 todo (10,970 tests across 536 files, 61 min); c3 on `08735adf7`: 10,951 pass, 36 fail, 10 skip, 1 todo (10,998 tests across 538 files, 56 min); the last on the head that lands. **No row of the piece is red in c3:** the wrapper gave bun 538 files (every file of test/unit one level deep save adw-* and the tabled one, counted at 08735adf7) and the line Ran of the suite names 538: the two files of the piece are among them, and no line of its log names a row of the piece as `(fail)`, `(skip)`, `(todo)` or `(only)`. Compared by name with the baseline of main
+  `f87d1ea52`: c1 23 as on main, 23 new, 9 gone; c2 27 as on main, 16 new, 5 gone; c3 21 as on main, 15 new, 11 gone. The baseline is older than the landings of #862, #839 item 7, #905, #907, #908, #931, #853, #869 and #912, so a name that is new is not thereby the piece's: every file with a failure ran ALONE on the branch, and every file red alone on the branch ran on a disposable copy of main `05664b52` (red there as well, with the same counts: main's).
+- **Sweep:** 3 times, once by chain — c1 72 passed, 1 failed (498 s); c2 72 passed, 1 failed (504 s); c3 72 passed, 1 failed (476 s). The failure each time is `playbooks/eval-47-tabs-viewport-misc.yaml`, the one known on main (#344), read above.
+- **Mutations:** 51 of 52 killed BY ROWS, each in a run that ended whole (w1: 48 of 52 on `dc7080f3d`, M19 an equivalent mutant by measure; w2: M28; w3: M35 and M36, on `f3f0d917c`). No file of code of the piece changed after w1, and no mutant names the file of rows that changed after the walks.
+- **Typechecks:** typecheck:src exit 0; typecheck:test exit 0; typecheck exit 0 — under the lock in each chain (c1: typecheck:src at 12:57:30, typecheck:test at 12:58:02, typecheck at 12:58:48; c2: typecheck:src at 14:34:47, typecheck:test at 14:35:11, typecheck at 14:35:48; c3: typecheck:src at 16:40:27, typecheck:test at 16:40:55, typecheck at 16:41:32).
+- **The readers that a bound ended under a load:** green ALONE under the lock (8 of 8 files exit 0): read in the section of the chains.
+- **The rows of the real client under a load of their own:** `none` as a run apart — the five rows through the real client ran in the suite of c3, under the load of the whole tree, and none is red there.
+- **Landing:** (written after the push)
+- **Where the papers are:** the scripts and the logs of the tab under `GRADE/909/` (not committed); copies at each safe point under `~/.cache/tmax-tabs/work-909-gh-console/papers/`.
+
+Made by `GRADE/909/make-record-evidence.ts` at 2026-12-27 at 16:53 from the logs; the head at the making: `08735adf7`.
