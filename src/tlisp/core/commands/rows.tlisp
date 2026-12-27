@@ -284,11 +284,13 @@
   "Show the place of RECORD in the window that is current: a buffer that holds its file, under whatever spelling it was opened, is shown as it is, with its changes not saved (a file is one buffer); a buffer that is the target by its name is shown; a file no buffer holds is opened. The cursor stands on the line of the record, on its column when it has one."
   (let ((target (rows-target record))
         (line (rows-line record))
-        (col (rows-col record)))
+        (col (rows-col record))
+        ;; the buffers that hold the file of the record: read once (the list of the buffers is walked for it)
+        (holding (rows-buffers-holding (list (rows-target record)))))
     (cond
       ;; the buffer that holds the file comes first: find-file-open knows a buffer by the spelling of its path
-      ((> (length (rows-buffers-holding (list target))) 0)
-       (buffer-switch (car (car (rows-buffers-holding (list target))))))
+      ((> (length holding) 0)
+       (buffer-switch (car (car holding))))
       ;; a record whose target is the name of a buffer: that buffer, as it is
       ((member target (buffer-list)) (buffer-switch target))
       (t (find-file-open target)))
