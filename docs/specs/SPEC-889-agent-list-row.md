@@ -1,7 +1,6 @@
 # SPEC-889 — a row of the agents list is green from a copy and red in the folder of a tab: the cause, and the row made steady (#889)
 
-Status: planned (2026-12-28 at 05:45, by the clock in the command that wrote it) — the cause is measured (RECORD-889, M-1 to M-12); the fix is in the row; nothing
-committed before the spec.
+Status: in grading, branch `issue-889` (round 1 started 2026-12-28 at 05:50, by the clock in the command that wrote it): the cause is measured (RECORD-889, M-1 to M-13), the fix is in the row, the lesson is in `docs/learnings.md`. Planned at 05:45.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-889-agent-list-row.md` beside this file. This file changes only when the goal, a
