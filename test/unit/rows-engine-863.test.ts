@@ -20,7 +20,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -461,3 +461,198 @@ const INTENDED: Record<string, (main: string[]) => string[]> = {
     "| ",
   ],
 };
+
+// ── the engine (C-1, C-2, C-5, C-6) ───────────────────────────────────────────────────────────────────────
+
+/** The functions of the datatable that left it for the engine (their logic is in the engine now): twenty-four. */
+const LEFT = ["pad", "cut", "pieces", "words", "packed", "title-lines", "goto-row", "top-line", "rank-of-line", "place-after", "index-of-line", "line-map",
+  "clear-buffer", "window-at", "other-window", "snap", "row-from", "row-until", "room", "widest-line", "take-over", "mark-key", "task-lines", "toggle-mark"];
+/** The seventeen commands of the keys of the datatable whose logic is the engine's now. */
+const MOVED = ["next-row", "previous-row", "first-row", "last-row", "jump", "display-other-window", "show", "half-page-down", "half-page-up", "page-right",
+  "page-left", "first-column", "last-column", "recentre", "mark", "unmark", "quit"];
+const CORE = join(HERE, "..", "..", "src", "tlisp", "core");
+
+describe("SPEC-863 piece 1: ONE module holds what the lists share (C-1)", () => {
+  test("the module of the engine is loaded before the datatable and every name it exports is a function or a variable of the editor", () => {
+    const source = readFileSync(join(CORE, "commands", "rows.tlisp"), "utf8");
+    const exports = /\(export ([^)]+)\)/.exec(source)?.[1]?.split(/\s+/) ?? [];
+    expect(exports.length).toBeGreaterThan(35);
+    expect(source).toMatch(/\(defmodule editor\/commands\/rows/);
+    // loaded before the markdown modules, which hold the datatable
+    const normal = readFileSync(join(CORE, "bindings", "normal.tlisp"), "utf8");
+    expect(normal.indexOf("(require-module editor/commands/rows)")).toBeGreaterThan(0);
+    expect(normal.indexOf("(require-module editor/commands/rows)")).toBeLessThan(normal.indexOf("(require-module editor/commands/markdown)"));
+    expect(exports.filter((name) => name.startsWith("rows-"))).toEqual(exports); // every name speaks of the engine
+  });
+
+  test("no file of TypeScript under src/editor names the engine: nothing of TypeScript was added for it", () => {
+    const walk = (dir: string): string[] => readdirSync(join(dir)).flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? walk(path) : [path];
+    });
+    const files = walk(join(HERE, "..", "..", "src", "editor")).filter((path) => path.endsWith(".ts"));
+    expect(files.length).toBeGreaterThan(50);
+    expect(files.filter((path) => /editor\/commands\/rows|\brows-(open|draw|close|take-over)\b/.test(readFileSync(path, "utf8")))).toEqual([]);
+  });
+});
+
+describe("SPEC-863 piece 1: the datatable holds no copy (C-2)", () => {
+  test("the twenty-four functions that were the layout, the walk by row, a jump, the turn to a window, a mark toggled or the take-over are gone from the datatable by name", () => {
+    const source = readFileSync(join(CORE, "commands", "markdown", "datatable.tlisp"), "utf8");
+    for (const name of LEFT) {
+      expect(source, `${name} still has a form in the datatable`).not.toMatch(new RegExp(`^\\(defun markdown-datatable-${name}(?![a-z0-9!?-])`, "m"));
+    }
+    expect(source).not.toMatch(/^\(defvar markdown-datatable-(rows|lines|marks|return-buffer|ellipsis|handlers-keys|indent|state-width|file-width|right|title-column)\b/m);
+  });
+
+  test("each of the seventeen commands of a key whose logic moved is ONE step: the door of the datatable (its guard when it had one) and ONE call of the engine; it names no primitive of a buffer, of a window or of a keymap", () => {
+    const source = readFileSync(join(CORE, "commands", "markdown", "datatable.tlisp"), "utf8");
+    expect(MOVED.length).toBe(17);
+    for (const name of MOVED) {
+      const start = source.indexOf(`(defun markdown-datatable-${name} ()`);
+      expect(start, name).toBeGreaterThan(0);
+      const end = source.indexOf("\n(defun ", start + 1);
+      const body = source.slice(start, end < 0 ? undefined : end).split("\n").slice(2).join("\n"); // the signature and the docstring left out
+      expect(body.split("editor/commands/rows/").length - 1, `${name}: the calls of the engine`).toBe(1);
+      expect(body, `${name} names a primitive`).not.toMatch(/\((?:buffer|window|viewport|cursor|split|keymap|editor\/keymaps)[a-z\/-]*|\(editor-set-|\(major-mode-|\(minor-mode-/);
+      expect(body, `${name} does not pass the door of the datatable`).toContain("(markdown-datatable-enter)");
+    }
+  });
+});
+
+const ENGINE = "editor/commands/rows";
+/** An editor of the process kept by the file (it is disposed with the others). */
+const fresh = async (content = "the buffer before\nsecond line\n"): Promise<Editor> => {
+  const fixture = await createEditorFixture({ initialContent: content });
+  opened.push(fixture);
+  return fixture.editor;
+};
+
+describe("SPEC-863 piece 1: the line format and a list of the engine (C-1)", () => {
+  test("a row is laid out from its bands: two blanks, the state in nine cells, the file in fifteen with its colon, a blank, the title flush on one column, the tags flush right; a band that is nil leaves no gap; a mark is a star in the first cell", async () => {
+    const ed = await fresh();
+    const lines = (form: string): string[] => ev(ed, form) as string[];
+    const task = '(hashmap "state" "next")';
+    const bands = `(list (${ENGINE}/rows-state-band ${task}) (${ENGINE}/rows-file-band "a.md"))`;
+    /** The layout as the numbers of the design write it, apart from the code of the editor: the indent, the state in nine cells, the file in fifteen with its colon, the blank after each band. */
+    const B = (count: number): string => " ".repeat(count);
+    const stateAndFile = `  NEXT${B(5)} a.md:${B(10)} `; // the title stands on column 28
+    const fileOnly = `  a.md:${B(10)} `; // the title stands on column 18
+    // the state and the file: the tags end two cells before the last column (60 less 2 less 28 less 6: the room of the title is 24 with its last blank)
+    expect(lines(`(${ENGINE}/rows-row-lines ${bands} "title" (list "tmax") 60 nil)`)).toEqual([`${stateAndFile}title${B(19)}:tmax:`]);
+    // a mark: a star in the first cell, and the title on the same column
+    expect(lines(`(${ENGINE}/rows-row-lines ${bands} "title" (list) 60 t)`)).toEqual([`* NEXT${B(5)} a.md:${B(10)} title`]);
+    // no state: the band leaves no gap, and the title stands on column 18
+    expect(lines(`(${ENGINE}/rows-row-lines (list nil (${ENGINE}/rows-file-band "a.md")) "title" (list) 60 nil)`)).toEqual([`${fileOnly}title`]);
+    // a name longer than its band is cut at its last whole cell before the colon
+    expect(lines(`(${ENGINE}/rows-row-lines (list (${ENGINE}/rows-file-band "a-note-longer-than-the-band.md")) "t" (list) 60 nil)`)).toEqual(["  a-note-longer-: t"]); // fourteen cells before the colon
+    // the title wraps under its column; the ellipsis, when it is on, cuts it on one line (30 less 2 less 18: a room of 10)
+    const wrap = `(${ENGINE}/rows-row-lines (list nil (${ENGINE}/rows-file-band "a.md")) "one two three four" (list) 30 nil)`;
+    expect(lines(wrap)).toEqual([`${fileOnly}one two`, `${B(18)}three four`]);
+    expect(ev(ed, `(${ENGINE}/rows-ellipsis-toggle)`)).toBe(true);
+    expect(lines(wrap)).toEqual([`${fileOnly}one two t…`]);
+    expect(ev(ed, `(${ENGINE}/rows-ellipsis-toggle)`)).toBe(false);
+    expect(lines(wrap)).toEqual([`${fileOnly}one two`, `${B(18)}three four`]);
+  });
+
+  test("the faces of the first line of a row: the band of the state has the face the face gives, the band of the file is grey", async () => {
+    const ed = await fresh();
+    expect(ev(ed, `(${ENGINE}/rows-row-faces (list (${ENGINE}/rows-state-band (hashmap "state" "next")) (${ENGINE}/rows-file-band "a.md")) "help-link")`)).toEqual([[2, 6, "help-link"], [12, 17, "help-note"]]);
+    // no face for the state: the band of the file alone, on the column where it stands
+    expect(ev(ed, `(${ENGINE}/rows-row-faces (list (${ENGINE}/rows-state-band (hashmap "state" "next")) (${ENGINE}/rows-file-band "a.md")) nil)`)).toEqual([[12, 17, "help-note"]]);
+    expect(ev(ed, `(${ENGINE}/rows-row-faces (list nil (${ENGINE}/rows-file-band "a.md")) "help-link")`)).toEqual([[2, 7, "help-note"]]);
+  });
+
+  test("a list of the engine opened by hand, with a face of this test: its rows are kept under its buffer, a jump lands on the column of its record, a mark is a star, and the closing gives the buffer before back with its cursor", async () => {
+    const ed = await fresh("the buffer before\nsecond line\n");
+    const before = String(ev(ed, "(buffer-current)"));
+    const file = join(folder, "engine.md");
+    writeFileSync(file, "alpha\nbeta\ngamma\n", "utf-8");
+    onLine(ed, 0, 5);
+    tl(ed, `(defvar t863-records (list (hashmap "target" ${lit(file)} "line" 1 "col" 3 "text" "beta") (hashmap "target" ${lit(file)} "line" 2 "col" 0 "text" "gamma")) "The two records of the list of the test.")`);
+    // the drawing of the face: one line by record, a star before a marked one
+    tl(ed, `(defun t863-draw () "Draw the list of the test from its records." (${ENGINE}/rows-draw (mapcar (lambda (record) (list (list (concat (if (${ENGINE}/rows-marked-p (buffer-current) record) "*" " ") " " (nth 1 (${ENGINE}/rows-file-band "engine.md")) (hashmap-get record "text"))) record nil)) t863-records) t))`);
+    tl(ed, `(${ENGINE}/rows-open "*t863*" (hashmap "mode" "fundamental" "noun" "row" "draw" "t863-draw"))`);
+    tl(ed, "(t863-draw)");
+    expect(errors.splice(0)).toEqual([]);
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-text)")]).toEqual(["*t863*", "  engine.md:beta\n  engine.md:gamma\n"]); // the drawing of the TEST pads nothing: the text of the band, then the text of the record
+    // the keys are bound by hand on that buffer alone: the engine binds none by itself in this piece
+    const kmap = `(editor/keymaps/buffer-keymap "*t863*")`;
+    tl(ed, `(progn (editor/keymaps/buffer-set-keymap "*t863*" (editor/keymaps/keymap-init "t863")) (editor/keymaps/keymap-set-key ${kmap} "j" "(editor/commands/rows/rows-next-row)") (editor/keymaps/keymap-set-key ${kmap} "Enter" "(editor/commands/rows/rows-jump)") (editor/keymaps/keymap-set-key ${kmap} "x" "(editor/commands/rows/rows-mark)") t)`);
+    expect(ev(ed, `(mapcar (lambda (row) (list (nth 0 row) (nth 1 row) (hashmap-get (nth 2 row) "text"))) (${ENGINE}/rows-rows "*t863*"))`)).toEqual([[0, 0, "beta"], [1, 1, "gamma"]]);
+    await press(ed, "j");
+    expect(ev(ed, "(cursor-line)")).toBe(1); // the second row
+    await press(ed, "x");
+    // the mark is the list's, under its own buffer; the keymap is this buffer's alone (three keys, bound by hand)
+    expect([ev(ed, "(buffer-line 1)"), ev(ed, `(list (${ENGINE}/rows-marks "*t863*") (${ENGINE}/rows-marks "${before}") (length (hashmap-keys (hashmap-get ${kmap} "bindings"))) (${ENGINE}/rows-rows "${before}"))`)]).toEqual(["* engine.md:gamma", [[[file, 2]], [], 3, []]]); // in the buffer before there is no list
+    expect(errors.splice(0)).toEqual([]);
+    await press(ed, "Enter");
+    // the jump: the file of the record, on its line and on ITS COLUMN
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(cursor-line)"), ev(ed, "(cursor-column)")]).toEqual([file, 2, 0]);
+    tl(ed, '(buffer-switch "*t863*")');
+    onLine(ed, 0, 0);
+    await press(ed, "Enter");
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(cursor-line)"), ev(ed, "(cursor-column)")]).toEqual([file, 1, 3]);
+    // the closing: the buffer that was current when the list opened, with the cursor it had there
+    tl(ed, '(buffer-switch "*t863*")');
+    expect(ev(ed, `(${ENGINE}/rows-close)`)).toBe(true);
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(cursor-line)"), ev(ed, "(cursor-column)"), ev(ed, "(editor-status)")]).toEqual([before, 0, 5, ""]);
+    expect(ev(ed, `(list (member "*t863*" (buffer-list)) (${ENGINE}/rows-rows "*t863*") (${ENGINE}/rows-marks "*t863*") (${ENGINE}/rows-list))`)).toEqual([null, [], [], null]);
+    // outside a list the closing closes nothing
+    expect(ev(ed, `(${ENGINE}/rows-close)`)).toBe(null);
+    expect(ev(ed, "(buffer-current)")).toBe(before);
+  });
+});
+
+describe("SPEC-863 piece 1: q and the state of each list (C-5, C-6)", () => {
+  test("q gives the buffer before back BY ITS IDENTITY with its cursor: a buffer of the same name made after that one was killed is not it, and *scratch* is shown", async () => {
+    const ed = await editor();
+    expect(ev(ed, "(buffer-current)")).toBe("test");
+    tl(ed, `(${M}/markdown-datatable)`);
+    // the buffer before is killed by another way, and another buffer takes its name
+    tl(ed, '(buffer-kill "test")');
+    tl(ed, '(buffer-create "test")');
+    tl(ed, `(switch-to-buffer "${VIEW}")`); // the buffer made took the place of the buffer shown
+    expect([ev(ed, "(buffer-current)"), ev(ed, `(member "${VIEW}" (buffer-list))`) !== null]).toEqual([VIEW, true]); // the witnesses: the view is open and it is the buffer shown
+    await press(ed, "q");
+    expect([ev(ed, "(buffer-current)"), ev(ed, `(member "${VIEW}" (buffer-list))`), ev(ed, `(${ENGINE}/rows-rows "${VIEW}")`)]).toEqual(["*scratch*", null, []]);
+  });
+
+  test("q takes the marks and the message of the view with it: the view opened again has no mark, and the status line is empty after q", async () => {
+    const ed = await datatable();
+    onLine(ed, rowOf(ed, "call the bank"));
+    await press(ed, "x");
+    expect(String(ev(ed, "(buffer-line 0)"))).toBe("Marked: 1 row"); // the witness: a task is marked
+    await press(ed, "q");
+    expect(ev(ed, "(editor-status)")).toBe("");
+    expect(ev(ed, `(${M}/markdown-datatable-marks)`)).toEqual([]);
+    tl(ed, `(${M}/markdown-datatable)`);
+    expect(String(ev(ed, "(buffer-line 0)")).startsWith("Datatable: ")).toBe(true); // no line of the marks over the title
+  });
+
+  test("each buffer of a view keeps its own rows and its own marks in the engine, under its buffer: two views open at once, and q in one leaves the other whole", async () => {
+    const ed = await editor();
+    const gtd = "*Datatable: gtd*";
+    tl(ed, `(${M}/markdown-datatable-define-view "gtd" "Getting things done" '(("To Refile" "todo") ("Next" "next|doing")))`);
+    tl(ed, `(${M}/markdown-datatable)`);
+    onLine(ed, rowOf(ed, "call the bank"));
+    await press(ed, "x");
+    tl(ed, `(${M}/markdown-datatable "gtd")`);
+    onLine(ed, rowOf(ed, "Write the renderer spike"));
+    await press(ed, "x");
+    const first = (name: string): unknown => ev(ed, `(list (length (${ENGINE}/rows-rows ${lit(name)})) (nth 0 (nth 0 (${ENGINE}/rows-rows ${lit(name)}))) (nth 0 (nth 1 (${ENGINE}/rows-rows ${lit(name)}))) (${ENGINE}/rows-marks ${lit(name)}))`);
+    const ofDefault = first(VIEW);
+    const ofGtd = first(gtd);
+    expect([ofDefault, ofGtd]).toEqual([
+      [13, 3, 4, [[join(folder, "daily.md"), 13]]], // the line of the marks stands over the rows
+      [9, 4, 5, [[join(folder, LONG_NAME), 2]]], // two blocks: the title, a blank line, the header of the first block
+    ]);
+    // from one to the other and back: nothing moved
+    for (const name of [VIEW, gtd, VIEW, gtd]) {
+      tl(ed, `(switch-to-buffer ${lit(name)})`);
+      expect([first(VIEW), first(gtd)], name).toEqual([ofDefault, ofGtd]);
+    }
+    await press(ed, "q"); // in gtd
+    expect([first(VIEW), ev(ed, `(${ENGINE}/rows-rows ${lit(gtd)})`), ev(ed, `(${ENGINE}/rows-marks ${lit(gtd)})`), ev(ed, "(buffer-current)")]).toEqual([ofDefault, [], [], VIEW]);
+  });
+});

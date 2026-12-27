@@ -5331,7 +5331,9 @@ line inside a fenced block of code is not a heading.
      (‘markdown-datatable-help’); ‘q’ on the page returns to the view.
 ‘q’
      Close the view (‘markdown-datatable-quit’): the window shows the
-     buffer you were in when the view opened.
+     buffer you were in when the view opened, by its identity and not a
+     later buffer of the same name, with its cursor where it was there.
+     When that buffer was killed in the meantime, ‘*scratch*’ is shown.
 
    Each row has one line format.  Two blank cells; the state as a word
 in capitals, in a band of nine cells; the name of the file, with its
@@ -6987,18 +6989,18 @@ Node: Buffer Management225788
 Node: Dired228648
 Node: Markdown235225
 Node: The Markdown Datatable267190
-Node: The filter of the view275398
-Node: The edit of the tags278629
-Node: The marks of the view282582
-Node: The refile284077
-Node: Saved views289720
-Node: The ADW View292134
-Node: Configuration299045
-Node: Plugin System306792
-Node: Frontends308992
-Node: Troubleshooting311066
-Node: Command Reference313535
-Node: Index320149
+Node: The filter of the view275572
+Node: The edit of the tags278803
+Node: The marks of the view282756
+Node: The refile284251
+Node: Saved views289894
+Node: The ADW View292308
+Node: Configuration299219
+Node: Plugin System306966
+Node: Frontends309166
+Node: Troubleshooting311240
+Node: Command Reference313709
+Node: Index320323
 
 End Tag Table
 

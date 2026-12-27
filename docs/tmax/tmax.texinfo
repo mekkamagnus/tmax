@@ -5741,7 +5741,10 @@ Show every key of the view on a page of the help
 view.
 @item q
 Close the view (@code{markdown-datatable-quit}): the window shows the
-buffer you were in when the view opened.
+buffer you were in when the view opened, by its identity and not a
+later buffer of the same name, with its cursor where it was there.
+When that buffer was killed in the meantime, @samp{*scratch*} is
+shown.
 @end table
 
 Each row has one line format.  Two blank cells; the state as a word in
