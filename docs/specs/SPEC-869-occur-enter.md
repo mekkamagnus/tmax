@@ -1,6 +1,6 @@
 # SPEC-869 — Enter in the `*Occur*` list goes to the line of the match (#869)
 
-Status: in grading, branch `issue-869`, rebased on main `9ef7ce59f` at round 1 (the code at `5678fcc26`; the rows were seen red on main `47bc8fb1a`, the main the branch stood on, and again on `9ef7ce59f`)
+Status: landed on main on 2026-12-27 at about 11:40 (the head of the branch at its push; the code at `5678fcc26`, the last rows at `19a3112b8`, the Evidence at `1a0710078`, the record of round 2 at `d3d19f4f6`), grade 9 at round 2 (glm-5.4[1m], 10:01; every criterion met; four findings MINOR fixed at the bar). The branch `issue-869` stood on main `47bc8fb1a` and was rebased on main `9ef7ce59f` before its runs of the end. The loops, the chain, the walks and the runs alone are in the record, under "Evidence".
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-869-occur-enter.md` beside this file. This file changes only when the goal, a
