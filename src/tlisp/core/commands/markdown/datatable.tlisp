@@ -57,8 +57,10 @@
 ;; rows shares — the line format, the rows under the keys, the three jumps, the turn to the other window, the
 ;; take-over of the keys, the marks, the buffer to go back to —, and the datatable keeps what is its own: its scan,
 ;; its views and their blocks, its filter, the edit of the tags and the refile. The datatable tells the engine what
-;; it cannot know of its lists in ONE hashmap (markdown-datatable-face: its mode, the word its messages name a row
-;; by, the function that draws the view again, the one that attaches its keymap and the one that drops its state);
+;; it cannot know of its lists in ONE hashmap of six keys (markdown-datatable-face: "mode", "noun", "draw", "narrow",
+;; "keymap", "close"): the mode of their buffer, the word its messages name a row by, the function that draws the
+;; view again, the one that draws it again for a narrower window after a split, the one that attaches its keymap and
+;; the one that drops its state);
 ;; it gives the engine the PIECES of its view (markdown-datatable-view) and the engine writes them, keeps the rows
 ;; under the buffer and puts the cursor (rows-draw). Every command of a key of the view is ONE step: the door of the
 ;; datatable (markdown-datatable-enter, the guard of the view when it had one) and ONE call of the engine — the
@@ -118,7 +120,7 @@
   "What the datatable tells the engine of the rows (the module editor/commands/rows) of its lists: the major mode of their buffer, the word its messages name a row by, the function that draws the view again from the scan it keeps (markdown-datatable-redraw), the function that draws it again for the width of its window after a split, the files read again (markdown-datatable-refit), the function that attaches the keymap of the view (markdown-datatable-ensure-keymap) and the function by which the datatable drops the state of a view before its buffer is gone (markdown-datatable-forget).")
 
 (defvar markdown-datatable-width 80
-  "The width of the text of the window, in cells, as the view being built draws its lines for. Set at each build, before the rows are made; the rows keep the width the window had then (a window made narrower or wider does not draw the view again: g does).")
+  "The width of the text of the window, in cells, as the view being built draws its lines for. Set at each build, before the rows are made; the rows keep the width the window had then (a window made narrower by a split draws the view again for the width it has then; one made wider does not: g does).")
 
 ;; The filter of the view (RFC-063, 13.4, part 1: the filter asked in the minibuffer). The references to the design
 ;; stand in comments: a docstring names no RFC and no issue (the rules of a description, test/unit/description-rules-447).

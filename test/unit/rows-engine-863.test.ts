@@ -767,3 +767,55 @@ describe("SPEC-863 piece 1: a list belongs to a buffer, never to a name", () => 
     expect(ev(ed, `(${ENGINE}/rows-rows "${VIEW}")`)).toEqual([]);
   });
 });
+
+// ── what round 1-2 asked (F-2, F-4, F-5; MEMBER-6, MEMBER-7) ───────────────────────────────────────────────
+
+/** The lines of a module before its first definition (its header). */
+const headerOf = (source: string): string => source.slice(0, source.search(/^\((?:defun|defvar|major-mode-register)/m));
+/** The docstring of a form of a module: the line after the line that opens it. */
+const docstringOf = (source: string, opener: string): string => source.slice(source.indexOf(opener)).split("\n")[1] ?? "";
+
+describe("SPEC-863 piece 1, after round 1-2: what the round asked", () => {
+  test("(F-2, MEMBER-6, MEMBER-7) every key of the face of the datatable stands in the header of the engine, in the docstring of rows-open and in the header of the datatable", () => {
+    const engine = readFileSync(join(CORE, "commands", "rows.tlisp"), "utf8");
+    const datatable = readFileSync(join(CORE, "commands", "markdown", "datatable.tlisp"), "utf8");
+    // the keys of the face: one by line of its definition, each a quoted word followed by the name of a function
+    const faceAt = datatable.indexOf("(defvar markdown-datatable-face ");
+    expect(faceAt).toBeGreaterThan(0);
+    const keys = datatable.slice(faceAt).split("\n").slice(0, 7).flatMap((line) => /"([a-z]+)"\s+"[^"]+"/.exec(line)?.[1] ?? []);
+    expect(keys).toEqual(["mode", "noun", "draw", "narrow", "keymap", "close"]);
+    for (const key of keys) {
+      // the docstring shows its quotes without the backslash the file writes them with
+      expect([headerOf(engine).includes(`"${key}"`), docstringOf(engine, "(defun rows-open ").split("\\").join("").includes(`"${key}"`), headerOf(datatable).includes(`"${key}"`)], key).toEqual([true, true, true]);
+    }
+  });
+
+  test("(F-4) the comment above the list of the callables of the piece holds the counts of its list", () => {
+    const source = readFileSync(join(HERE, "command-docstrings-429.test.ts"), "utf8");
+    const comment = source.slice(source.indexOf("/** The row engine (SPEC-863, piece 1)"), source.indexOf("const COMMANDS_OF_863_P1"));
+    const list = source.slice(source.indexOf("const OF_863_P1 = ["), source.indexOf("];", source.indexOf("const OF_863_P1")));
+    // the sixteen commands of the engine enter the list by the spread of COMMANDS_OF_863_P1
+    const commands = (source.slice(source.indexOf("const COMMANDS_OF_863_P1 = ["), source.indexOf("];", source.indexOf("const COMMANDS_OF_863_P1"))).match(/"rows-[a-z-]+"/g) ?? []).length;
+    const ofTheEngine = (list.match(/"rows-[a-z-]+"/g) ?? []).length + commands;
+    const whole = (list.match(/"[a-z][a-z0-9-]+"/g) ?? []).length + commands;
+    const words: Record<string, number> = { "forty-three": 43, six: 6, "forty-nine": 49 };
+    const said = [...comment.matchAll(/\b(forty-three|forty-nine|six)\b/g)].map((m) => words[m[1]!]!);
+    expect([ofTheEngine, whole - ofTheEngine, whole]).toEqual([43, 6, 49]);
+    expect(said.slice(0, 2)).toEqual([ofTheEngine, whole - ofTheEngine]); // "forty-three functions of the engine" and "the six names of the datatable"
+    expect(Number(/callables are the (\d+)/.exec(comment)?.[1])).toBe(1846 + whole);
+  });
+
+  test("(F-5) the census of the spec counts the two modules as they are: their lines and their defuns", () => {
+    const spec = readFileSync(join(HERE, "..", "..", "docs", "specs", "SPEC-863-row-engine.md"), "utf8");
+    const engine = readFileSync(join(CORE, "commands", "rows.tlisp"), "utf8");
+    const datatable = readFileSync(join(CORE, "commands", "markdown", "datatable.tlisp"), "utf8");
+    const lines = (text: string): number => text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+    const defuns = (text: string): number => [...text.matchAll(/^\(defun /gm)].length;
+    const row = (prefix: string): string => spec.split("\n").find((line) => line.startsWith(prefix)) ?? "";
+    const entered = /The module: [\d,]+ lines and \d+ defuns on main, ([\d,]+) and (\d+) on the branch/.exec(row("| The names that entered the datatable |"));
+    const engineRow = /(\d+) defuns and (\d+) variables in `src\/tlisp\/core\/commands\/rows\.tlisp` \((\d+) lines\); (\d+) exported/.exec(row("| The functions of the engine |"));
+    expect([entered !== null, engineRow !== null]).toEqual([true, true]);
+    expect([Number(entered![1]!.replace(/,/g, "")), Number(entered![2])]).toEqual([lines(datatable), defuns(datatable)]);
+    expect([Number(engineRow![1]), Number(engineRow![2]), Number(engineRow![3]), Number(engineRow![4])]).toEqual([defuns(engine), [...engine.matchAll(/^\(defvar /gm)].length, lines(engine), 44]);
+  });
+});

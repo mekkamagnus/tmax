@@ -32,7 +32,11 @@
 ;;   "mode"   its major mode, set in the buffer at each drawing;
 ;;   "noun"   how its messages name a row (a task, a row);
 ;;   "draw"   the name of a function of no parameter that draws the list again from what the face keeps, the
-;;            cursor on its record (asked after a mark and when the window of the list is split);
+;;            cursor on its record (asked after a mark, and after the window of the list is split when the face
+;;            names no function under "narrow");
+;;   "narrow"  the name of a function of no parameter that draws the list again for the width its window has after
+;;            the window of the list was split, the cursor on its record (asked in the place of "draw" after the
+;;            split, when the face names it), or nothing;
 ;;   "keymap" the name of a function of no parameter that attaches to the buffer of the list the keymap of the
 ;;            face, made once (asked at each drawing, while the buffer of the list is current);
 ;;   "close"  the name of a function of no parameter by which the face drops what it keeps for the list (asked
@@ -299,7 +303,7 @@
   (filter (lambda (entry) (rows-list-alive-p (car (cdr entry)) (car entry))) lists))
 
 (defun rows-open (name face)
-  "Open the list of the buffer NAME for the face FACE (a hashmap: the mode, the noun, the drawing, the keymap and the closing of the face): the buffer is made when it is not there and becomes the buffer current; a list that begins keeps, as the buffer to go back to, the buffer that was current BY ITS IDENTITY with the place of its cursor there. Opening a list that is open from another buffer makes that other buffer the one to go back to. The buffer NAME is the buffer current when this ends."
+  "Open the list of the buffer NAME for the face FACE (a hashmap of six keys, as the header of this module tells them: \"mode\", \"noun\", \"draw\", \"narrow\" (asked after the window of the list was split, in the place of \"draw\"), \"keymap\" and \"close\"): the buffer is made when it is not there and becomes the buffer current; a list that begins keeps, as the buffer to go back to, the buffer that was current BY ITS IDENTITY with the place of its cursor there. Opening a list that is open from another buffer makes that other buffer the one to go back to. The buffer NAME is the buffer current when this ends."
   (setq rows-lists (rows-forget-gone rows-lists))
   (let ((from (buffer-current))
         (from-id (buffer-id))
@@ -539,7 +543,6 @@
 (defun rows-other-window ()
   "Make the window that is not the one of the list the current one, with one window beside it: with one window, the window is split on the right. The window of the list is narrower after the split, and its rows were drawn for the whole width (left as they were, every title would be cut at the edge of the narrower window): the face draws the list again for the width its window has now, with the cursor on its record, by the function it names under \"narrow\" when it has one and else by the one it names under \"draw\". The cursor is in the other window after."
   (let ((from (window-current))
-        (face (hashmap-get (rows-list) "face"))
         ;; what draws the list again for its narrower window: the function the face names under "narrow" when it
         ;; has one, else the one it names under "draw"
         (again (let ((face (hashmap-get (rows-list) "face")))

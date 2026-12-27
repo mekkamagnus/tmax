@@ -198,11 +198,12 @@ const OF_948 = ["comint-sends-empty-line-p"];
 const COMMANDS_OF_870 = ["flush-lines", "how-many", "keep-lines"];
 const OF_870 = [...COMMANDS_OF_870, "flush-lines-accept", "how-many-accept", "keep-lines-accept", "replace-regexp-case-sensitive-p"];
 /** The row engine (SPEC-863, piece 1): ONE module holds what the lists of rows share and the datatable stands on it.
- *  The forty-two functions the module of the engine exports (sixteen are commands: a list of rows binds them on its
- *  buffer alone; the datatable keeps the names of the commands of its keys) and the five names of the datatable that
- *  are functions now (its rows and its marks were variables; the four the engine calls by name are exported, the drawing again of a split view among them since its round 1). The
- *  twenty-four functions that left the datatable were not exported: they were no callables. With them the callables
- *  are the 1906 (the 1857 of main `fb6a7e321`) and the commands the 330 (the 314). */
+ *  The forty-three functions the module of the engine exports (sixteen are commands: a list of rows binds them on its
+ *  buffer alone; the datatable keeps the names of the commands of its keys) and the six names of the datatable that
+ *  are functions now or exported for the engine (its rows and its marks were variables; the four the engine calls by
+ *  name are exported: the drawing again of a split view since its round 1, the count of a text since its round 1-1).
+ *  The twenty-four functions that left the datatable were not exported: they were no callables. With them the
+ *  callables are the 1906 (the 1857 of main `fb6a7e321`) and the commands the 330 (the 314). */
 const COMMANDS_OF_863_P1 = ["rows-display-other-window", "rows-first-column", "rows-first-row", "rows-half-page-down", "rows-half-page-up", "rows-jump", "rows-last-column", "rows-last-row", "rows-mark", "rows-next-row", "rows-page-left", "rows-page-right", "rows-previous-row", "rows-recentre", "rows-show", "rows-unmark"];
 const OF_863_P1 = ["rows-count-text", "markdown-datatable-refit", "markdown-datatable-ensure-keymap", "markdown-datatable-forget", "markdown-datatable-marks", "markdown-datatable-redraw", "markdown-datatable-rows", "rows-buffers-holding", "rows-close", "rows-col", "rows-cut", "rows-draw", "rows-ellipsis-toggle", "rows-file-band", "rows-index-of-line", "rows-line", "rows-list", "rows-mark-key", "rows-marked-p", "rows-marks", "rows-marks-set", "rows-open", "rows-open-record", "rows-pad", "rows-row-faces", "rows-row-lines", "rows-row-of-line", "rows-rows", "rows-same-record-p", "rows-state-band", "rows-take-over", "rows-target", "rows-top-line", ...COMMANDS_OF_863_P1];
 const OF_851 = [...COMMANDS_OF_851, "markdown-tag-face-of",
