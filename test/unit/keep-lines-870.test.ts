@@ -232,6 +232,12 @@ describe("C-3: flush-lines", () => {
     expect([ev(ed, `(flush-lines ${q(".")})`), ev(ed, "(buffer-text)"), ev(ed, "(buffer-line-count)")]).toEqual([2, "l0 alpha\nl1 beta\nl2 alpha\n", 4]);
   });
 
+  test("C-3 an expression that matches the empty last line of the buffer alone (a caret and a dollar) matches nothing: no line is flushed, no step is made, and how-many says none", async () => {
+    const ed = await started();
+    expect([ev(ed, `(how-many ${q("^$")})`), ev(ed, `(flush-lines ${q("^$")})`), state(ed), ev(ed, "(editor-status)"), ev(ed, "(undo-history-count)")])
+      .toEqual([0, 0, ["l0 alpha\nl1 beta\nl2 alpha\nl3 gamma\nl4 beta\n", 0, 0, "normal", null], "Flushed 0 lines", 0]);
+  });
+
   test("C-3 from a buffer without its final newline the buffer keeps its shape", async () => {
     const ed = await started(["ab", "cd"].join(NL));
     expect([ev(ed, `(flush-lines ${q("ab")})`), ev(ed, "(buffer-text)"), ev(ed, "(buffer-line-count)")]).toEqual([1, "cd", 1]);

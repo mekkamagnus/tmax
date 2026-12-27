@@ -148,7 +148,9 @@ range with no line gives no edit."
             (let* ((span (nth i spans))
                    (start (car span))
                    (end (car (cdr span)))
-                   (in-range (and (>= start from-column) (or (not region) (< start end-offset)))))
+                   ;; a match is in the range when it begins there, and never where the text ends: an empty match in
+                   ;; the empty last line of a buffer (a caret and a dollar) is the end of the text, not a line
+                   (in-range (and (< start (length tail)) (>= start from-column) (or (not region) (< start end-offset)))))
               (if in-range
                   (progn
                     (setq matches (+ matches 1))
@@ -157,8 +159,7 @@ range with no line gives no edit."
                       (setq first-line k)
                       (if (> end start)
                           (while (and (< k newline-count) (< (car (nth k newlines)) (- end 1))) (setq k (+ k 1))))
-                      ;; a match that lies in the empty last line alone keeps or deletes no line
-                      (setq last-hit (min k (- line-total 1)))
+                      (setq last-hit k)
                       (if (<= first-line last-hit)
                           (progn
                             (if (> last-hit furthest) (setq furthest last-hit) nil)
