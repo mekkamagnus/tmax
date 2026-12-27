@@ -273,7 +273,8 @@
       (cond
        ((string= answer "sent") (editor-set-status comint-eof-sent))
        ((string= answer "closed") (editor-set-status comint-eof-again))
-       (t (editor-set-status comint-console-no-input)))))))
+       ;; the program ended between the read of its state and the door: the door answers exited
+       (t (progn (comint-cursor-at-input) (editor-set-status comint-program-exited))))))))
 
 (major-mode-register "comint-mode" '() nil)
 (major-mode-doc "comint-mode" "The prompt buffer of a program (run-python, run-node): Enter sends the input line to the program, M-p and M-n recall the inputs before and after, C-c C-c interrupts the program, C-d sends the end of the input from an empty input line, and Enter in the normal state copies a line of the transcript to the input line. The lines the program writes go above the input line, and the cursor stays on the input.")
