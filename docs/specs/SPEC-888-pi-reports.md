@@ -1,6 +1,6 @@
 # SPEC-888 — pi reports itself to the editor: a TypeScript extension, installed by the same door as the hooks (#888)
 
-Status: at 9 (round 1) on 2026-12-27 at 15:45 — landing by the tab; main has not moved (`05664b52d`). Round 1: C-1 to C-9 MET, six findings MINOR (three of the code and its rows, three of the papers), fixed or corrected after the round (RECORD-888, "Round 1"); one of them found a defect of the compiled binary on main (RECORD-888, M-16). The runs of the end are made on the head that lands
+Status: at 9 (round 1) on 2026-12-27 at 15:45 — landing by the tab on main `fe512888b` (the head that lands `4d0f76874`, rebased twice: the Evidence of the rebased head is in RECORD-888). Round 1: C-1 to C-9 MET, six findings MINOR, fixed or corrected after the round; one of them found a defect of the compiled binary on main (RECORD-888, M-16). On the head that lands: the unit suite once (10,975 pass, 35 fail: 23 as on main, 12 new and green alone on both trees; no row of the piece red), the sweep (72 passed, 1 failed: the failure of main), the built binary 5 pass, the walk 33 killed and 2 equivalent, then the lighter set after the second rebase (RECORD-888, the Evidence)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-888-pi-reports.md` beside this file. This file changes only when the goal, a
