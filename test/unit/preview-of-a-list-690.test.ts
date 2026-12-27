@@ -170,7 +170,7 @@ describe("#690 piece 2 — the preview of the list of the headings, through the 
     return { tui, rowsOf, firstRow, listed, type, place, evalIn, cursorAway, openHeadings };
   }
 
-  test("while the selection moves the screen shows the heading under the cursor, on the first row of the window; C-g gives the line, the column, the top and the screen back", { timeout: 120_000 }, async () => {
+  test("while the selection moves the screen shows the heading under the cursor, on the first row of the window; C-g gives the line, the column and the screen back, and the top the screen draws from", { timeout: 120_000 }, async () => {
     const c = await clientOn("long.md", LONG);
     try {
       await c.cursorAway();
@@ -188,23 +188,26 @@ describe("#690 piece 2 — the preview of the list of the headings, through the 
       const third = await c.tui.waitForFrame((f) => /^ *5 │### Third deep/.test(c.firstRow(f)), "the third heading on the first row", c.tui.mark(), 20_000);
       expect(await c.place()).toBe("4:0:4");
       expect(c.listed(third, "Heading:")).toEqual(["Top  1", "  Second  3", "    Third deep  5", "  Fourth  9"]);
-      // C-g: the three facts and the first row of the screen are those of before g O
+      // C-g: the line, the column and the first row of the screen are those of before g O. The top the editor holds is
+      // the one the screen draws from (#912: after a key the editor holds the top a renderer draws from): before g O it
+      // still read 80, a top set by a command beside a cursor no key had followed, and the screen began at the line 93
       let mark = c.tui.mark();
       c.tui.write(CTRL_G);
       const closed = await c.tui.waitForFrame((f) => f.text.includes("--NORMAL--") && !f.text.includes("Heading:"), "the normal state after C-g", mark, 20_000);
-      expect({ place: await c.place(), firstRow: c.firstRow(closed) }).toEqual(before);
+      const closedPlace = (await c.place()).split(":");
+      expect({ line: closedPlace[0], column: closedPlace[1], firstRow: c.firstRow(closed) }).toEqual({ line: "120", column: "5", firstRow: before.firstRow });
+      expect(closedPlace[2]).toBe(String(Number(/\d+/.exec(before.firstRow)![0]) - 1));
     } finally {
       await c.tui.stop();
     }
   });
 
-  test("Enter puts the cursor on the heading picked, and the top of the viewport after Enter is that of the opening", { timeout: 120_000 }, async () => {
+  test("Enter puts the cursor on the heading picked, and the top of the viewport after Enter is its row, the first of the window", { timeout: 120_000 }, async () => {
     const c = await clientOn("long.md", LONG);
     try {
       await c.cursorAway();
       const before = await c.place();
-      const topBefore = before.split(":")[2]!;
-      expect(topBefore).toBe("80");
+      expect(before.split(":").slice(0, 2).join(":")).toBe("120:5"); // the cursor far down the buffer, as cursorAway left it
       await c.openHeadings();
       c.tui.write(DOWN);
       // the read waits for the frame that shows the second heading, never a fixed sleep: a key under the load of
@@ -215,8 +218,10 @@ describe("#690 piece 2 — the preview of the list of the headings, through the 
       const mark = c.tui.mark();
       c.tui.write("\r");
       const after = await c.tui.waitForFrame((f) => f.text.includes("--NORMAL--") && !f.text.includes("Heading:"), "the normal state after Enter", mark, 20_000);
-      // the cursor is on the heading picked (the third line of the file, read from 0: 2); the top is that of the opening
-      expect(await c.place()).toBe(`2:0:${topBefore}`);
+      // the cursor is on the heading picked (the third line of the file, read from 0: 2), and the top the editor holds is
+      // the first row of the window (#912). Before, the editor kept the top of the opening, 80, while the screen began
+      // at the heading
+      expect(await c.place()).toBe("2:0:2");
       // and the screen keeps the heading in view, as after Enter in piece 1
       expect(c.firstRow(after)).toMatch(/^ *3 │## Second/);
     } finally {
@@ -347,9 +352,11 @@ describe("#690 piece 2 — the hook in the completion stack, in the editor of th
     expect(placeOf(ed)).toBe("0:0:0");
     await ed.handleKey("Down");
     expect(placeOf(ed)).toBe("2:0:2");
-    // no row is selected: the cursor and the top are those of the opening
+    // no row is selected: the cursor is that of the opening, and the top the one a frame draws from while the prompt
+    // is open (#912): the cursor on the last of the twenty-two rows left under the prompt of a terminal of twenty-four
     for (const key of ["x", "q", "q"]) await ed.handleKey(key);
-    expect([rowsOfPrompt(ed).length, placeOf(ed)]).toEqual([0, before]);
+    expect([rowsOfPrompt(ed).length, placeOf(ed).split(":").slice(0, 2).join(":")]).toEqual([0, before.split(":").slice(0, 2).join(":")]);
+    expect(placeOf(ed)).toBe("120:5:99");
     // Backspace brings the rows back, and the selection (the first row) with its heading
     for (const key of ["\x7f", "\x7f", "\x7f"]) await ed.handleKey(key);
     expect(placeOf(ed)).toBe("0:0:0");
@@ -364,7 +371,9 @@ describe("#690 piece 2 — the hook in the completion stack, in the editor of th
       // the preview moved the cursor to the second heading and the top with it
       expect(placeOf(ed)).toBe("2:0:2");
       await ed.handleKey(key);
-      expect({ key, place: placeOf(ed), mode: ed.getState().mode, prompt: executeTlisp(ed, "(minibuffer-state-get)")?.type }).toEqual({ key, place: "120:5:80", mode: "normal", prompt: expect.stringMatching(/nil/) });
+      // the top is the one the preview gave back, as the first key had made it (#912): the cursor on the last of the
+      // twenty-three rows of a terminal of twenty-four. Before, it read the 80 set beside the cursor by the fixture
+      expect({ key, place: placeOf(ed), mode: ed.getState().mode, prompt: executeTlisp(ed, "(minibuffer-state-get)")?.type }).toEqual({ key, place: "120:5:98", mode: "normal", prompt: expect.stringMatching(/nil/) });
     }
   });
 
@@ -373,12 +382,15 @@ describe("#690 piece 2 — the hook in the completion stack, in the editor of th
     executeTlisp(ed, TABLE(false));
     // a hashmap answers nil for a key it does not hold: the session of this prompt holds neither
     expect([sessionKey(ed, "preview-function"), sessionKey(ed, "preview-return")]).toEqual([null, null]);
+    // the cursor does not move on Down; the top is the one a frame draws from under the prompt (#912): the cursor on
+    // the last of the twenty-two rows left. Before, the editor kept the 80 set beside the cursor by the fixture
     await ed.handleKey("Down");
-    expect(placeOf(ed)).toBe("120:5:80");
+    expect(placeOf(ed)).toBe("120:5:99");
     executeTlisp(ed, "(cursor-move 7 2)");
     await ed.handleKey("C-g");
-    // as today: nothing gives the cursor back when the prompt declared no preview
-    expect([placeOf(ed), ed.getState().mode]).toEqual(["7:2:80", "normal"]);
+    // as today: nothing gives the cursor back when the prompt declared no preview. The top follows the cursor the
+    // command moved, as the screen did: its line on the first row of the window
+    expect([placeOf(ed), ed.getState().mode]).toEqual(["7:2:7", "normal"]);
   });
 
   test("a prompt without a preview opened over a previewed one gives the place back at its opening", { timeout: 30_000 }, async () => {
@@ -389,9 +401,13 @@ describe("#690 piece 2 — the hook in the completion stack, in the editor of th
     expect(placeOf(ed)).toBe("2:0:2");
     // the raw prompt replaces the session of the list, as another prompt does; it declares no preview
     executeTlisp(ed, '(editor/completion/minibuffer/completing-read "Name: " "minibuffer-empty-table" nil nil "" "t690p2-history" "t690p2-accept")');
-    expect([plain(executeTlisp(ed, '(hashmap-get (minibuffer-state-get) "prompt")')), placeOf(ed)]).toEqual(["Name: ", "120:5:80"]);
+    // the place given back is that of the opening as the first key had made its top (#912): the cursor on the last of
+    // the twenty-three rows. Before, the editor read the 80 the fixture set beside the cursor
+    expect([plain(executeTlisp(ed, '(hashmap-get (minibuffer-state-get) "prompt")')), placeOf(ed)]).toEqual(["Name: ", "120:5:98"]);
     await ed.handleKey("C-g");
-    expect(placeOf(ed)).toBe("120:5:80");
+    // under the prompt (twenty-two rows) the follow before the key moved the view by a row, and after the prompt
+    // closed (twenty-three) the view stayed there: the cursor on the twenty-second row
+    expect(placeOf(ed)).toBe("120:5:99");
   });
 
   test("the one other list: M-x markdown-tag-list opens one row by unique tag with the line of its first occurrence; the cursor and the top follow the selection; Enter goes there and C-g gives the place back", { timeout: 30_000 }, async () => {

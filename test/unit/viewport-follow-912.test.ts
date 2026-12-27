@@ -232,8 +232,11 @@ describe("#912: k does not scroll the page under the cursor", () => {
       expect(ed.getState().windows?.map((window) => window.bufferName)).toEqual(["long", "long"]); // the witness
       const inPane = (): unknown => ({ ...place(ed), drawn: getVisibleViewportTop(ed.getState(), 11) });
       await press(ed, "1", "2", "j");
+      // three lines up: the cursor is NOT on the last row of the pane, so the top it comes back to can only be the
+      // one the pane kept (from the cursor alone the rule would find another)
+      await press(ed, "k", "k", "k");
       const left = inPane();
-      expect(left).toEqual({ cursor: 12, top: 2, drawn: 2 });
+      expect(left).toEqual({ cursor: 9, top: 2, drawn: 2 });
       await press(ed, "C-w", "w");
       expect(ed.getModel().currentWindowIndex).toBe(1); // the witness: the other pane has the focus
       // in the lower pane the window is ITS eleven rows too: twelve j put the cursor on its last row
@@ -243,12 +246,18 @@ describe("#912: k does not scroll the page under the cursor", () => {
       const lower = frame(ed);
       expect(lower.slice(12, 23).map((row) => /\bline (\d+)\b/.exec(row)?.[1])).toEqual(Array.from({ length: 11 }, (_, n) => String(n + 2)));
       expect(place(ed).top).toBe(2);
+      // the lower pane goes elsewhere, so that the two panes hold two different views
+      await press(ed, "2", "8", "j");
+      expect(inPane()).toEqual({ cursor: 40, top: 30, drawn: 30 });
       await press(ed, "C-w", "w");
       expect(ed.getModel().currentWindowIndex).toBe(0); // the witness: the first pane has the focus again
       expect(inPane()).toEqual(left);
       // and k there walks the cursor up: the view is the one the keys left, not an older one
-      await press(ed, "k");
-      expect(inPane()).toEqual({ cursor: 11, top: 2, drawn: 2 });
+      await press(ed, "k", "k");
+      expect(inPane()).toEqual({ cursor: 7, top: 2, drawn: 2 });
+      // back in the lower pane: its own view is the one its keys left
+      await press(ed, "C-w", "w");
+      expect(inPane()).toEqual({ cursor: 40, top: 30, drawn: 30 });
     } finally {
       fixture.dispose();
     }

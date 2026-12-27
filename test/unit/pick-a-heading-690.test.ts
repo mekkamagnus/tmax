@@ -161,7 +161,7 @@ describe("#690 piece 1 — `g O` picks a heading, through the real client", () =
     }
   });
 
-  test("`C-g` leaves the cursor and the viewport exactly as they were", { timeout: 120_000 }, async () => {
+  test("`C-g` leaves the cursor where it was, and the top the editor holds is the one the screen draws from", { timeout: 120_000 }, async () => {
     const long = [...SHORT.split("\n"), ...Array.from({ length: 150 }, (_, i) => `line of body ${i}`), ""].join("\n");
     const c = await clientOn("long.md", long);
     try {
@@ -179,7 +179,11 @@ describe("#690 piece 1 — `g O` picks a heading, through the real client", () =
       mark = c.tui.mark();
       c.tui.write(CTRL_G);
       await c.tui.waitForFrame((f) => f.text.includes("--NORMAL--") && !f.text.includes("Heading:"), "the normal state after C-g", mark, 20_000);
-      expect(await c.place()).toBe(before);
+      // the line and the column are those of before `g O`. The top is the one the screen draws from (#912: after a key
+      // the editor holds the top a renderer draws from): the cursor on the last of the twenty-nine rows of the frame.
+      // Before, the editor still read the 80 the command set beside a cursor no key had followed
+      expect((await c.place()).split(":").slice(0, 2).join(":")).toBe(before.split(":").slice(0, 2).join(":"));
+      expect(await c.place()).toBe("120:5:92");
     } finally {
       await c.tui.stop();
     }

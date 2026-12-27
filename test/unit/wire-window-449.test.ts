@@ -265,9 +265,11 @@ describe("#449 (M5): on a real editor, the frame a client draws after keys that 
     expect(last).toMatch(/^Keys of other major modes: \d+\s+\(v shows them\)$/);
     expect(wordWrapActive(ed.getState())).toBe(true);
     await ed.handleKey("G");
-    // #912: the top the editor keeps is the top a renderer of its own terminal (80 by 24: 23 rows) draws from under wrap
+    // #912: the top the editor keeps is the top a renderer of its own terminal (80 by 24: 23 rows) draws from under wrap.
+    // The top as drawn is found from the FIRST line (a state whose top is 0): the one that leaves the rows of the
+    // cursor's line on the last rows — asked of the top the editor keeps, the rule would answer that top itself
     expect({ cursor: ed.getState().cursorPosition.line, topTheEditorKeeps: ed.getState().viewportTop })
-      .toEqual({ cursor: count - 1, topTheEditorKeeps: getWrappedViewportTop(ed.getState(), 23, 80) });
+      .toEqual({ cursor: count - 1, topTheEditorKeeps: getWrappedViewportTop({ ...ed.getState(), viewportTop: 0 }, 23, 80) });
     expect(ed.getState().viewportTop).toBeGreaterThan(0);
     const { wire, client, capture } = frames(ed.getState(), 100, 30);
     expect({ wrong: differing(client, capture), top: wire.viewportTop, rows: wire.visibleLines.length <= 6 * 28 + 3 }).toEqual({ wrong: [], top: expect.any(Number), rows: true });

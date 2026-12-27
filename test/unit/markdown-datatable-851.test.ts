@@ -1022,9 +1022,11 @@ describe("#851: the keys of the scroll (C-14)", () => {
     const tallEd = await editor(WIDTH, 12);
     open(tallEd, inFolder("tall"));
     await tallEd.handleKey("End");
-    // #912: after a key the editor holds the top a renderer draws from (eleven rows on a terminal of twelve), not 0
+    // #912: after a key the editor holds the top a renderer draws from (eleven rows on a terminal of twelve), not 0.
+    // The top as drawn is found from the FIRST line (a state whose top is 0): the last task on the last row
     const tallState = tallEd.getState();
-    const atTheEnd = wordWrapActive(tallState) ? getWrappedViewportTop(tallState, 11, WIDTH) : getVisibleViewportTop(tallState, 11);
+    const fromTheFirstLine = { ...tallState, viewportTop: 0 };
+    const atTheEnd = wordWrapActive(tallState) ? getWrappedViewportTop(fromTheFirstLine, 11, WIDTH) : getVisibleViewportTop(fromTheFirstLine, 11);
     expect(atTheEnd).toBeGreaterThan(0); // the witness: the view followed to the last task
     expect(js(tallEd, "(viewport-top-get)")).toBe(atTheEnd);
     await tallEd.handleKey("C-l");
