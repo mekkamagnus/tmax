@@ -367,4 +367,27 @@ describe.skipIf(!PYTHON)("#908 — a buffer of comint from the keyboard, through
     await tui!.waitForFrame((f) => screenRows(f).filter((r) => r === "42").length === 2 && screenRows(f).filter((r) => r === "6*7").length === 2, "the second answer on the screen", tui!.mark(), 60_000);
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([6, 0, "normal"]);
   });
+
+  // The empty line that Enter sends on an empty input line (the rows of the editor of the process are in
+  // comint-empty-line-948.test.ts): a block of Python typed key by key at the client runs after it.
+  test("C-9 (#948): a block of Python typed as a user types it runs after Enter on the empty input line: for i in range(3):, Enter, a line indented, Enter, Enter, and 0, 1 and 2 are on the screen under the block, the empty line between them, the cursor of the terminal on the input line under them", { timeout: 180_000 }, async () => {
+    await openPython();
+    // each line and its Enter go in one write: a pause in the typing arms the completion
+    tui!.write("for i in range(3):\r");
+    await waitForBuffer((lines) => lines.length >= 4 && lines[2] === "for i in range(3):", "the first line of the block sent");
+    tui!.write("    print(i)\r");
+    await waitForBuffer((lines) => lines.length >= 5 && lines[3] === "    print(i)", "the line indented sent");
+    // the row proves its setup: the block waits for a line with nothing on it, the input line is empty, and the cursor of the terminal is on it
+    expect((await evalIn("(buffer-lines)"))).toEqual([expect.stringContaining("Python 3."), expect.stringContaining("Type \"help\""), "for i in range(3):", "    print(i)", ""]);
+    await cursorAt(tui!, { row: 5, col: 5 }, "the cursor of the terminal on the empty input line");
+    tui!.write("\r");
+    const lines = await waitForBuffer((ls) => ls.filter((l) => ["0", "1", "2"].includes(l)).length === 3, "the block run by Python");
+    expect(lines.slice(2)).toEqual(["for i in range(3):", "    print(i)", "", "0", "1", "2", ""]);
+    // the screen shows the answer under the block, the empty line that was sent between them
+    const zero = await rowOf("0", "the first line of the answer of Python on the screen");
+    expect(rowsNow().slice(zero - 3, zero + 3)).toEqual(["for i in range(3):", "    print(i)", "", "0", "1", "2"]);
+    // the cursor of the terminal is on the input line under the answer, at its first column
+    await cursorAt(tui!, { row: zero + 4, col: 5 }, "the cursor on the input line under the answer");
+    expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([8, 0, "insert"]);
+  });
 });

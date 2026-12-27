@@ -443,7 +443,9 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect(state()).toMatchObject({ mode: "normal", process: "running" });
   });
 
-  test.skipIf(!PYTHON)("C-5: a block of Python waits for an empty line, which Enter on an empty input does not send; C-c C-c ends the block without running it", { timeout: 60_000 }, async () => {
+  // The block waits for an empty line, which the Enter of this buffer sends on an empty input line (the rows of
+  // comint-empty-line-948.test.ts): here none is sent, so the interrupt is what ends the block.
+  test.skipIf(!PYTHON)("C-5: C-c C-c ends a block of Python that waits for its empty line without running it", { timeout: 60_000 }, async () => {
     evalTlisp("(run-python)");
     await until((lines) => lines.some((l) => l.includes("copyright")), "the banner of Python");
     await send("for i in range(3):");
@@ -457,13 +459,12 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect(lines.filter((l) => ["0", "1", "2"].includes(l))).toHaveLength(0);
   });
 
-  test.skipIf(!PYTHON)("C-11: a compound statement of Python waits for an empty line, written on one line too: Enter on the empty input line sends nothing, so nothing runs, and C-c C-c ends the block", { timeout: 60_000 }, async () => {
+  test.skipIf(!PYTHON)("C-5: a compound statement of Python written on one line waits for an empty line too: C-c C-c ends it without running it", { timeout: 60_000 }, async () => {
     evalTlisp("(run-python)");
     await until((lines) => lines.some((l) => l.includes("copyright")), "the banner of Python");
     await send("for i in range(3): print(i)");
-    await press("Enter");
     await sleep(700);
-    // Python has the block and waits for a line with nothing on it: Enter on the empty input sent none
+    // Python has the block and waits for a line with nothing on it: none of it ran
     expect(state().lines.slice(2)).toEqual(["for i in range(3): print(i)", ""]);
     await press("C-c");
     await press("C-c");
@@ -621,26 +622,9 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     expect(state()).toMatchObject({ line: 4, column: 2, fixed: 3 });
   });
 
-  // ── C-11: an empty input, a program that exited ──────────────────────────
-  test("C-11: Enter on an empty input sends nothing: the buffer and the history are as they were", { timeout: 60_000 }, async () => {
-    start("echo.sh");
-    await press("Enter");
-    await sleep(300);
-    expect(state()).toMatchObject({ mode: "insert", line: 0, column: 0, fixed: 0, lines: [""] });
-    await send("one");
-    await press("Enter");
-    await sleep(300);
-    expect(state().lines).toEqual(["one", "[one]", ""]);
-    expect(state().fixed).toBe(2);
-    // the history holds that input alone: M-p gives it, and M-p again gives nothing else
-    await press("M-p");
-    expect(state().lines.slice(-1)).toEqual(["one"]);
-    await press("M-p");
-    expect(state().lines.slice(-1)).toEqual(["one"]);
-    await press("M-n");
-    expect(state().lines.slice(-1)).toEqual([""]);
-  });
-
+  // ── C-11: a program that exited ──────────────────────────────────────────
+  // (The row that pinned "an empty input sends nothing" left this file: the user reversed that rule, and the rows
+  // of the rule as it stands are in comint-empty-line-948.test.ts.)
   test("C-11: when the program has exited, Enter sends nothing and the status line says so", { timeout: 60_000 }, async () => {
     start("tail.sh");
     const deadline = Date.now() + 10_000;
