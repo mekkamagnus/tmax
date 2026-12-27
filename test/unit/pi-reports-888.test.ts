@@ -188,13 +188,13 @@ describe("#888 — the extension against the API of pi (a fake pi, a stand-in cl
     } finally { removePrivate(standIn.folder); }
   });
 
-  test("C-6 the guards of the hook script: without the socket of the terminal, without its id, the extension starts NOTHING — a canary client on the PATH is never called, and the handler answers", async () => {
+  test("C-6 the guards of the hook script: without the socket of the terminal, without its id — empty, or ABSENT from the environment as it is outside a terminal of tmax — the extension starts NOTHING: a canary client on the PATH is never called, and the handler answers", async () => {
     const canary = clientStandIn();
     try {
       await withFolderOnPath(canary.folder, async () => {
         const handlers = fakePi();
         const ctx = contextOf("s-guard");
-        for (const missing of [{ TMAX_AGENT_SOCKET: "" }, { TMAX_AGENT_TERMINAL: "" }]) {
+        for (const missing of [{ TMAX_AGENT_SOCKET: "" }, { TMAX_AGENT_TERMINAL: "" }, { TMAX_AGENT_TERMINAL: undefined }]) {
           await withEnv({ ...BOTH, ...missing }, async () => {
             await expect(handlers.get("session_start")!({}, ctx)).resolves.toBeUndefined();
             await expect(handlers.get("agent_settled")!({}, ctx)).resolves.toBeUndefined();
