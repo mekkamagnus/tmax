@@ -20,6 +20,7 @@ import { dirname, resolve } from "node:path";
 import type { TextBuffer } from "../core/contracts/buffer.ts";
 import { TextBufferImpl } from "../core/buffer.ts";
 import { Either } from "../utils/task-either.ts";
+import { validateArgType } from "../utils/validation.ts";
 import { capTail } from "./log-entry.ts";
 import { getOrCreateModeState, applyGlobalMinorModes, type BufferModeState } from "./mode-state.ts";
 import type { WikiDisplayGate } from "../frontend/render/wiki-display.ts";
@@ -316,15 +317,30 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
         // (hooks/agent-report.sh) beside the cache of the binary — an out-of-process sh cannot read $bunfs. It
         // is written again when that place holds another text: the installer compares the script beside the
         // agent's config with THIS place, so a script changed by an upgrade reaches it through here.
-        ops.set("tmax-agent-hook-path", (): Either<AppError, TLispValue> => {
+        // With the agent `pi` it answers the extension pi runs in the place of a script
+        // (hooks/pi-agent-report.ts): pi has no hooks, and the file it loads is written from here the same way.
+        ops.set("tmax-agent-hook-path", (args: TLispValue[]): Either<AppError, TLispValue> => {
+          if (args.length > 1) {
+            return Either.left(createValidationError("ConstraintViolation", 'tmax-agent-hook-path takes no argument (the hook script), or the agent "pi" (its extension)'));
+          }
+          let file = "agent-report.sh";
+          if (args.length === 1) {
+            const checked = validateArgType(args[0], "string", 0, "tmax-agent-hook-path");
+            if (Either.isLeft(checked)) return Either.left(checked.left);
+            const agent = args[0]!.value as string;
+            if (agent !== "pi") {
+              return Either.left(createValidationError("ConstraintViolation", `tmax-agent-hook-path: tmax writes no file for the agent "${agent}" (the script alone, or "pi" for its extension)`));
+            }
+            file = "pi-agent-report.ts";
+          }
           try {
             if (import.meta.dir.startsWith("/$bunfs")) {
               return Either.right(createString(assetInstalled(
-                resolve(process.env.HOME ?? "~", ".cache", "tmax", "agent-report.sh"),
-                () => readFileSync("/$bunfs/root/hooks/agent-report.sh", "utf8"),
+                resolve(process.env.HOME ?? "~", ".cache", "tmax", file),
+                () => readFileSync(`/$bunfs/root/hooks/${file}`, "utf8"),
               )));
             }
-            return Either.right(createString(resolve(import.meta.dir, "../../hooks/agent-report.sh")));
+            return Either.right(createString(resolve(import.meta.dir, "../../hooks", file)));
           } catch (e) {
             return Either.left(createValidationError("FormatError", `tmax-agent-hook-path: ${e instanceof Error ? e.message : String(e)}`));
           }
