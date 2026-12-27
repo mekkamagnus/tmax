@@ -178,6 +178,58 @@ at 14:04: every time below is a time under that load, not a measure of a cost.
   (`nb-332-bun145.log`). It is read again under the lock in the chain of the end. With the `bun` 1.3.9 of the PATH of
   the tab the file is red at its build, on main as on the branch (M-11).
 
+- **M-17 — the HOME of the account and the runs of pi in this tab** (the lead, 2026-12-27 at about 16:55: "A rule of
+  the user was broken in this tab: pi is NEVER run under the HOME of the account … M-12 says the row of the real pi
+  ran there by hand"). **A correction of M-12 first**: its sentence "It runs where the HOME of the run is the HOME of
+  the account" was said of the PROCESS OF THE TEST — under the private HOME of a runner the row finds no pi and is
+  skipped — and it reads as if pi itself ran under that HOME. Read from the code and the papers:
+  - **Every start of pi in this tab was made under a private HOME.** The row of the real pi starts pi through a
+    launcher with `env -i` and a white list of variables: `HOME='<a folder made by the row>'`,
+    `PI_CODING_AGENT_DIR='<the same folder>/.pi/agent'`, a private `TMPDIR`, a private `npm_config_prefix`,
+    `PI_OFFLINE=1`, the two variables of its terminal (`test/unit/pi-reports-888.test.ts`, the lines of the
+    launcher); the daemon of the row runs under the same private HOME; the installer is asked in the editor of the
+    process after the row reads that the HOME of the process is the private one. `pi --version` runs with three
+    variables: the PATH, the private HOME and the private `PI_CODING_AGENT_DIR`. The probes (M-1, M-2, M-7, M-14) start
+    pi the same way. **pi was never started with the HOME of the account in its environment.**
+  - **What those runs READ under the HOME of the account** (by the tab's own code, not by pi): the NAMES that match
+    `versions/node/*/bin/pi` under `~/.nvm` — the lookup of the row at the load of the file, when the file runs with
+    the HOME of the account (`build-5.log` to `build-8.log`, `round-1-fix-piece.log`; under a private HOME it reads
+    none); the package of pi under `~/.nvm/versions/node/v24.13.1/lib/node_modules/@earendil-works/pi-coding-agent/`
+    — its code is run and its documents were read by the tab (read only; searched at 17:00 to a depth of four for a folder
+    `.cache` and to a depth of six for a file of jiti newer than the first probe: none); and the names of the directories of the PATH of the account
+    (`command -v pi`).
+  - **What pi may have read or written under the HOME of the account by its own code: nothing, by what was read.**
+    pi finds its home by `os.homedir()` and by `process.env.HOME || homedir()` (read in its `dist`: `config.js`,
+    `package-manager.js`, `trust-manager.js`, `utils/paths.js`, …), and by no call keyed to the uid (searched in its
+    `dist`: `userInfo(`, `getuid(`, `geteuid(`, `getpwuid` — none). On node v24.13.1, under a private HOME,
+    `os.homedir()` answers the private folder (measured at 17:00 on node alone: pi was not run); `os.userInfo().homedir`
+    would answer the HOME of the account, and pi does not call it. M-2 measured the same end: after a start and a
+    shutdown of pi under a private `PI_CODING_AGENT_DIR`, its private HOME held nothing. Its other folders follow
+    `homedir()` too (`~/.bun/install/global/node_modules`, `~/.cache/huggingface/token` of its extension of llama):
+    under the private HOME.
+  - **UNKNOWN, because it was not read**: whether a file under `~/.pi` of the account changed today. The order of the
+    tab forbids reading or writing there, and no command of this tab listed that folder or opened a file in it; so
+    the folder was not read to confirm what the code says. Not read either, for a change: `~/.cache` and
+    `~/.config` of the account. No command of the tab wrote there on purpose: every daemon of the tab ran under a
+    private HOME, and every call of the binary of the user typed a private socket, HOME and TMPDIR in the command
+    (15:55 and 15:56, M-16).
+  - **What stands by the word of the lead**: pi will not be run under the HOME of the account in any step of the
+    landing; it was not before. The row of the real pi is not run again by hand: in the chain it runs under the
+    private HOME of the runner, where it is skipped and says so. The lookup of the row under `~/.nvm` of the HOME of
+    the RUN is Q-7 of the spec, put to the user (recommended (a); (b) a variable of the environment names the pi of
+    the machine, and nothing under the HOME of the account is read).
+- **M-18 — the walk of the chain refused its 35 mutants: one blank was missing** (`GRADE/888/kit/landing/c1-walk.log`,
+  16:51:24 to 16:51:27). The control of the walk was green under the filter (23 pass, 0 fail); then every mutant
+  answered `REFUSED: the tree holds tracked changes (a walk starts on a clean tree):` with an EMPTY list, on a clean
+  tree. The cause, read in the bytes of the script and measured at 17:03 on a clean tree: the test of the tree was
+  written `[ -n "$(git status --short | grep -v '^?? ')"]` — no blank between the quote and the bracket — and in bash
+  3.2 that test is ALWAYS true (the quotes of the empty answer are lost, and `[ -n ]` asks whether `-n` is not empty):
+  the same line WITH the blank answers clean. Nothing was applied: the chain counted 0 tracked files changed after
+  the walk, and the suite ran after it on the head. The script reads the dirty lines into a name and tests the name
+  now, and was seen to let a clean tree through. **The walk is NOT made**: it runs again under a take of its own
+  (`walk-lock.sh`) on the head that lands. **Lesson**: a refusal is tried on what it must let through before it is
+  trusted — the refusal had been read, never its other side.
+
 ## The build (2026-12-27, 14:20 to 15:25)
 
 - **RED first, by stages** (`GRADE/888/logs/`): `red-stage1c.log` — the rows against a SKELETON of the extension (its
