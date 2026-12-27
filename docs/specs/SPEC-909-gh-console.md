@@ -1,6 +1,10 @@
 # SPEC-909 — A GitHub console over `gh` on comint: `M-x gh`, a line, `Enter`, the output under the line (#909)
 
-Status: in grading, branch `issue-909` (from main `f3f3c5e84`)
+Status: at 9 since round 2 (glm-5.4[1m], 2026-12-27 at 07:00:39; round 1: grade 8 at 05:33, its findings fixed), stop at
+the first 9. The branch `issue-909`, from main `f3f3c5e84`, rebased twice (on `9ef7ce59f`, then on `05664b52d`); the four
+findings MINOR of round 2 are fixed after the 9. The runs of the end are read in the record, under "The chains of the end"
+and "Evidence": three chains under the lock, the last on the head that lands with no row of the piece red; 51 of 52
+mutants killed by rows. The twelve points under Open that carry no decision stay proposals; Q-9 and Q-10 are DECIDED.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-909-gh-console.md` beside this file. This file changes only when the goal, a
@@ -32,6 +36,7 @@ history, an end by the user. RFC-059 is not accepted: nothing of it beyond this 
   - **D.** `M-x gh` only in phase 1; no key is bound.
   - **E.** Plain output, no colour.
 - 2026-12-17: "Recommended options at once": a question no longer stops a piece (RFC-059, word 26 of the lead).
+- 2026-12-27: "Not read, as built (Recommended)" (Q-9: a line is cut on blanks and no quote is read; a reader of quotes is for phase 2), and "It waits in order (Recommended)" (Q-10: a line given while a command runs waits for it) (the dialog of the lead at 16:43, brought to the tab in the order of the tab, "THE USER DECIDED").
 
 ## What is built
 
@@ -156,12 +161,8 @@ lead brings the questions to the user. Points 1 to 8 are those the order of the 
   stays. Recommended: (a). State: open; built on (a): on Bun 1.4.5 the words are
   `Executable not found in $PATH: "gh"`, and the code is 127 (the code of a shell).
 - **Q-8 (asks)** An empty line on `Enter`. As comint does since #908: nothing is sent. State: open; built so.
-- **Q-9 (asks)** How a line becomes arguments. (a) Its words are split on blanks and given to `gh` as they are: no
-  quote is read (a quoted word is two words, their quotes kept), no operator and no glob acts. (b) A shell parses the
-  line: quotes work, and so do a pipe and `;`. Recommended: (a) for phase 1 (a line is arguments, nothing added: the
-  decision A); a reader of quotes is a point of phase 2. State: open; built on (a).
-- **Q-10 (asks)** A line given while a command runs. (a) It waits: commands run one at a time, in the order of their
-  lines. (b) It is refused with a message. Recommended: (a). State: open; built on (a).
+- **Q-9 (asks)** How a line becomes arguments. DECIDED 2026-12-27: "Not read, as built (Recommended)".
+- **Q-10 (asks)** A line given while a command runs. DECIDED 2026-12-27: "It waits in order (Recommended)".
 - **Q-11 (asks)** `C-c C-c` in the console. (a) It ends the command that runs (`[exit 130]`) and the console stays.
   (b) It ends the console. Recommended: (a). State: open; built on (a).
 - **Q-12 (asks)** What the console shows when it opens. (a) Nothing: an empty buffer and its input line; the status
