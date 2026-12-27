@@ -1,0 +1,3723 @@
+# The datatable of main e936bf670 through its doors, frozen before the row engine existed. Written by test/unit/rows-engine-863.test.ts (ROWS863_FREEZE=1); read by the freeze row. A path of the fixture is <folder>. One editor of the process by group of scenes; a scene begins where the one before it in its group ended.
+# the default view, its keys, its marks and its jumps
+== the default view
+-- opened
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+== the keys of the view
+-- j
+buffer *Datatable*
+cursor 3:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- j again
+buffer *Datatable*
+cursor 4:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- k
+buffer *Datatable*
+cursor 3:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- Home
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- End
+buffer *Datatable*
+cursor 17:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- G
+buffer *Datatable*
+cursor 17:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- C-d
+buffer *Datatable*
+cursor 17:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- C-u
+buffer *Datatable*
+cursor 4:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- C-l
+buffer *Datatable*
+cursor 4:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+== the keys from a line of a wrap and from the lines over the rows
+-- on the second line of a wrapped task
+buffer *Datatable*
+cursor 5:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- k
+buffer *Datatable*
+cursor 4:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- j
+buffer *Datatable*
+cursor 7:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- j on the title line
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- k on the first row
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- k on the blank line
+buffer *Datatable*
+cursor 1:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+== the marks
+-- x on the first marked task
+buffer *Datatable*
+cursor 12:0
+mode datatable
+window 1:0
+status Marked: 1 row
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- x on the second marked task
+buffer *Datatable*
+cursor 16:0
+mode datatable
+window 1:0
+status Marked: 2 rows
+| Marked: 2 rows
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+| * COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- x again on a marked task
+buffer *Datatable*
+cursor 16:0
+mode datatable
+window 1:0
+status The task is marked already: 2 rows marked
+| Marked: 2 rows
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+| * COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- X
+buffer *Datatable*
+cursor 16:0
+mode datatable
+window 1:0
+status Unmarked: 1 row marked
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- X again on a task not marked
+buffer *Datatable*
+cursor 16:0
+mode datatable
+window 1:0
+status The task is not marked
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- x on the title line
+buffer *Datatable*
+cursor 0:0
+mode datatable
+window 1:0
+status No task on this line
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+== the pages right and left at a narrow window, and the columns
+-- L
+buffer *Datatable*
+cursor 15:0
+mode datatable
+window 1:0
+status 
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- C-b
+buffer *Datatable*
+cursor 15:0
+mode datatable
+window 1:0
+status 
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- C-f
+buffer *Datatable*
+cursor 15:0
+mode datatable
+window 1:0
+status 
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- H
+buffer *Datatable*
+cursor 15:0
+mode datatable
+window 1:0
+status 
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+== g reads the files again
+-- g
+buffer *Datatable*
+cursor 12:0
+mode datatable
+window 1:0
+status 
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+== the jumps
+-- Tab
+buffer <folder>/daily.md
+cursor 13:0
+mode markdown
+window 2:1
+status Opened <folder>/daily.md
+| # 2026-12-27
+| 
+| ## Journal
+| 
+| Some prose under a heading.
+| 
+| ## fix the parser crash on lambdas #todo #tmax
+| Due: 2026-28
+| 
+| ### write the failing row first, then the row that reads the face of the band of the file, then the rest #todo #urgent
+| 
+| - [ ] a checkbox with a state tag #next
+| 
+| ## call the bank #next
+| Sch: 2026-12-22
+| 
+| ### a tab	in a title #doing
+| 
+| #### 日本語の見出し and an emoji 😀 in a title of a task #todo #work
+| 
+| ## write the agenda RFC #completed
+| 
+| ## learn C# and look at issue#12 #cancelled
+| 
+| 
+-- back in the window of the list
+buffer *Datatable*
+cursor 99:0
+mode datatable
+window 2:0
+status Opened <folder>/daily.md
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   TODO      daily.md:       fi :tmax:
+|                             x
+|                             th
+|                             e
+|                             pa
+|                             rs
+|                             er
+|                             cr
+|                             as
+|                             h
+|                             on
+|                             la
+|                             mb
+|                             da
+|                             s
+|   TODO      daily.md:       :urgent:
+|                             write the
+|                             failing
+|                             row
+|                             first,
+|                             then the
+|                             row that
+|                             reads the
+|                             face of
+|                             the band
+|                             of the
+|                             file,
+|                             then the
+|                             rest
+|   TODO      daily.md:       日 :work:
+|                             本
+|                             語
+|                             の
+|                             見
+|                             出
+|                             し
+|                             an
+|                             d
+|                             an
+|                             em
+|                             oj
+|                             i
+|                             😀
+|                             in
+|                             a
+|                             ti
+|                             tl
+|                             e
+|                             of
+|                             a
+|                             ta
+|                             sk
+|   TODO      project/note.m: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   NEXT      a-note-whose-n: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+| * NEXT      daily.md:       call the
+|                             bank
+|   NEXT      project/note.m: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+|   DOING     daily.md:       a tab in
+|                             a title
+|   COMPLETED a-note-whose-n: file the
+|                             issue
+|   COMPLETED daily.md:       write the
+|                             agenda
+|                             RFC
+|   COMPLETED project/note.m: file the
+|                             issue
+|   CANCELLED daily.md:       learn C#
+|                             and look
+|                             at
+|                             issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 19:2-6:help-key
+face 19:12-21:help-note
+face 34:2-6:help-key
+face 34:12-21:help-note
+face 48:2-6:help-key
+face 48:12-21:help-note
+face 71:2-6:help-key
+face 71:12-27:help-note
+face 87:2-6:help-link
+face 87:12-27:help-note
+face 99:2-6:help-link
+face 99:12-21:help-note
+face 101:2-6:help-link
+face 101:12-27:help-note
+face 113:2-7:help-mode-name
+face 113:12-21:help-note
+face 115:2-11:help-note
+face 115:12-27:help-note
+face 117:2-11:help-note
+face 117:12-21:help-note
+face 120:2-11:help-note
+face 120:12-27:help-note
+face 122:2-11:error
+face 122:12-21:help-note
+-- the space bar
+buffer *Datatable*
+cursor 3:0
+mode datatable
+window 2:0
+status Opened <folder>/a-note-whose-name-is-longer-than-the-band-of-the-file.md
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   TODO      daily.md:       fi :tmax:
+|                             x
+|                             th
+|                             e
+|                             pa
+|                             rs
+|                             er
+|                             cr
+|                             as
+|                             h
+|                             on
+|                             la
+|                             mb
+|                             da
+|                             s
+|   TODO      daily.md:       :urgent:
+|                             write the
+|                             failing
+|                             row
+|                             first,
+|                             then the
+|                             row that
+|                             reads the
+|                             face of
+|                             the band
+|                             of the
+|                             file,
+|                             then the
+|                             rest
+|   TODO      daily.md:       日 :work:
+|                             本
+|                             語
+|                             の
+|                             見
+|                             出
+|                             し
+|                             an
+|                             d
+|                             an
+|                             em
+|                             oj
+|                             i
+|                             😀
+|                             in
+|                             a
+|                             ti
+|                             tl
+|                             e
+|                             of
+|                             a
+|                             ta
+|                             sk
+|   TODO      project/note.m: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   NEXT      a-note-whose-n: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+| * NEXT      daily.md:       call the
+|                             bank
+|   NEXT      project/note.m: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+|   DOING     daily.md:       a tab in
+|                             a title
+|   COMPLETED a-note-whose-n: file the
+|                             issue
+|   COMPLETED daily.md:       write the
+|                             agenda
+|                             RFC
+|   COMPLETED project/note.m: file the
+|                             issue
+|   CANCELLED daily.md:       learn C#
+|                             and look
+|                             at
+|                             issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 19:2-6:help-key
+face 19:12-21:help-note
+face 34:2-6:help-key
+face 34:12-21:help-note
+face 48:2-6:help-key
+face 48:12-21:help-note
+face 71:2-6:help-key
+face 71:12-27:help-note
+face 87:2-6:help-link
+face 87:12-27:help-note
+face 99:2-6:help-link
+face 99:12-21:help-note
+face 101:2-6:help-link
+face 101:12-27:help-note
+face 113:2-7:help-mode-name
+face 113:12-21:help-note
+face 115:2-11:help-note
+face 115:12-27:help-note
+face 117:2-11:help-note
+face 117:12-21:help-note
+face 120:2-11:help-note
+face 120:12-27:help-note
+face 122:2-11:error
+face 122:12-21:help-note
+-- Enter
+buffer <folder>/a-note-whose-name-is-longer-than-the-band-of-the-file.md
+cursor 4:0
+mode markdown
+window 2:0
+status 
+| # Project
+| 
+| ## Write the renderer spike #tmax #next
+| 
+| ### measure the gathering cost first #todo #tmax
+| 
+| ### file the issue #completed
+| 
+| 
+-- the list again, by switch-to-buffer
+buffer *Datatable*
+cursor 0:0
+mode datatable
+window 2:0
+status 
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   TODO      daily.md:       fi :tmax:
+|                             x
+|                             th
+|                             e
+|                             pa
+|                             rs
+|                             er
+|                             cr
+|                             as
+|                             h
+|                             on
+|                             la
+|                             mb
+|                             da
+|                             s
+|   TODO      daily.md:       :urgent:
+|                             write the
+|                             failing
+|                             row
+|                             first,
+|                             then the
+|                             row that
+|                             reads the
+|                             face of
+|                             the band
+|                             of the
+|                             file,
+|                             then the
+|                             rest
+|   TODO      daily.md:       日 :work:
+|                             本
+|                             語
+|                             の
+|                             見
+|                             出
+|                             し
+|                             an
+|                             d
+|                             an
+|                             em
+|                             oj
+|                             i
+|                             😀
+|                             in
+|                             a
+|                             ti
+|                             tl
+|                             e
+|                             of
+|                             a
+|                             ta
+|                             sk
+|   TODO      project/note.m: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   NEXT      a-note-whose-n: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+| * NEXT      daily.md:       call the
+|                             bank
+|   NEXT      project/note.m: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+|   DOING     daily.md:       a tab in
+|                             a title
+|   COMPLETED a-note-whose-n: file the
+|                             issue
+|   COMPLETED daily.md:       write the
+|                             agenda
+|                             RFC
+|   COMPLETED project/note.m: file the
+|                             issue
+|   CANCELLED daily.md:       learn C#
+|                             and look
+|                             at
+|                             issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 19:2-6:help-key
+face 19:12-21:help-note
+face 34:2-6:help-key
+face 34:12-21:help-note
+face 48:2-6:help-key
+face 48:12-21:help-note
+face 71:2-6:help-key
+face 71:12-27:help-note
+face 87:2-6:help-link
+face 87:12-27:help-note
+face 99:2-6:help-link
+face 99:12-21:help-note
+face 101:2-6:help-link
+face 101:12-27:help-note
+face 113:2-7:help-mode-name
+face 113:12-21:help-note
+face 115:2-11:help-note
+face 115:12-27:help-note
+face 117:2-11:help-note
+face 117:12-21:help-note
+face 120:2-11:help-note
+face 120:12-27:help-note
+face 122:2-11:error
+face 122:12-21:help-note
+-- Enter on the title line
+buffer *Datatable*
+cursor 0:0
+mode datatable
+window 2:0
+status No task on this line
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   TODO      daily.md:       fi :tmax:
+|                             x
+|                             th
+|                             e
+|                             pa
+|                             rs
+|                             er
+|                             cr
+|                             as
+|                             h
+|                             on
+|                             la
+|                             mb
+|                             da
+|                             s
+|   TODO      daily.md:       :urgent:
+|                             write the
+|                             failing
+|                             row
+|                             first,
+|                             then the
+|                             row that
+|                             reads the
+|                             face of
+|                             the band
+|                             of the
+|                             file,
+|                             then the
+|                             rest
+|   TODO      daily.md:       日 :work:
+|                             本
+|                             語
+|                             の
+|                             見
+|                             出
+|                             し
+|                             an
+|                             d
+|                             an
+|                             em
+|                             oj
+|                             i
+|                             😀
+|                             in
+|                             a
+|                             ti
+|                             tl
+|                             e
+|                             of
+|                             a
+|                             ta
+|                             sk
+|   TODO      project/note.m: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   NEXT      a-note-whose-n: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+| * NEXT      daily.md:       call the
+|                             bank
+|   NEXT      project/note.m: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+|   DOING     daily.md:       a tab in
+|                             a title
+|   COMPLETED a-note-whose-n: file the
+|                             issue
+|   COMPLETED daily.md:       write the
+|                             agenda
+|                             RFC
+|   COMPLETED project/note.m: file the
+|                             issue
+|   CANCELLED daily.md:       learn C#
+|                             and look
+|                             at
+|                             issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 19:2-6:help-key
+face 19:12-21:help-note
+face 34:2-6:help-key
+face 34:12-21:help-note
+face 48:2-6:help-key
+face 48:12-21:help-note
+face 71:2-6:help-key
+face 71:12-27:help-note
+face 87:2-6:help-link
+face 87:12-27:help-note
+face 99:2-6:help-link
+face 99:12-21:help-note
+face 101:2-6:help-link
+face 101:12-27:help-note
+face 113:2-7:help-mode-name
+face 113:12-21:help-note
+face 115:2-11:help-note
+face 115:12-27:help-note
+face 117:2-11:help-note
+face 117:12-21:help-note
+face 120:2-11:help-note
+face 120:12-27:help-note
+face 122:2-11:error
+face 122:12-21:help-note
+# the filter
+== the filter
+-- the filter tmax
+buffer *Datatable*
+cursor 3:0
+mode datatable
+window 1:0
+status 
+| Filter: tmax (5 of 13 tasks)
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-27:help-note
+face 6:2-6:help-link
+face 6:12-27:help-note
+face 7:2-6:help-link
+face 7:12-27:help-note
+-- the filter next|doing
+buffer *Datatable*
+cursor 3:0
+mode datatable
+window 1:0
+status 
+| Filter: next|doing (4 of 13 tasks)
+| Datatable: <folder> (13 tasks)
+| 
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+| 
+face 3:2-6:help-link
+face 3:12-27:help-note
+face 4:2-6:help-link
+face 4:12-21:help-note
+face 5:2-6:help-link
+face 5:12-27:help-note
+face 6:2-7:help-mode-name
+face 6:12-21:help-note
+-- a filter that keeps no row
+buffer *Datatable*
+cursor 0:0
+mode datatable
+window 1:0
+status 
+| Filter: nothing (0 of 13 tasks)
+| Datatable: <folder> (13 tasks)
+| 
+| No task matches the filter.
+| 
+-- cleared
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- a mark under a filter
+buffer *Datatable*
+cursor 5:0
+mode datatable
+window 1:0
+status Marked: 1 row
+| Marked: 1 row
+| Filter: todo (5 of 13 tasks)
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+| * TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+| 
+face 4:2-6:help-key
+face 4:12-27:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 6:2-6:help-key
+face 6:12-21:help-note
+face 9:2-6:help-key
+face 9:12-21:help-note
+face 11:2-6:help-key
+face 11:12-27:help-note
+-- the marked task left out by the filter
+buffer *Datatable*
+cursor 5:0
+mode datatable
+window 1:0
+status 
+| Marked: 1 row (1 not shown)
+| Filter: next (3 of 13 tasks)
+| Datatable: <folder> (13 tasks)
+| 
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+| 
+face 4:2-6:help-link
+face 4:12-27:help-note
+face 5:2-6:help-link
+face 5:12-21:help-note
+face 6:2-6:help-link
+face 6:12-27:help-note
+-- the filter cleared: the star is back
+buffer *Datatable*
+cursor 12:0
+mode datatable
+window 1:0
+status 
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+| * TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+# what is not saved
+== what is not saved
+-- opened from a buffer with changes not saved
+buffer *Datatable*
+cursor 3:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| Not saved, so not in the datatable (the view reads the disk): <folder>/daily.md
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- Enter on a task of the file not saved
+buffer <folder>/daily.md
+cursor 6:0
+mode markdown
+window 1:0
+status 
+| # 2026-12-27
+| 
+| typed and not saved## Journal
+| 
+| Some prose under a heading.
+| 
+| ## fix the parser crash on lambdas #todo #tmax
+| Due: 2026-28
+| 
+| ### write the failing row first, then the row that reads the face of the band of the file, then the rest #todo #urgent
+| 
+| - [ ] a checkbox with a state tag #next
+| 
+| ## call the bank #next
+| Sch: 2026-12-22
+| 
+| ### a tab	in a title #doing
+| 
+| #### 日本語の見出し and an emoji 😀 in a title of a task #todo #work
+| 
+| ## write the agenda RFC #completed
+| 
+| ## learn C# and look at issue#12 #cancelled
+| 
+| 
+# the views
+== a view of two blocks, a view of one block, a block that selects nothing
+-- the view gtd
+buffer *Datatable: gtd*
+cursor 3:0
+mode datatable
+window 1:0
+status 
+| Getting things done: <folder> (13 tasks)
+| 
+| To Refile (5)
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+| 
+| Next (4)
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+| 
+| Done last week (3)
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-6:help-link
+face 14:12-21:help-note
+face 15:2-6:help-link
+face 15:12-27:help-note
+face 16:2-7:help-mode-name
+face 16:12-21:help-note
+face 19:2-11:help-note
+face 19:12-27:help-note
+face 20:2-11:help-note
+face 20:12-21:help-note
+face 21:2-11:help-note
+face 21:12-27:help-note
+face 2:0-13:help-heading
+face 12:0-8:help-heading
+face 18:0-18:help-heading
+-- j to the line after a block
+buffer *Datatable: gtd*
+cursor 4:0
+mode datatable
+window 1:0
+status 
+| Getting things done: <folder> (13 tasks)
+| 
+| To Refile (5)
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+| 
+| Next (4)
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+| 
+| Done last week (3)
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-6:help-link
+face 14:12-21:help-note
+face 15:2-6:help-link
+face 15:12-27:help-note
+face 16:2-7:help-mode-name
+face 16:12-21:help-note
+face 19:2-11:help-note
+face 19:12-27:help-note
+face 20:2-11:help-note
+face 20:12-21:help-note
+face 21:2-11:help-note
+face 21:12-27:help-note
+face 2:0-13:help-heading
+face 12:0-8:help-heading
+face 18:0-18:help-heading
+-- k back
+buffer *Datatable: gtd*
+cursor 3:0
+mode datatable
+window 1:0
+status 
+| Getting things done: <folder> (13 tasks)
+| 
+| To Refile (5)
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+| 
+| Next (4)
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+| 
+| Done last week (3)
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-6:help-link
+face 14:12-21:help-note
+face 15:2-6:help-link
+face 15:12-27:help-note
+face 16:2-7:help-mode-name
+face 16:12-21:help-note
+face 19:2-11:help-note
+face 19:12-27:help-note
+face 20:2-11:help-note
+face 20:12-21:help-note
+face 21:2-11:help-note
+face 21:12-27:help-note
+face 2:0-13:help-heading
+face 12:0-8:help-heading
+face 18:0-18:help-heading
+-- x in a view of blocks
+buffer *Datatable: gtd*
+cursor 1:0
+mode datatable
+window 1:0
+status No task on this line
+| Getting things done: <folder> (13 tasks)
+| 
+| To Refile (5)
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+| 
+| Next (4)
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+| 
+| Done last week (3)
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-6:help-link
+face 14:12-21:help-note
+face 15:2-6:help-link
+face 15:12-27:help-note
+face 16:2-7:help-mode-name
+face 16:12-21:help-note
+face 19:2-11:help-note
+face 19:12-27:help-note
+face 20:2-11:help-note
+face 20:12-21:help-note
+face 21:2-11:help-note
+face 21:12-27:help-note
+face 2:0-13:help-heading
+face 12:0-8:help-heading
+face 18:0-18:help-heading
+-- the view of one block
+buffer *Datatable: one*
+cursor 2:0
+mode datatable
+window 1:0
+status 
+| One block: <folder> (13 tasks)
+| 
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+| 
+face 2:2-6:help-link
+face 2:12-27:help-note
+face 3:2-6:help-link
+face 3:12-21:help-note
+face 4:2-6:help-link
+face 4:12-27:help-note
+-- a view whose name no block gives
+buffer *Datatable: one*
+cursor 2:0
+mode datatable
+window 1:0
+status No view named "nothingtag": the views defined are tasks, gtd, one
+| One block: <folder> (13 tasks)
+| 
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+| 
+face 2:2-6:help-link
+face 2:12-27:help-note
+face 3:2-6:help-link
+face 3:12-21:help-note
+face 4:2-6:help-link
+face 4:12-27:help-note
+== two views open at once
+-- the default view, one task marked
+buffer *Datatable*
+cursor 12:0
+mode datatable
+window 1:0
+status Marked: 1 row
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- the view gtd, another task marked
+buffer *Datatable: gtd*
+cursor 14:0
+mode datatable
+window 1:0
+status Marked: 1 row
+| Marked: 1 row
+| Getting things done: <folder> (13 tasks)
+| 
+| To Refile (5)
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+| 
+| Next (4)
+| * NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+| 
+face 4:2-6:help-key
+face 4:12-27:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 6:2-6:help-key
+face 6:12-21:help-note
+face 9:2-6:help-key
+face 9:12-21:help-note
+face 11:2-6:help-key
+face 11:12-27:help-note
+face 14:2-6:help-link
+face 14:12-27:help-note
+face 15:2-6:help-link
+face 15:12-21:help-note
+face 16:2-6:help-link
+face 16:12-27:help-note
+face 17:2-7:help-mode-name
+face 17:12-21:help-note
+face 3:0-13:help-heading
+face 13:0-8:help-heading
+-- the default view again
+buffer *Datatable*
+cursor 0:0
+mode datatable
+window 1:0
+status Marked: 1 row
+| Marked: 1 row
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+| * NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 3:2-6:help-key
+face 3:12-27:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 8:2-6:help-key
+face 8:12-21:help-note
+face 10:2-6:help-key
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-27:help-note
+face 12:2-6:help-link
+face 12:12-21:help-note
+face 13:2-6:help-link
+face 13:12-27:help-note
+face 14:2-7:help-mode-name
+face 14:12-21:help-note
+face 15:2-11:help-note
+face 15:12-27:help-note
+face 16:2-11:help-note
+face 16:12-21:help-note
+face 17:2-11:help-note
+face 17:12-27:help-note
+face 18:2-11:error
+face 18:12-21:help-note
+-- q in the default view
+buffer *Datatable: one*
+cursor 0:0
+mode datatable
+window 1:0
+status 
+| One block: <folder> (13 tasks)
+| 
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+| 
+face 2:2-6:help-link
+face 2:12-27:help-note
+face 3:2-6:help-link
+face 3:12-21:help-note
+face 4:2-6:help-link
+face 4:12-27:help-note
+-- the view gtd again
+buffer *Datatable: gtd*
+cursor 0:0
+mode datatable
+window 1:0
+status 
+| Marked: 1 row
+| Getting things done: <folder> (13 tasks)
+| 
+| To Refile (5)
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+| 
+| Next (4)
+| * NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+| 
+face 4:2-6:help-key
+face 4:12-27:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 6:2-6:help-key
+face 6:12-21:help-note
+face 9:2-6:help-key
+face 9:12-21:help-note
+face 11:2-6:help-key
+face 11:12-27:help-note
+face 14:2-6:help-link
+face 14:12-27:help-note
+face 15:2-6:help-link
+face 15:12-21:help-note
+face 16:2-6:help-link
+face 16:12-27:help-note
+face 17:2-7:help-mode-name
+face 17:12-21:help-note
+face 3:0-13:help-heading
+face 13:0-8:help-heading
+-- q in the view gtd
+buffer test
+cursor 0:0
+mode fundamental
+window 1:0
+status 
+| the buffer the user is in
+| second line
+| third line
+| 
+# the settings: the ellipsis, the state tags, no task
+== the ellipsis
+-- the view with the ellipsis on
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the ro… :urgent:
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title … :work:
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 5:2-6:help-key
+face 5:12-21:help-note
+face 6:2-6:help-key
+face 6:12-27:help-note
+face 7:2-6:help-link
+face 7:12-27:help-note
+face 8:2-6:help-link
+face 8:12-21:help-note
+face 9:2-6:help-link
+face 9:12-27:help-note
+face 10:2-7:help-mode-name
+face 10:12-21:help-note
+face 11:2-11:help-note
+face 11:12-27:help-note
+face 12:2-11:help-note
+face 12:12-21:help-note
+face 13:2-11:help-note
+face 13:12-27:help-note
+face 14:2-11:error
+face 14:12-21:help-note
+-- the ellipsis turned off in the view
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+== the state tags in another order
+-- two states only, next first
+buffer *Datatable*
+cursor 5:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (8 tasks)
+| 
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+| 
+face 2:2-6:help-link
+face 2:12-27:help-note
+face 3:2-6:help-link
+face 3:12-21:help-note
+face 4:2-6:help-link
+face 4:12-27:help-note
+face 5:2-6:help-key
+face 5:12-27:help-note
+face 6:2-6:help-key
+face 6:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 10:2-6:help-key
+face 10:12-21:help-note
+face 12:2-6:help-key
+face 12:12-27:help-note
+== no task
+-- a folder with no task
+buffer *Datatable*
+cursor 0:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder>/empty-set (0 tasks)
+| 
+| No task: no heading of these files carries a state tag (next todo).
+| 
+-- no folder at all
+buffer *Datatable*
+cursor 0:0
+mode datatable
+window 1:0
+status 
+| Datatable: 
+| 
+| No task: no heading of these files carries a state tag (next todo).
+| 
+-- a view whose block selects nothing
+buffer *Datatable: none*
+cursor 0:0
+mode datatable
+window 1:0
+status 
+| A view with no task: 
+| 
+| No task: no heading of these files carries a state tag (next todo).
+| 
+# the help and the keys that are no key
+== the help
+-- the page of the help
+buffer *Help*
+cursor 0:0
+mode help
+window 1:0
+status 
+| The datatable: every key of the view
+| 
+| j            the task after, on its first line
+| k            the task before, on its first line
+| Enter        the file of the task under the cursor, on its heading, in this window
+| Tab          the file of the task in the other window; the cursor goes there
+| SPC          the file of the task in the other window; the cursor stays in the list
+| /            the match string of the filter, asked in the minibuffer with completion
+| \            the filter cleared; the view drawn from the scan it kept
+| t            the tags of the task under the cursor in the minibuffer; Enter writes them to the heading
+| x            the task under the cursor marked
+| X            the task under the cursor unmarked
+| R            the task under the cursor, with everything under it, moved to a file of the set named in the minibuffer
+| q            close the view
+| g            read the files again
+| Home         the first task
+| End          the last task
+| G            the last task
+| C-d          half a page down
+| C-u          half a page up
+| C-f          a page to the right
+| C-b          a page to the left
+| H            the first column
+| L            the last columns of the widest row
+| C-l          the row under the cursor in the middle of the window
+| ?            this page
+| The ellipsis is toggled by the command markdown-datatable-ellipsis-toggle, run outside the view (q first).
+| Every other key answers that it is no key of the datatable.
+face 0:0-36:help-heading
+face 2:0-46:help-text
+face 3:0-47:help-text
+face 4:0-82:help-text
+face 5:0-76:help-text
+face 6:0-83:help-text
+face 7:0-84:help-text
+face 8:0-69:help-text
+face 9:0-102:help-text
+face 10:0-45:help-text
+face 11:0-47:help-text
+face 12:0-116:help-text
+face 13:0-27:help-text
+face 14:0-33:help-text
+face 15:0-27:help-text
+face 16:0-26:help-text
+face 17:0-26:help-text
+face 18:0-29:help-text
+face 19:0-27:help-text
+face 20:0-32:help-text
+face 21:0-31:help-text
+face 22:0-29:help-text
+face 23:0-47:help-text
+face 24:0-65:help-text
+face 25:0-22:help-text
+face 26:0-106:help-text
+face 27:0-59:help-text
+-- q on the page
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+== keys that are no key of the view, and the count
+-- i
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status Not a key of the datatable: ? shows its keys
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- d
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status Not a key of the datatable: ? shows its keys
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- n
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status Not a key of the datatable: ? shows its keys
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- l
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status Not a key of the datatable: ? shows its keys
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- e
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status Not a key of the datatable: ? shows its keys
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- S
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status Not a key of the datatable: ? shows its keys
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- :
+buffer *Datatable*
+cursor 2:0
+mode datatable
+window 1:0
+status Not a key of the datatable: ? shows its keys
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+-- 3 then j
+buffer *Datatable*
+cursor 3:0
+mode datatable
+window 1:0
+status 
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: measure the gathering cost first            :tmax:
+|   TODO      daily.md:       fix the parser crash on lambdas             :tmax:
+|   TODO      daily.md:       write the failing row first, then the row :urgent:
+|                             that reads the face of the band of the
+|                             file, then the rest
+|   TODO      daily.md:       日本語の見出し and an emoji 😀 in a title   :work:
+|                             of a task
+|   TODO      project/note.m: measure the gathering cost first            :tmax:
+|   NEXT      a-note-whose-n: Write the renderer spike                    :tmax:
+|   NEXT      daily.md:       call the bank
+|   NEXT      project/note.m: Write the renderer spike                    :tmax:
+|   DOING     daily.md:       a tab in a title
+|   COMPLETED a-note-whose-n: file the issue
+|   COMPLETED daily.md:       write the agenda RFC
+|   COMPLETED project/note.m: file the issue
+|   CANCELLED daily.md:       learn C# and look at issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 3:2-6:help-key
+face 3:12-21:help-note
+face 4:2-6:help-key
+face 4:12-21:help-note
+face 7:2-6:help-key
+face 7:12-21:help-note
+face 9:2-6:help-key
+face 9:12-27:help-note
+face 10:2-6:help-link
+face 10:12-27:help-note
+face 11:2-6:help-link
+face 11:12-21:help-note
+face 12:2-6:help-link
+face 12:12-27:help-note
+face 13:2-7:help-mode-name
+face 13:12-21:help-note
+face 14:2-11:help-note
+face 14:12-27:help-note
+face 15:2-11:help-note
+face 15:12-21:help-note
+face 16:2-11:help-note
+face 16:12-27:help-note
+face 17:2-11:error
+face 17:12-21:help-note
+# q
+== q
+-- after Tab, back in the window of the list
+buffer *Datatable*
+cursor 98:0
+mode datatable
+window 2:0
+status Opened <folder>/daily.md
+| Datatable: <folder> (13 tasks)
+| 
+|   TODO      a-note-whose-n: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   TODO      daily.md:       fi :tmax:
+|                             x
+|                             th
+|                             e
+|                             pa
+|                             rs
+|                             er
+|                             cr
+|                             as
+|                             h
+|                             on
+|                             la
+|                             mb
+|                             da
+|                             s
+|   TODO      daily.md:       :urgent:
+|                             write the
+|                             failing
+|                             row
+|                             first,
+|                             then the
+|                             row that
+|                             reads the
+|                             face of
+|                             the band
+|                             of the
+|                             file,
+|                             then the
+|                             rest
+|   TODO      daily.md:       日 :work:
+|                             本
+|                             語
+|                             の
+|                             見
+|                             出
+|                             し
+|                             an
+|                             d
+|                             an
+|                             em
+|                             oj
+|                             i
+|                             😀
+|                             in
+|                             a
+|                             ti
+|                             tl
+|                             e
+|                             of
+|                             a
+|                             ta
+|                             sk
+|   TODO      project/note.m: me :tmax:
+|                             as
+|                             ur
+|                             e
+|                             th
+|                             e
+|                             ga
+|                             th
+|                             er
+|                             in
+|                             g
+|                             co
+|                             st
+|                             fi
+|                             rs
+|                             t
+|   NEXT      a-note-whose-n: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+|   NEXT      daily.md:       call the
+|                             bank
+|   NEXT      project/note.m: Wr :tmax:
+|                             it
+|                             e
+|                             th
+|                             e
+|                             re
+|                             nd
+|                             er
+|                             er
+|                             sp
+|                             ik
+|                             e
+|   DOING     daily.md:       a tab in
+|                             a title
+|   COMPLETED a-note-whose-n: file the
+|                             issue
+|   COMPLETED daily.md:       write the
+|                             agenda
+|                             RFC
+|   COMPLETED project/note.m: file the
+|                             issue
+|   CANCELLED daily.md:       learn C#
+|                             and look
+|                             at
+|                             issue#12
+| 
+face 2:2-6:help-key
+face 2:12-27:help-note
+face 18:2-6:help-key
+face 18:12-21:help-note
+face 33:2-6:help-key
+face 33:12-21:help-note
+face 47:2-6:help-key
+face 47:12-21:help-note
+face 70:2-6:help-key
+face 70:12-27:help-note
+face 86:2-6:help-link
+face 86:12-27:help-note
+face 98:2-6:help-link
+face 98:12-21:help-note
+face 100:2-6:help-link
+face 100:12-27:help-note
+face 112:2-7:help-mode-name
+face 112:12-21:help-note
+face 114:2-11:help-note
+face 114:12-27:help-note
+face 116:2-11:help-note
+face 116:12-21:help-note
+face 119:2-11:help-note
+face 119:12-27:help-note
+face 121:2-11:error
+face 121:12-21:help-note
+-- q
+buffer test
+cursor 0:0
+mode fundamental
+window 2:0
+status 
+| the buffer the user is in
+| second line
+| third line
+| 
