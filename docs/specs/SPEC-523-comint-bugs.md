@@ -1,8 +1,8 @@
 # SPEC-523 — The six bugs of comint: #523, #525, #528, #623 with #651, #524, in five pieces
 
 Status: **in grading, the branch `issue-523`** (from main `fe512888b`): piece 1 (#523) is built at `089579a58`, its rows
-seen red on a disposable copy of main as they land (`RECORD-523`, "The rows seen red on main"), and round 1 is its
-first. Pieces 2 to 5 are not started.
+seen red on a disposable copy of main as they land (`RECORD-523`, "The rows seen red on main"), round 1 said 7 at 01:05 on 2026-12-28
+(`RECORD-523`, "Piece 1 — Round 1": its findings are fixed), and round 2 follows. Pieces 2 to 5 are not started.
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record
 file: `RECORD-523-comint-bugs.md` beside this file. This file changes only when the goal, a criterion, a decision, the
@@ -79,7 +79,7 @@ nothing of its input stays running. A wrong count and a wrong type are refused.
 **`comint-send` answers what it did.** `t` when the text was written to the program (or queued in a console), `nil`
 when it was not: a buffer that is not of comint, a program that has exited, an input whose end was sent. Before this
 piece it answered `nil` always. On Bun 1.4.5 a write after the end of a pipe throws nothing and writes nothing
-(measured, M-8): the manager alone knows that the input is closed, and it says it here.
+(measured, M-8): the manager alone knows that the input is closed, and it says it here. The history keeps ONE rule with it: a text that reached the program is kept as an input; a text that did not is not (a buffer that is not of comint, a program that has exited, a closed input). Before this piece the primitive kept such a text for a program that had ended, as the entry of the reference said and its example pinned (round 1, finding 1).
 
 **`comint-eof`** (`M-x`, and `C-d` in the `insert` state, bound in `comint-mode` alone):
 
@@ -107,7 +107,7 @@ Q-5 of SPEC-908 (which left `C-d` unbound because of this issue).
 | C-1 | `M-x run-node` without a file starts a REPL: the banner of Node is in the buffer with the cursor on the input line under it, the editor in the `insert` state, the program running; `1+1`, `Enter`: the answer `2` is in the buffer under the input, a new empty input line under it with the cursor at its start; the REPL keeps what was defined (`x = 5` then `x`: `5`). `run-node` with a file runs the file and the program exits, as on main (a row that guards what must not change) | `test/unit/comint-repl-523.test.ts`, the rows `C-1 …` |
 | C-2 | The primitive `comint-send-eof` takes one string and answers by its table: `"sent"` for a program whose input is open, `"closed"` the second time, `"exited"` for a program that has exited, `"console"` for a console, `nil` for a buffer that is not of comint; a wrong count and a wrong type are refused | the same file, the rows `C-2 …` |
 | C-3 | `M-x comint-eof` on an empty input line ends a REPL by itself: Python and Node exit with the code 0, `comint-process-status` says `exited:0`, the status line says that the end was sent, the command writes no byte in the buffer, and the history keeps nothing of it. (A REPL writes its last prompt as it ends: that line is the program's, and its showing is with #525.) A program that reads nothing of its input stays running | the same file, the rows `C-3 …` |
-| C-4 | After the end of the input, `Enter` sends nothing: the text stays on the input line, the transcript gains no line, the history keeps nothing, and the status line says that the input of the program is closed. `comint-send` answers `t` when the text was written and `nil` when it was not (a buffer that is not of comint, a program that has exited, a closed input); in a console it answers `t` and the command runs | the same file, the rows `C-4 …`; `test/unit/comint-prompt-908.test.ts`, its row `C-4 …` as amended on its purpose |
+| C-4 | After the end of the input, `Enter` sends nothing: the text stays on the input line, the transcript gains no line, the history keeps nothing, and the status line says that the input of the program is closed. `comint-send` answers `t` when the text was written and `nil` when it was not (a buffer that is not of comint, a program that has exited, a closed input); in a console it answers `t` and the command runs. ONE rule for the history (AMENDED after round 1, finding 1: the criterion said nothing of a program that has exited, and the primitive kept such a text): a text that reached the program is kept as an input, a text that did not is not, for a program that has exited as for a closed input | the same file, the rows `C-4 …`; `test/unit/comint-prompt-908.test.ts`, its row `C-4 …` as amended on its purpose |
 | C-5 | In a console `comint-eof` runs nothing: no command is started, the buffer and the history are as they were, and the status line says that a console has no input to end | the same file, the rows `C-5 …` |
 | C-6 | `C-d` in the `insert` state of a buffer of comint is bound to `comint-eof`, in `comint-mode` alone: on an empty input line it sends the end of the input (the REPL exits with the code 0); with text on the input line nothing is sent, the text stays, the program still runs and the status line says so. In a buffer of another mode `C-d` in the `insert` state is as on main (a row that guards what must not change), and in the `normal` state it is half a page down, as on main (a row that guards what must not change) | the same file, the rows `C-6 …` |
 | C-7 | Through the real client in a pseudo-terminal: `M-x run-node`, `1+1`, `Enter`: `2` is on the screen under the input; `C-d` on the empty input line: the status line of the screen says that the end was sent and the program is `exited:0`; `2+2`, `Enter`: nothing is sent, the text stays on the input line of the screen | `test/unit/comint-prompt-client-908.test.ts`, the row `C-7 (#523) …` |
@@ -144,6 +144,7 @@ Every member is found by a search of the code on main `fe512888b`.
 | The keys bound under `comint-mode` on main | 6: `Enter` and `C-j` in the table of the editor; `Enter`, `M-p`, `M-n`, `C-c C-c` in the keymap of the buffer | `rg -n 'key-bind .*comint\|keymap-set-key comint-keymap' src` |
 | The keys bound under `comint-mode` after piece 1 | 7: the six, and `C-d` in the `insert` state | the same |
 | The rows on main that read the answer of `comint-send` | 1: `test/unit/comint-prompt-908.test.ts:415` (it expects `nil` where the text was written) | `rg -n 'expect\(evalTlisp.*comint-send' test/unit` |
+| The places on main that keep in the history a text the program did not receive | 1: the primitive `comint-send` keeps every text but those given with `t`, written or not; the entry of the reference says it and its second block of examples pins it for a program that has ended. With piece 1: 0 (one rule, Q-11) | `rg -n 'pushHistory' src/editor/api/comint-ops.ts`; `rg -n 'kept also after' docs/tmax/tlisp.texinfo` on main |
 | The examples of the reference where `comint-send` answers | 9: 6 where the text was written or queued (`tlisp.texinfo:7769`, `:7792`, `:7793`, `:7797`, `:7799`, `:7941`) and 3 where it was not (`:7767`, the line before its buffer is made; `:7770`, a buffer that is not of comint; `:7782`, a program that has ended) | `rg -n 'comint-send .*; => nil' docs/tmax/tlisp.texinfo` |
 | The commands of the module `editor/commands/comint` exported | 12 before and after piece 1: the piece exports none | `(export …)` of `comint.tlisp` |
 | The commands of the editor, and its callables | 311 commands and 1850 callables on main; with piece 1: 311 and 1851 (the primitive `comint-send-eof`) | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts` |
@@ -197,6 +198,7 @@ user. Points 1 to 3 are those the order of the tab names; points 4 to 9 are thos
 - **Q-10 (asks)** `run-node` with a file. (a) The file runs as on main; the end of its input can be sent to it like
   to any program of comint. (b) `-i` with a file too. Recommended: (a): measured on 2026-12-27, `node -i <file>` runs the file and exits 0 (`RECORD-523`, M-13). State: open;
   built on (a).
+- **Q-11 (asks)** What the history keeps when a text did not reach the program (round 1, finding 1). (a) ONE rule: a text that reached the program is kept as an input, a text that did not is not — a buffer that is not of comint, a program that has exited, an input whose end was sent. The rule of #908 for a program that has ended changes with it, and the second block of examples of the entry of `comint-send`. (b) As on main for a program that has ended (kept), and nothing for a closed input. Recommended: (a): the rule is one, and by the keys a line that was not sent was never kept (the command refuses it before the primitive). State: open; built on (a).
 
 ## Out of this piece
 

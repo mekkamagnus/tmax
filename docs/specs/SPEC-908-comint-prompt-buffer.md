@@ -12,6 +12,8 @@ are in the record, under "The chains of the end" and "Evidence". The points unde
 and the criterion C-11 say so where they said the other rule; the rows of the rule as it stands are those of
 `SPEC-948-empty-line.md`.
 
+**Amended by #523 (2026-12-28).** The primitive `comint-send` keeps no text that did not reach the program: before, it kept one for a program that had ended (the entry of the reference said it and its example pinned it). One rule now, for a program that has ended as for a closed input (`SPEC-523-comint-bugs.md`, its Q-11). `C-d` is bound to `comint-eof` in the `insert` state since the same piece (its point Q-5 below).
+
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-908-comint-prompt-buffer.md` beside this file. This file changes only when the goal, a
 criterion, a decision, the census, a point under Open, a point under "Out of this piece" or
