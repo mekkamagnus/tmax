@@ -58,6 +58,9 @@ const TEST_FILES: Record<string, TestWay> = {
   // #811 piece 3: the hook script of the agents starts the real entry `bin/tmaxclient`, with its private HOME,
   // TMPDIR and socket typed in the environment of its own spawn.
   "test/unit/agent-hooks-811d.test.ts": "settings",
+  // #888: the extension of pi starts the real entry `bin/tmaxclient`, with its private HOME, TMPDIR and socket
+  // typed in the environment of its own spawn.
+  "test/unit/pi-reports-888.test.ts": "settings",
 };
 /** An entry of a door as a string of a test (an argument of a spawn), not as a word of a sentence. */
 const ENTRY_IN_A_STRING = /['"`][^'"`]*(?:bin\/tmax|bin\/tmaxclient|src\/main\.ts|dist\/tmax)(?![\w-])['"`]|join\([^)]*, *['"](tmax|tmaxclient)['"]\)/;
@@ -251,8 +254,9 @@ describe("#502: the scripts of the repository that call a door", () => {
     expect(said).toBeDefined();
     // Six scripts (WAY_OF), thirteen tests outside the pieces with the three settings (the live file of #504 since 2026-12-19, the live file of #496, the files of #640 and #641, the file of #681 since 2026-12-20), one with the flag, one spawn in the harness (tmax-use/src/client.ts).
     expect(Number(said)).toBe(Object.keys(WAY_OF).length + Object.values(TEST_FILES).filter((way) => way === "settings" || way === "flag").length + 1);
-    // #681 adds its file: the 20. Piece 3 of #811 adds its file (the three settings): the 21.
-    expect(Number(said)).toBe(21);
+    // #681 adds its file: the 20. Piece 3 of #811 adds its file (the three settings): the 21. #888 adds its file
+    // (the three settings): the 22.
+    expect(Number(said)).toBe(22);
     expect(Object.keys(WAY_OF).length).toBe(6);
     // The SENTENCE of the spec that counts the test files outside the pieces is read against the table of this file,
     // by its four ways: it said twelve and nine while the table held eighteen and thirteen (round 1 of #811 piece 3).
