@@ -1,6 +1,6 @@
 # SPEC-870 — `keep-lines`, `flush-lines` and `how-many`: the three commands around occur (#870)
 
-Status: before round 1 (2026-12-28 at 00:50): the spec, the rows (55), the fix, the manual and its build, and the readers that count are committed — seven commits from main `ab7f61a35` to the head `4077975cb`, pushed under the name of the branch. The runs of the end (the walk, the suite once, the sweep once, the compare by name) are NOT made yet: the lock of the machine is held by another tab.
+Status: before round 1 (2026-12-28 at 02:50): the spec, the rows (55), the fix, the manual and its build, the readers that count and the runs of the end are committed and pushed under the name of the branch (main `ab7f61a35` has not moved). The chain of the end `c1` ran under the lock at `e3b9355a9` on 2026-12-28 (01:05 to 02:16): the walk of the mutants 25 of 25 killed, the full unit suite once, the sweep once, the three typechecks, the compare by name with the baseline `f87d1ea52` and the runs alone on both trees. No file of code changed after it. The lines are under Evidence in the record.
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-870-keep-lines.md` beside this file. This file changes only when the goal, a
