@@ -1189,14 +1189,9 @@
                                                 (markdown-datatable-help-text (markdown-datatable-keys) (list)))))
 
 (defun markdown-datatable-help-text (keys lines)
-  "The text of the page of the keys: one line by one of KEYS (its key, what it does), then a line for every other key and a line for the ellipsis, whose command is reached outside the view (the space bar, which opens the prompts, is a key of the view)."
-  (if (null keys)
-    (string-join "\n" (reverse (append (list "Every other key answers that it is no key of the datatable."
-                                              "The ellipsis is toggled by the command markdown-datatable-ellipsis-toggle, run outside the view (q first).")
-                                        lines)))
-    (let ((key (car keys)))
-      (markdown-datatable-help-text (cdr keys)
-                                    (cons (concat (editor/commands/rows/rows-pad (nth 0 key) 13) (nth 1 key)) lines)))))
+  "The text of the page of the keys: one line by one of KEYS (its key, what it does), then a line for the ellipsis, whose command is reached outside the view (the space bar, which opens the prompts, is a key of the view), and a line for every other key. The text of a page of keys is the engine's (rows-help-text), since occur is a face on it too: nothing of it is made here but the two last lines."
+  (editor/commands/rows/rows-help-text keys (list "The ellipsis is toggled by the command markdown-datatable-ellipsis-toggle, run outside the view (q first)."
+                                                  "Every other key answers that it is no key of the datatable.")))
 
 (defun markdown-datatable-keys ()
   "The keys of the view, as ((the key, what it does, the command) …): the table the keymap is built from, the help shows and the tests read. The key of the clear is one backslash: the two characters it is written with here are read as one (the rule of the closing marks, above)."
