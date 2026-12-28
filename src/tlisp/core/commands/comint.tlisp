@@ -42,10 +42,10 @@
         ;; The name of the buffer is built before the program starts: a failure
         ;; after the start would leave a program running that nobody shows.
         (let ((buf (comint-buffer-name-for label path)))
-          ;; the buffer is the file's from now on, whatever ran in it before
-          (keymap-mutable-set! comint-paths buf path)
           (comint-run program (list path) buf)
           (buffer-switch buf)
+          ;; the buffer is the file's from now on, whatever ran in it before: its identity is kept with its path
+          (keymap-mutable-set! comint-paths buf (list path (buffer-id)))
           (comint-at-input)
           (message (concat label ": " buf)))))
     (let ((buf (comint-run program repl-args repl-buffer)))
@@ -53,23 +53,30 @@
       (comint-at-input)
       (message (concat label ": " buf)))))
 
-;; THE NAME OF THE BUFFER OF A FILE (#528). The path of the file a buffer ran at its last run, by the name of
-;; the buffer. It is read only for a name a buffer has.
+;; THE NAME OF THE BUFFER OF A FILE (#528). What a buffer ran at its last run, by the name of the buffer: its path
+;; and the identity of the buffer that ran it (#375). It is read only for a name a buffer has.
 (defvar comint-paths (hashmap))
+
+;; Whether the buffer NAME is the buffer that ran the file PATH at its last run: its record says so, and the buffer
+;; the record was written for is alive under that name. A buffer killed, and one made anew under the name (by hand,
+;; by another door than a run), is another buffer: it is not the file's.
+(defun comint-buffer-of-file-p (name path)
+  (let ((ran (hashmap-get comint-paths name)) (alive nil))
+    (if ran (setq alive (buffer-id-name (nth 1 ran))) nil)
+    (if (and alive (string= (car ran) path) (string= alive name)) t nil)))
 
 ;; The name of the buffer for a run of the file PATH by LABEL: `*LABEL:NAME*`, or `*LABEL:NAME*<N>` for the
 ;; first N from 2 whose name no buffer has. A buffer belongs to its file: a buffer that ran PATH at its last
 ;; run is taken again (its program is ended and the buffer is made new, as comint-run does); a buffer that
-;; ran another file keeps its name, its text and its program.
+;; ran another file, or that names no run of this file that is alive, keeps its name, its text and its program.
 (defun comint-buffer-name-for (label path)
   (let ((base (concat "*" label ":" (last (string-split path "/")) "*")) (n 1) (answer nil))
     (while (null answer)
       (let ((tried (if (= n 1) base (concat base "<" (number-to-string n) ">"))))
         (if (member tried (buffer-list))
-            (let ((ran (hashmap-get comint-paths tried)))
-              (if (and ran (string= ran path))
-                  (setq answer tried)
-                  (setq n (+ n 1))))
+            (if (comint-buffer-of-file-p tried path)
+                (setq answer tried)
+                (setq n (+ n 1)))
             (setq answer tried))))
     answer))
 

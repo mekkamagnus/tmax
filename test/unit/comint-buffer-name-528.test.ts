@@ -339,6 +339,63 @@ describe("Two files with one name in two folders get two buffers", () => {
     expect(linesOf(second)).toEqual([b.line, ""]);
   });
 
+  /** A buffer NAME that names no run, made by hand and holding one line (the text is put there by the primitive, not by keys). */
+  const handMade = (name: string, line: string): void => {
+    evalTlisp(`(let ((cb (buffer-name))) (buffer-create "${q(name)}") (buffer-switch-silent "${q(name)}") (buffer-insert-at-position 0 0 ${JSON.stringify(line)}) (buffer-switch-silent cb) t)`);
+  };
+
+  // Round 1, finding 2: the record of a buffer that was killed stays in the table; a buffer made anew under the name is
+  // another buffer, and the run of the file must not take it for the file's.
+  test.skipIf(!NODE)("C-24: a buffer made by hand under the name of a buffer that was killed is not the file's: a/short.js run, its buffer killed, a buffer of that name made by hand with a line in it; a/short.js run again opens *node:short.js*<2>, and the first keeps its line", { timeout: 60_000 }, async () => {
+    const a = shortFile("a");
+    const first = "*node:short.js*";
+    const second = "*node:short.js*<2>";
+    expect(runNode(a.path)).toBe("node: " + first);
+    await until(first, (ls) => ls.includes(a.line), "the line of the first run");
+    await untilExited(first);
+    evalTlisp(`(buffer-kill "${first}")`);
+    handMade(first, "a line written by a person");
+    expect(linesOf(first)).toEqual(["a line written by a person"]);
+    expect(runNode(a.path)).toBe("node: " + second);
+    await until(second, (ls) => ls.includes(a.line), "the line of the second run");
+    await untilExited(second);
+    expect(linesOf(first)).toEqual(["a line written by a person"]);
+    expect(linesOf(second)).toEqual([a.line, ""]);
+    expect(evalTlisp("(buffer-name)")).toBe(second);
+  });
+
+  test.skipIf(!NODE)("C-24: a buffer of the name that names no run keeps its text: a buffer of *node:short.js* made by hand with a line in it, before any run; a/short.js run opens *node:short.js*<2>, and the first keeps its line (a row that guards what must not change)", { timeout: 60_000 }, async () => {
+    const a = shortFile("a");
+    const first = "*node:short.js*";
+    const second = "*node:short.js*<2>";
+    handMade(first, "a line written by a person");
+    expect(runNode(a.path)).toBe("node: " + second);
+    await until(second, (ls) => ls.includes(a.line), "the line of the run");
+    await untilExited(second);
+    expect(linesOf(first)).toEqual(["a line written by a person"]);
+    expect(comintList()).toEqual([second]);
+    expect(evalTlisp(`(member "${first}" (buffer-list))`)).not.toBeNull();
+  });
+
+  test.skipIf(!NODE)("C-24: the buffer of a file that was renamed is not the buffer of its old name: a/short.js run, its buffer renamed *mine-528*, a buffer of the old name made by hand with a line in it; a/short.js run again opens *node:short.js*<2>, the renamed buffer keeps its line and so does the one made by hand", { timeout: 60_000 }, async () => {
+    const a = shortFile("a");
+    const first = "*node:short.js*";
+    const second = "*node:short.js*<2>";
+    expect(runNode(a.path)).toBe("node: " + first);
+    await until(first, (ls) => ls.includes(a.line), "the line of the first run");
+    await untilExited(first);
+    // buffer-rename names the buffer that is current: it is the buffer of the run, which the command showed
+    expect(evalTlisp("(buffer-name)")).toBe(first);
+    expect(evalTlisp('(buffer-rename "*mine-528*")')).not.toBeNull();
+    expect(linesOf("*mine-528*")).toEqual([a.line, ""]);
+    handMade(first, "a line written by a person");
+    expect(runNode(a.path)).toBe("node: " + second);
+    await until(second, (ls) => ls.includes(a.line), "the line of the second run");
+    await untilExited(second);
+    expect(linesOf("*mine-528*")).toEqual([a.line, ""]);
+    expect(linesOf(first)).toEqual(["a line written by a person"]);
+  });
+
   test.skipIf(!PYTHON)("C-24: without a file the two commands open *node-repl* and *python-repl*, as before the piece, beside the buffers of files (a row that guards what must not change)", { timeout: 60_000 }, async () => {
     const a = echoFile("a");
     const y = echoFile("b", "y.js");
