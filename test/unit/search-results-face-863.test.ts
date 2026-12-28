@@ -127,6 +127,10 @@ const bodyOf = (file: string, name: string): string => {
   if (at < 0) throw new Error(`${file} holds no defun ${name}`);
   return source.slice(at, source.indexOf("\n\n", at));
 };
+/** The CODE of the function NAME of the module FILE: its body without the line of its docstring (a docstring is one line in this dialect), so that a name it mentions in words is not counted as a call. */
+const codeOf = (file: string, name: string): string => bodyOf(file, name).split("\n").filter((line) => !/^\s*"/.test(line)).join("\n");
+/** How many times NAME stands in TEXT. */
+const times = (text: string, name: string): number => text.split(name).length - 1;
 
 let fixture: EditorFixture | undefined;
 let clean: (() => void) | undefined;
@@ -237,6 +241,54 @@ describe("SPEC-863 piece 3: the search results of the project are a face on the 
     expect([str(ed, "(editor-mode)"), str(ed, "(buffer-current)"), prompt(ed)]).toEqual(["normal", from, null]);
   });
 
+  test("C-26 with no root found, the status line says so and no list is made: a file outside every project, SPC p s, a pattern and Enter (a pin of the door, as main has it)", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "rows863-p3-noroot-"));
+    clean = () => removeOwn(folder);
+    writeFileSync(join(folder, "loose.txt"), "NEEDLE outside every project" + NL);
+    fixture = await createEditorFixture({ initialContent: "scratch" + NL });
+    const ed = fixture.editor;
+    executeTlisp(ed, `(find-file-open ${JSON.stringify(join(folder, "loose.txt"))})`);
+    const before = str(ed, "(buffer-current)");
+    expect(ev(ed, `(project-detect-root ${JSON.stringify(join(folder, "loose.txt"))})`)).toBe(null); // the witness: the file stands outside every project, so the door finds no root
+    await door(ed);
+    await answer(ed, NEEDLE);
+    expect([str(ed, "(editor-status)"), str(ed, "(buffer-current)"), ev(ed, "(buffer-list)")]).toEqual(["No project root — cannot search", before, expect.not.arrayContaining([LIST])]);
+  });
+
+  test("search-results called with no list open opens the question of the project search, as the door does: its text, its history; nothing is searched and no list is made until Enter hands the pattern over", async () => {
+    const journal = makeJournal();
+    clean = journal.clean;
+    fixture = await createEditorFixture({ initialContent: "scratch" + NL });
+    const ed = fixture.editor;
+    const before = str(ed, "(buffer-current)");
+    executeTlisp(ed, `(${P}/project-root-set ${JSON.stringify(journal.root)})`);
+    executeTlisp(ed, `(${S}/search-results)`);
+    expect([str(ed, "(editor-mode)"), prompt(ed), ev(ed, "(buffer-list)"), str(ed, "(buffer-current)")]).toEqual(["mx", { prompt: "Search: ", input: "" }, expect.not.arrayContaining([LIST]), before]);
+    await answer(ed, NEEDLE);
+    expect([str(ed, "(buffer-current)"), num(ed, `(length (${R}/rows-rows "${LIST}"))`), str(ed, "(editor-status)")]).toEqual([LIST, 5, "Found 5 matches"]);
+  });
+
+  test("search-results called with the list open runs the search again with the pattern of the list, as g does: the cursor stays on its row and the first line is the same", async () => {
+    const { ed } = await listed();
+    await ed.handleKey("j");
+    const first = linesOf(ed)[0];
+    executeTlisp(ed, `(${S}/search-results)`);
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), str(ed, "(editor-status)"), linesOf(ed)[0]]).toEqual([LIST, 2, "Found 5 matches", first]);
+  });
+
+  test("a buffer that only took the name of a list killed by another way than q is not the list: g says so and searches nothing there, and search-results asks for a pattern instead of searching into that buffer", async () => {
+    const { ed } = await listed();
+    executeTlisp(ed, `(progn (buffer-kill ${JSON.stringify(LIST)}) (buffer-create ${JSON.stringify(LIST)}) (buffer-switch ${JSON.stringify(LIST)}) (buffer-set-read-only nil) (buffer-insert "a buffer that took the name of the list") t)`);
+    const before = linesOf(ed).join(NL);
+    expect(linesOf(ed).join(NL)).toBe(before); // the witness: the buffer holds the line typed, not a list
+    executeTlisp(ed, `(${S}/search-results-refresh)`);
+    expect([linesOf(ed).join(NL), str(ed, "(editor-status)")]).toEqual([before, "Not in the search results list"]);
+    executeTlisp(ed, `(${S}/search-results)`);
+    expect([str(ed, "(editor-mode)"), prompt(ed), linesOf(ed).join(NL)]).toEqual(["mx", { prompt: "Search: ", input: "" }, before]);
+    await ed.handleKey("Escape");
+    expect([prompt(ed), linesOf(ed).join(NL)]).toEqual([null, before]);
+  });
+
   // ── C-27: the finder makes records, and the engine takes them ─────────────────────────────────────────────
 
   test("C-27 the finder makes ONE record by match: the path of the file as the system names it, the line from 0, no col, the text as the search answers it; in the order of the search", async () => {
@@ -282,6 +334,11 @@ describe("SPEC-863 piece 3: the search results of the project are a face on the 
     expect(source).toContain(`${R}/rows-help-text`); // the page of the help is the engine's
   });
 
+  test("C-27 the finder asks the system's name of a file ONCE by file: the search answers the matches of one file together, so the path of the match before tells whether the name was asked", () => {
+    const code = codeOf("search-results.tlisp", "search-results-records");
+    expect([times(code, "file-canonical-path"), code.includes("(string= path asked)")]).toEqual([1, true]);
+  });
+
   // ── C-28: the line format ─────────────────────────────────────────────────────────────────────────────────
 
   test("C-28 each row is the line format: the path relative to the root in 15 cells with its colon, the number right-aligned in 6 with its colon, the text on column 25; the first line names the count, the pattern and the root", async () => {
@@ -297,6 +354,12 @@ describe("SPEC-863 piece 3: the search results of the project are a face on the 
     const line = linesOf(ed).find((line) => line.includes("indented NEEDLE"));
     expect(line).toBe(rowOf(M_LONG, 0, "indented NEEDLE")); // m-long/a-name- stands in the band: the path relative to the root, cut by the engine's band
     expect(ev(ed, `(${R}/rows-file-band "journal/2026/12/a-very-long-file-name.md")`)).toEqual(["file", "journal/2026/1:", 15]);
+  });
+
+  test("C-28 the band of a record is made ONCE by record at a drawing, and the name of the root once by the drawing: in the code of search-results-pieces the name search-results-relative stands once and the name of the system's path once, and in the code of search-results-relative that name stands once", () => {
+    const pieces = codeOf("search-results.tlisp", "search-results-pieces");
+    const relative = codeOf("search-results.tlisp", "search-results-relative");
+    expect([times(pieces, "search-results-relative"), times(pieces, "file-canonical-path"), times(relative, "file-canonical-path")]).toEqual([1, 1, 1]);
   });
 
   test("C-28 a text longer than its room wraps under its column and is ONE row to the keys: Enter on a line of its wrap goes to its record", async () => {
@@ -347,6 +410,20 @@ describe("SPEC-863 piece 3: the search results of the project are a face on the 
     }
   });
 
+  test("C-29 Enter on the row of a file that a BUFFER holds with changes not saved shows that buffer, with its change in it and the cursor on its line; the file on the disk is not touched", async () => {
+    const { ed, root } = await listed();
+    const target = canon(ed, join(root, A_FIRST));
+    executeTlisp(ed, `(find-file-open ${JSON.stringify(target)})`);
+    executeTlisp(ed, '(progn (cursor-move 3 0) (buffer-insert "typed NEEDLE, not saved") t)');
+    const rank = recordsOf(ed).findIndex((record) => record["text"] === "alpha NEEDLE one");
+    executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(LIST)})`);
+    executeTlisp(ed, `(cursor-move ${rank + 1} 0)`);
+    expect(((recordOf(ed) as Record<string, unknown>)["target"])).toBe(target); // the witness: the cursor is on a row of that file
+    await ed.handleKey("Enter");
+    expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), str(ed, "(buffer-text)").includes("typed NEEDLE, not saved"), readFileSync(target, "utf8").includes("typed NEEDLE, not saved")])
+      .toEqual([target, 0, true, false]);
+  });
+
   test("C-29 on the first line of the list, which is no row, Enter, Tab and the space bar say so and open nothing", async () => {
     const { ed } = await listed();
     executeTlisp(ed, "(cursor-move 0 0)");
@@ -367,13 +444,17 @@ describe("SPEC-863 piece 3: the search results of the project are a face on the 
     const ed = fixture.editor;
     executeTlisp(ed, `(${P}/project-root-set ${JSON.stringify(journal.root)})`);
     executeTlisp(ed, `(${P}/project-search-cmd ${JSON.stringify(NEEDLE)})`);
+    // a line that begins to match is written to a file of the journal on the disk BEFORE Tab: the list is drawn again
+    // for its narrower window from the records the face keeps — no search is made for a drawing, or the rows would be two
+    writeFileSync(join(journal.root, Z_SECOND), `a line that begins to ${NEEDLE}${NL}`);
     const rowsBefore = num(ed, `(length (${R}/rows-rows "${LIST}"))`);
+    const firstBefore = str(ed, "(buffer-line 0)");
     const linesBefore = num(ed, "(buffer-line-count)");
     const widthBefore = num(ed, "(window-text-width)");
     await ed.handleKey("Tab");
     expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), num(ed, "(window-count)")]).toEqual([canon(ed, join(journal.root, A_FIRST)), 0, 2]); // the witness: two windows, the file is current
     executeTlisp(ed, "(window-prev)");
-    expect([str(ed, "(buffer-current)"), num(ed, `(length (${R}/rows-rows "${LIST}"))`)]).toEqual([LIST, rowsBefore]);
+    expect([str(ed, "(buffer-current)"), num(ed, `(length (${R}/rows-rows "${LIST}"))`), str(ed, "(buffer-line 0)")]).toEqual([LIST, rowsBefore, firstBefore]);
     expect(num(ed, "(window-text-width)")).toBeLessThan(widthBefore); // the witness: the window of the list is narrower
     expect(num(ed, "(buffer-line-count)")).toBeGreaterThan(linesBefore); // its rows were drawn again for it
   });
@@ -510,14 +591,34 @@ describe("SPEC-863 piece 3: the search results of the project are a face on the 
     expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), num(ed, "(cursor-column)")]).toEqual([from, 0, 5]);
   });
 
-  test("C-32 with no pattern kept, g says so and nothing is searched; g outside the list says so", async () => {
+  test("C-32 g searches the root the list keeps, not the root of the project as it stands now: the root was moved after the list was made, and g keeps the rows of the first root", async () => {
+    const { ed, root } = await listed();
+    const first = linesOf(ed);
+    const other = makeJournal();
+    clean = () => { removeOwn(root); other.clean(); };
+    expect(str(ed, `(${P}/project-root-set ${JSON.stringify(other.root)})`)).toContain(other.root); // the witness: the root of the project is the other one now
+    await ed.handleKey("g");
+    expect(linesOf(ed)).toEqual(first); // the first line names the root the list keeps, and the rows are those of its files
+    expect(recordsOf(ed).map((record) => String(record["target"]).startsWith(realpathSync(root)))).toEqual([true, true, true, true, true]);
+  });
+
+  test("C-32 with no pattern kept — a list made by search-results-run with no pattern, as a config can make it — g says so and nothing is searched", async () => {
+    const { ed, root } = await listed();
+    // the one way the list is open with no pattern: the exported run is given none (the door never does: q closes the list and drops its pattern together)
+    executeTlisp(ed, `(${S}/search-results-run (${P}/project-search-at ${JSON.stringify(root)} ${JSON.stringify(NEEDLE)}) nil ${JSON.stringify(root)} nil)`);
+    expect([str(ed, "(buffer-current)"), num(ed, `(length (${R}/rows-rows "${LIST}"))`), str(ed, "(buffer-line 0)")]).toEqual([LIST, 5, `5 matches for "" in ${root}:`]); // the witness: the list is open and keeps no pattern
+    await ed.handleKey("g");
+    expect([str(ed, "(buffer-current)"), num(ed, `(length (${R}/rows-rows "${LIST}"))`), str(ed, "(editor-status)")]).toEqual([LIST, 5, "search-results: no pattern to search again"]);
+  });
+
+  test("C-32 g outside the list says so and nothing is searched: in the buffer the user came from, and in a buffer that only took the name of the list closed by q", async () => {
     const { ed, from } = await listed();
     await ed.handleKey("q");
     expect(ev(ed, "(buffer-list)")).not.toContain(LIST); // the witness: the list was closed, and its pattern dropped
-    executeTlisp(ed, `(progn (buffer-create ${JSON.stringify(LIST)}) (buffer-switch ${JSON.stringify(LIST)}) t)`);
+    executeTlisp(ed, `(progn (buffer-create ${JSON.stringify(LIST)}) (buffer-switch ${JSON.stringify(LIST)}) (buffer-set-read-only nil) (buffer-insert "a buffer under the name of the list") t)`);
     const before = linesOf(ed).join(NL);
     executeTlisp(ed, `(${S}/search-results-refresh)`);
-    expect([linesOf(ed).join(NL), str(ed, "(editor-status)"), str(ed, "(buffer-current)")]).toEqual([before, "search-results: no pattern to search again", LIST]);
+    expect([linesOf(ed).join(NL), str(ed, "(editor-status)"), str(ed, "(buffer-current)")]).toEqual([before, "Not in the search results list", LIST]);
     executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(from)})`);
     executeTlisp(ed, `(${S}/search-results-refresh)`);
     expect([str(ed, "(buffer-current)"), str(ed, "(editor-status)")]).toEqual([from, "Not in the search results list"]);
@@ -529,9 +630,12 @@ describe("SPEC-863 piece 3: the search results of the project are a face on the 
     const { ed, root } = await listed();
     const record = recordsOf(ed)[0]!;
     const line0 = rowOfRecord(root, record);
+    // a line that begins to match is written to a file of the journal on the disk AFTER the list was made: x draws the
+    // list again from the records the face keeps — no search is made for a mark, or the list would hold six rows
+    writeFileSync(join(root, Z_SECOND), `${Z_TEXT.join(NL)}${NL}late ${NEEDLE}${NL}`);
     await ed.handleKey("x");
-    expect([str(ed, "(buffer-line 1)"), ev(ed, `(${R}/rows-marks "${LIST}")`), num(ed, "(cursor-line)"), str(ed, "(editor-status)")])
-      .toEqual([`* ${line0.slice(2)}`, [[record["target"], record["line"]]], 1, "Marked: 1 row"]);
+    expect([str(ed, "(buffer-line 0)"), num(ed, `(length (${R}/rows-rows "${LIST}"))`), str(ed, "(buffer-line 1)"), ev(ed, `(${R}/rows-marks "${LIST}")`), num(ed, "(cursor-line)"), str(ed, "(editor-status)")])
+      .toEqual([`5 matches for "${NEEDLE}" in ${root}:`, 5, `* ${line0.slice(2)}`, [[record["target"], record["line"]]], 1, "Marked: 1 row"]);
     await ed.handleKey("X");
     expect([str(ed, "(buffer-line 1)"), ev(ed, `(${R}/rows-marks "${LIST}")`)]).toEqual([line0, []]);
   });

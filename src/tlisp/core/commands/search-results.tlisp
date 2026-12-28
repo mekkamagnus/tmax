@@ -49,7 +49,7 @@
   "What the face tells the engine of the rows (the module editor/commands/rows) of its list: the major mode of its buffer, the word its messages name a row by, the function that draws the list again from the records the face keeps (search-results-redraw: the same for a narrower window after a split, since no search is made for a drawing), the function that attaches the keymap of the list (search-results-ensure-keymap) and the function by which the face drops what it keeps before the buffer of the list is gone (search-results-forget).")
 
 (defvar search-results-pattern nil
-  "The pattern of the list: the one the project search last searched for. Read by g (search-results-refresh) to search again; nil when no list was made, and since a list was closed.")
+  "The pattern of the list: the one the project search last searched for. Read by g (search-results-refresh) while the list is the buffer current, to search again; nil when no list was made, and since a list was closed by q.")
 
 (defvar search-results-root nil
   "The root of the project the last search ran in, as the command searched it (the detection of the project answers it). Read by g (search-results-refresh) to search the same project again; nil when no list was made, and since a list was closed.")
@@ -61,20 +61,29 @@
 
 (defun search-results-records (matches)
   "The records of the matches the primitive `project-search` answered ((the path, the line from 1, the text) ...): ONE by match — `target`, the path of the file AS THE SYSTEM NAMES IT (file-canonical-path: a buffer is asked by the file it DENOTES, never by the spelling of its path), `line` from 0, no `col` (the search gives none), `text`, the line as the search answers it —, in the order of the search."
-  (let ((out (list)))
+  (let ((out (list))
+        ;; the path of the match before (no path before the first: the empty string, which no path equals), and the
+        ;; system's name that was asked for it
+        (asked "")
+        (named nil))
     (while (not (null matches))
-      (setq out (cons (hashmap "target" (file-canonical-path (car (car matches)))
-                               "line" (- (car (cdr (car matches))) 1)
-                               "text" (car (cdr (cdr (car matches)))))
-                      out))
+      (let ((path (car (car matches))))
+        ;; the system's name of a file is asked once by FILE: the search answers the matches of one file together
+        (if (string= path asked)
+          nil
+          (progn (setq asked path)
+                 (setq named (file-canonical-path path))))
+        (setq out (cons (hashmap "target" named
+                                 "line" (- (car (cdr (car matches))) 1)
+                                 "text" (car (cdr (cdr (car matches)))))
+                        out)))
       (setq matches (cdr matches)))
     (reverse out)))
 
-(defun search-results-relative (root path)
-  "The path of a record for the band of its file: the path relative to the root of the project, both as the system names them (the walk answers one spelling of each, the system another). The path always stands under the root: the search answers a match in a file its own walk met under the root it was given, and that walk enters no link and counts a link as no file — so what the path holds after the root and its slash is the relative path."
-  (let ((prefix (concat (file-canonical-path root) "/")))
-    (let ((under (file-canonical-path path)))
-      (substring under (length prefix) (length under)))))
+(defun search-results-relative (prefix path)
+  "The path of a record for the band of its file: what the path holds after the PREFIX of the root of the project — the root as the system names it, with its slash, made once by a drawing (search-results-pieces) —, the path too as the system names it. The path always stands under the root: the search answers a match in a file its own walk met under the root it was given, and that walk enters no link and counts a link as no file — so what the path holds after the root and its slash is the relative path."
+  (let ((under (file-canonical-path path)))
+    (substring under (length prefix) (length under))))
 
 ;; --- making the list ----------------------------------------------------------
 
@@ -98,19 +107,21 @@
 
 (defun search-results-pieces (records root pattern width)
   "The pieces of the list as the engine of the rows draws them (rows-draw): its first line — the count of the rows, the pattern and the root of the search, in the face of a heading of the help —, then one piece by record of RECORDS (the lines of its row for a text of WIDTH cells, the record, the ranges with a face of its first line). The bands of a row are the band of the path of its file relative to the root of the project (search-results-relative) and the band of the number of its line; a row has no state. A record marked in the list shows a star."
-  (let ((header (format "%d matches for \"%s\" in %s:" (length records) pattern root)))
+  (let ((header (format "%d matches for \"%s\" in %s:" (length records) pattern root))
+        ;; the root as the system names it, with its slash: asked once for every record of the drawing
+        (prefix (concat (file-canonical-path root) "/")))
     (append (list (list (list header) nil (list (list 0 (length header) "help-heading"))))
             (mapcar (lambda (record)
-                      (list (editor/commands/rows/rows-row-lines (list (editor/commands/rows/rows-file-band (search-results-relative root (hashmap-get record "target")))
-                                                                       (editor/commands/rows/rows-line-band record))
-                                                                 (hashmap-get record "text")
-                                                                 (list)
-                                                                 width
-                                                                 (editor/commands/rows/rows-marked-p "*Search Results*" record))
-                            record
-                            (editor/commands/rows/rows-row-faces (list (editor/commands/rows/rows-file-band (search-results-relative root (hashmap-get record "target")))
-                                                                       (editor/commands/rows/rows-line-band record))
-                                                                 nil)))
+                      ;; the bands of the row are made once: its lines and its faces read the same cells
+                      (let ((cells (list (editor/commands/rows/rows-file-band (search-results-relative prefix (hashmap-get record "target")))
+                                         (editor/commands/rows/rows-line-band record))))
+                        (list (editor/commands/rows/rows-row-lines cells
+                                                                   (hashmap-get record "text")
+                                                                   (list)
+                                                                   width
+                                                                   (editor/commands/rows/rows-marked-p "*Search Results*" record))
+                              record
+                              (editor/commands/rows/rows-row-faces cells nil))))
                     records))))
 
 (defun search-results-draw (keep)
@@ -122,13 +133,18 @@
 ;; --- the commands -------------------------------------------------------------
 
 (defun search-results ()
-  "Search the files of the project for PATTERN and list the matches in `*Search Results*`, one row by match in the line format: the path of the file relative to the root of the project in its band, the number of its line right-aligned in its band, the text on one column. The first line names the count, the pattern and the root. Press Enter on a match to go to its line in its file, at its first character that is no blank. Its keys are those of a list of rows (q closes the list, g runs the search again, x marks a row). The command `project-search-cmd` is the door of the search; `search-results` is kept for the configs, which call it by name. With no pattern kept, the project root is asked for first, as the door does."
+  "Search the files of the project for PATTERN and list the matches in `*Search Results*`, one row by match in the line format: the path of the file relative to the root of the project in its band, the number of its line right-aligned in its band, the text on one column. The first line names the count, the pattern and the root. Press Enter on a match to go to its line in its file, at its first character that is no blank. Its keys are those of a list of rows (q closes the list, g runs the search again, x marks a row). With the list open, the search is run again with the pattern of the list, as g does. With no list open, the question of the project search opens, as the door SPC p s opens it: the pattern is asked, and Enter hands it to the command `project-search-cmd`, which makes the list. `search-results` is kept for the configs, which call it by name."
   (interactive)
-  (editor/commands/project/project-search-cmd (or search-results-pattern "")))
+  (if (search-results-in-list-p)
+    (search-results-refresh)
+    (read-string "Search: " "" "project-search-history" "project-search-cmd")))
 
 (defun search-results-in-list-p ()
-  "Whether the buffer current is the buffer of the list of the search results: the one buffer in which its own commands act."
-  (string= (buffer-current) "*Search Results*"))
+  "Whether the buffer current is the list of the search results: it carries the name of the list AND is a list of the engine (rows-list). A buffer that only took the name of a list killed by another way than q is not the list: nothing is searched into it."
+  (if (and (string= (buffer-current) "*Search Results*")
+           (editor/commands/rows/rows-list))
+    t
+    nil))
 
 (defun search-results-refresh ()
   "Search again, with the pattern of the list, in the root of the project the list keeps (g): the list is built again from the files as they are now, and the cursor stays on its row. A row whose line is gone from its file loses its mark; a row still there keeps it. Outside the list, or with no pattern kept, a message says so and nothing is searched."

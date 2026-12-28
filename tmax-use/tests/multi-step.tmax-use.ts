@@ -61,7 +61,11 @@ test('#499: SPC p s asks for the pattern in the minibuffer; the pattern typed, t
   if (await frame.mode() !== 'normal') throw new Error(`expected the normal state after Enter, got ${JSON.stringify(await frame.mode())}`);
   if (await frame.bufferName() !== '*Search Results*') throw new Error(`expected the buffer *Search Results* after Enter, got ${JSON.stringify(await frame.bufferName())}`);
   const results = await frame.bufferText();
-  const line = `${join(root, 'keep', 'b.txt')}:1: beta has it`;
+  // SPEC-863 (piece 3): *Search Results* is a list of the row engine now. A row is the line format — two blanks, the
+  // path of the file RELATIVE TO THE ROOT of the project in its band of 15 cells with its colon, a blank, the number of
+  // its line right-aligned in its band of 6 cells with its colon, a blank, the text —, where this row once read the
+  // loose line `<root>/keep/b.txt:1: beta has it` of main
+  const line = `  ${'keep/b.txt:'.padEnd(15)} ${'1:'.padStart(6)} beta has it`;
   if (!results.includes(line)) throw new Error(`the results do not hold the line ${JSON.stringify(line)}; they hold:\n${results}`);
   if (results.includes('alpha has it')) throw new Error(`the results hold a line the pattern typed is not in; they hold:\n${results}`);
 
