@@ -3298,27 +3298,15 @@ the status line says @samp{Stagehand: not in a repository}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC s o}
-Ask for a pattern and list the lines that match it (@code{occur-prompt}).
-On this head the key ends in an error and asks for nothing: the status
-line says @samp{[TL4001] marginalia-annotate-builtin-candidates requires
-a category string, a candidate list, and a level number}, each time the
-key is pressed.
-The lines are listed in the buffer @samp{*Occur*}, each with its number
-in the file before it.  In that buffer the key @kbd{Enter} goes back to
-the buffer where the search was made, to the line of the match on the
-current line (@code{occur-jump}); on a line without its number, or
-when no source buffer was recorded, a message says so, and in any
-other buffer it does nothing.  It is a key of that buffer alone, in the
-normal state alone: in the insert state of the listing @kbd{Enter}
-makes a new line, as in any buffer; in any other buffer where neither a
-keymap nor a major mode binds the Enter key, the status line says
-@samp{Unbound key: Enter}.  The first line of the listing names the
-buffer where the search was made, the pattern and the count of the
-matches.  Asking again with another pattern or the same one replaces
-the listing in the same buffer; an empty pattern searches again for the
-last search pattern.  The cursor stands on the first match.  When no
-line matches, the status line says that the pattern was not found.
-The prompt comes with the last search pattern in it.
+Ask for a pattern and list the lines of the buffer that match it
+(@code{occur-prompt}): the prompt comes with the last pattern of the
+search in it.  Enter lists the lines in the buffer @samp{*Occur*}, one
+row by line in the line format: the buffer in its band, the number of
+the line in its band, the text of the line on one column.  That buffer
+is in the major mode @code{occur}, with keys of its own: @kbd{Enter}
+goes to the line of the row under the cursor, on the column of the
+match; @kbd{q} closes the list (@ref{Search and Replace},
+the section @emph{The Occur List}).
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC v}
@@ -4763,6 +4751,95 @@ line names the command. From T-Lisp a call returns the number of the
 lines deleted, or of the matches.
 
 @c ============================================================
+@section The Occur List
+@cindex occur
+
+@kbd{SPC s o} asks for a pattern in the minibuffer (@code{occur-prompt})
+and Enter lists in the buffer @samp{*Occur*} every line of the buffer
+that holds a match (@code{occur}): one row by line: a line that matches
+more than once is one row.  The buffer is in the
+major mode @code{occur} and carries a keymap of its own: the keys below
+are the keys of the list, and they take over the buffer.  Every other
+key of the normal state answers @code{Not a key of this list: ? shows
+its keys}, and changes nothing: the list is read-only, and no text typed
+into it reaches the buffer that was searched.  The buffer shows no
+numbers of lines.
+
+Each row is in the line format of the lists of rows
+(@pxref{The Markdown Datatable}): two cells, the name of the buffer that
+was searched in fifteen cells with its colon, the number of the line
+right-aligned in six cells with its colon, then the text of the line.
+The text of every row begins on the same column.  A text longer than the
+room of the window wraps under that column and is still one row to the
+keys.  The first line of the list names the count of the rows, the
+pattern and the buffer.  Asking again with another pattern or the same
+one replaces the listing in the same buffer; an empty pattern searches
+again for the last pattern of the search.  The cursor stands on the
+first row.  When no line matches, the status line says that the pattern
+was not found.
+
+@table @kbd
+@item @kbd{Enter}
+Go to the line of the row under the cursor, in the buffer that was
+searched, with the cursor on the column of its first match
+(@code{rows-jump}).  On the first line of the list, which is no row, the
+status line says @code{No @var{word} on this line}.
+@item @kbd{Tab}
+Show that line in the other window and go there
+(@code{rows-display-other-window}).  With one window, the window is
+split on the right; the list stays open in its window, drawn again for
+the width of that window.
+@item @kbd{SPC}
+Show that line in the other window without going there
+(@code{rows-show}): the cursor stays in the list.
+@item @kbd{j}
+Move to the row after, on its first line (@code{rows-next-row}).
+@item @kbd{k}
+Move to the row before, on its first line (@code{rows-previous-row}).
+@item @kbd{n}
+Move to the row after, on its first line (@code{rows-next-row}).
+@item @kbd{N}
+Move to the row before, on its first line (@code{rows-previous-row}).
+@item @kbd{G}
+Move to the last row (@code{rows-last-row}).
+@item @kbd{Home}
+Move to the first row (@code{rows-first-row}).
+@item @kbd{End}
+Move to the last row (@code{rows-last-row}).
+@item @kbd{C-d}
+Move half a page down (@code{rows-half-page-down}).
+@item @kbd{C-u}
+Move half a page up (@code{rows-half-page-up}).
+@item @kbd{C-f}
+Show a page further to the right, for a row wider than the window
+(@code{rows-page-right}).
+@item @kbd{C-b}
+Show a page further to the left (@code{rows-page-left}).
+@item @kbd{H}
+Show the first column of the rows (@code{rows-first-column}).
+@item @kbd{L}
+Show the last columns of the widest row (@code{rows-last-column}).
+@item @kbd{l}
+Scroll the row under the cursor to the middle of the window
+(@code{rows-recentre}).
+@item @kbd{x}
+Mark the row under the cursor (@code{rows-mark}): a star stands in the
+first cell of its row.
+@item @kbd{X}
+Clear the mark of the row under the cursor (@code{rows-unmark}).
+@item @kbd{g}
+Search again with the pattern of the list, in the buffer that was
+searched (@code{occur-refresh}); the cursor stays on its row, and a row
+gone from the buffer loses its mark.
+@item @kbd{?}
+Show every key of the list (@code{occur-help}); @kbd{q} on that page
+returns to the list.
+@item @kbd{q}
+Close the list (@code{rows-close}): the window shows the buffer that was
+current when the list opened, with the cursor where it was there, and
+the status line is empty.
+@end table
+
 @node Kill Ring
 @chapter Kill Ring
 @cindex kill ring

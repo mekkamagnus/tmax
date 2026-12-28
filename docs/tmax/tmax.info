@@ -3077,28 +3077,15 @@ the mode switching at the beginning of this section.
      A count typed before it is not used and is not cleared: it stays
      for the key that follows.
 ‘SPC s o’
-     Ask for a pattern and list the lines that match it
-     (‘occur-prompt’).  On this head the key ends in an error and asks
-     for nothing: the status line says ‘[TL4001]
-     marginalia-annotate-builtin-candidates requires a category string,
-     a candidate list, and a level number’, each time the key is
-     pressed.  The lines are listed in the buffer ‘*Occur*’, each with
-     its number in the file before it.  In that buffer the key ‘Enter’
-     goes back to the buffer where the search was made, to the line of
-     the match on the current line (‘occur-jump’); on a line without its
-     number, or when no source buffer was recorded, a message says so,
-     and in any other buffer it does nothing.  It is a key of that
-     buffer alone, in the normal state alone: in the insert state of the
-     listing ‘Enter’ makes a new line, as in any buffer; in any other
-     buffer where neither a keymap nor a major mode binds the Enter key,
-     the status line says ‘Unbound key: Enter’.  The first line of the
-     listing names the buffer where the search was made, the pattern and
-     the count of the matches.  Asking again with another pattern or the
-     same one replaces the listing in the same buffer; an empty pattern
-     searches again for the last search pattern.  The cursor stands on
-     the first match.  When no line matches, the status line says that
-     the pattern was not found.  The prompt comes with the last search
-     pattern in it.  A count typed before it is not used and is not
+     Ask for a pattern and list the lines of the buffer that match it
+     (‘occur-prompt’): the prompt comes with the last pattern of the
+     search in it.  Enter lists the lines in the buffer ‘*Occur*’, one
+     row by line in the line format: the buffer in its band, the number
+     of the line in its band, the text of the line on one column.  That
+     buffer is in the major mode ‘occur’, with keys of its own: ‘Enter’
+     goes to the line of the row under the cursor, on the column of the
+     match; ‘q’ closes the list (*note Search and Replace::, the section
+     _The Occur List_).  A count typed before it is not used and is not
      cleared: it stays for the key that follows.
 ‘SPC v’
      Turn the wrap of long lines on and off for the display
@@ -4420,6 +4407,92 @@ that delete refuse a buffer read-only with ‘Buffer is read-only’;
 expression given’, and one that does not parse with the words of the
 engine; the status line names the command.  From T-Lisp a call returns
 the number of the lines deleted, or of the matches.
+
+9.5 The Occur List
+==================
+
+‘SPC s o’ asks for a pattern in the minibuffer (‘occur-prompt’) and
+Enter lists in the buffer ‘*Occur*’ every line of the buffer that holds
+a match (‘occur’): one row by line: a line that matches more than once
+is one row.  The buffer is in the major mode ‘occur’ and carries a
+keymap of its own: the keys below are the keys of the list, and they
+take over the buffer.  Every other key of the normal state answers ‘Not
+a key of this list: ? shows its keys’, and changes nothing: the list is
+read-only, and no text typed into it reaches the buffer that was
+searched.  The buffer shows no numbers of lines.
+
+   Each row is in the line format of the lists of rows (*note The
+Markdown Datatable::): two cells, the name of the buffer that was
+searched in fifteen cells with its colon, the number of the line
+right-aligned in six cells with its colon, then the text of the line.
+The text of every row begins on the same column.  A text longer than the
+room of the window wraps under that column and is still one row to the
+keys.  The first line of the list names the count of the rows, the
+pattern and the buffer.  Asking again with another pattern or the same
+one replaces the listing in the same buffer; an empty pattern searches
+again for the last pattern of the search.  The cursor stands on the
+first row.  When no line matches, the status line says that the pattern
+was not found.
+
+‘Enter’
+     Go to the line of the row under the cursor, in the buffer that was
+     searched, with the cursor on the column of its first match
+     (‘rows-jump’).  On the first line of the list, which is no row, the
+     status line says ‘No WORD on this line’.
+‘Tab’
+     Show that line in the other window and go there
+     (‘rows-display-other-window’).  With one window, the window is
+     split on the right; the list stays open in its window, drawn again
+     for the width of that window.
+‘SPC’
+     Show that line in the other window without going there
+     (‘rows-show’): the cursor stays in the list.
+‘j’
+     Move to the row after, on its first line (‘rows-next-row’).
+‘k’
+     Move to the row before, on its first line (‘rows-previous-row’).
+‘n’
+     Move to the row after, on its first line (‘rows-next-row’).
+‘N’
+     Move to the row before, on its first line (‘rows-previous-row’).
+‘G’
+     Move to the last row (‘rows-last-row’).
+‘Home’
+     Move to the first row (‘rows-first-row’).
+‘End’
+     Move to the last row (‘rows-last-row’).
+‘C-d’
+     Move half a page down (‘rows-half-page-down’).
+‘C-u’
+     Move half a page up (‘rows-half-page-up’).
+‘C-f’
+     Show a page further to the right, for a row wider than the window
+     (‘rows-page-right’).
+‘C-b’
+     Show a page further to the left (‘rows-page-left’).
+‘H’
+     Show the first column of the rows (‘rows-first-column’).
+‘L’
+     Show the last columns of the widest row (‘rows-last-column’).
+‘l’
+     Scroll the row under the cursor to the middle of the window
+     (‘rows-recentre’).
+‘x’
+     Mark the row under the cursor (‘rows-mark’): a star stands in the
+     first cell of its row.
+‘X’
+     Clear the mark of the row under the cursor (‘rows-unmark’).
+‘g’
+     Search again with the pattern of the list, in the buffer that was
+     searched (‘occur-refresh’); the cursor stays on its row, and a row
+     gone from the buffer loses its mark.
+‘?’
+     Show every key of the list (‘occur-help’); ‘q’ on that page returns
+     to the list.
+‘q’
+     Close the list (‘rows-close’): the window shows the buffer that was
+     current when the list opened, with the cursor where it was there,
+     and the status line is empty.
 
 
 File: tmax.info,  Node: Kill Ring,  Next: Buffer Management,  Prev: Search and Replace,  Up: Top
@@ -6669,7 +6742,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 2017)
+* completion at point:                   Key Bindings.       (line 2004)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -6678,7 +6751,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1985)
+* custom key bindings:                   Key Bindings.       (line 1972)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -6780,7 +6853,7 @@ Index
 * keep-lines:                            Search and Replace. (line   60)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1985)
+* key-bind:                              Key Bindings.       (line 1972)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -6829,6 +6902,7 @@ Index
 * normal mode, returning to:             Basic Usage.        (line   28)
 * numeric prefix:                        Key Bindings.       (line  105)
 * observability:                         Basic Usage.        (line   78)
+* occur:                                 Search and Replace. (line  110)
 * opening buffers:                       Buffer Management.  (line   13)
 * operators:                             Operators and Text Objects.
                                                              (line    6)
@@ -6840,8 +6914,8 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 2017)
-* prefix keys:                           Key Bindings.       (line 2005)
+* popup completion:                      Key Bindings.       (line 2004)
+* prefix keys:                           Key Bindings.       (line 1992)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
@@ -6959,9 +7033,9 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 2005)
+* which-key <2>:                         Key Bindings.       (line 1992)
 * wiki links:                            Markdown.           (line  215)
-* word completion:                       Key Bindings.       (line 2017)
+* word completion:                       Key Bindings.       (line 2004)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -6998,25 +7072,25 @@ Node: The GitHub Console87791
 Node: Pages of Help89656
 Node: Minor Modes103461
 Node: Key Bindings104654
-Node: Operators and Text Objects218544
-Node: Search and Replace220866
-Node: Kill Ring224948
-Node: Buffer Management226719
-Node: Dired229579
-Node: Markdown236156
-Node: The Markdown Datatable268121
-Node: The filter of the view276503
-Node: The edit of the tags279734
-Node: The marks of the view283687
-Node: The refile285182
-Node: Saved views290825
-Node: The ADW View293239
-Node: Configuration300150
-Node: Plugin System307897
-Node: Frontends310097
-Node: Troubleshooting312171
-Node: Command Reference314640
-Node: Index321254
+Node: Operators and Text Objects217656
+Node: Search and Replace219978
+Node: Kill Ring227890
+Node: Buffer Management229661
+Node: Dired232521
+Node: Markdown239098
+Node: The Markdown Datatable271063
+Node: The filter of the view279445
+Node: The edit of the tags282676
+Node: The marks of the view286629
+Node: The refile288124
+Node: Saved views293767
+Node: The ADW View296181
+Node: Configuration303092
+Node: Plugin System310839
+Node: Frontends313039
+Node: Troubleshooting315113
+Node: Command Reference317582
+Node: Index324196
 
 End Tag Table
 
