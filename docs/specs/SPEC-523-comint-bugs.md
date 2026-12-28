@@ -2,8 +2,10 @@
 
 Status: **PIECE 1 (#523) LANDED on main `f3351b3be` on 2026-12-28 at 08:48** (the commit of the landing `a54732f89`), grade 9 at round 3
 (glm-5.4[1m]; rounds 1 and 2 said 7 and 8, their findings fixed); #523 CLOSED at 08:49 by one comment and the close command; the branch was
-rebased four times under the piece. **PIECE 2 (#525): its criteria are written (C-12 to C-21); its build is not made.** Pieces 3 to 5 are not
-started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
+rebased four times under the piece. **PIECE 2 (#525): BUILT on the branch `issue-523`** — the reader gives a part of a line after a pause
+of 50 ms and at an input sent, with its stream and a mark; the module shows it as a provisional line of the transcript, rewritten while it is
+the last line; its rows are written (the rows C-12 to C-18 of `test/unit/comint-prompt-525.test.ts` and the row `C-12 (#525)` of the real
+client); its red on main is measured next, then its first round of grading. Pieces 3 to 5 are not started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
 piece 1 under Open stay proposals (Q-4, Q-11 and Q-12 are asked of the user); the four of piece 2 (Q-13 to Q-16) are asked of the user.
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record
@@ -126,15 +128,23 @@ that says why.
 
 ### What is built
 
-**The reader** (TypeScript, `src/editor/api/comint-ops.ts`, a fact of the stream): each stream of the program is read as before, and a
-line is given to the buffer as its end of line comes, at once. A text that does not end a line (a tail: what the stream wrote after its
-last end of line) is no longer held back until its line ends. When nothing more came on that stream for a short pause (50 ms), the tail
-is given to the buffer as a PROVISIONAL text with the name of its stream (`"out"` or `"err"`); when more of it comes, the tail so far is
-given again, the same way; when its end of line comes, the WHOLE line (the tail and the rest) is given once as a line, as before. A tail
-that is still there when the stream closes is given as a line, as on main. A tail of zero characters is never given. The pause is also
+**The reader** (TypeScript, `src/editor/api/comint-ops.ts`, a fact of the stream): each stream of the program is read as before, and every
+character of it is given to the buffer ONCE, with the name of its stream (`"out"` or `"err"`). A text that does not end a line is no
+longer held back until its line ends: when nothing more came on that stream for a short pause (50 ms), what it wrote since its last end of
+line and was not given yet is given as a PROVISIONAL text (marked so); when more of it comes, that again, the same way; when its end of
+line comes, the rest of the line is given as a line (nothing, when all of it was given already), as before for a line. A part still there
+when the stream closes is given as a line, as on main. A part of zero characters is never given, and nothing more is given when all of
+the text of the stream was given already. The pause is also
 what keeps the order of the two streams in what they wrote in one burst: a result written on one stream and the prompt that follows it
 on the other (Python writes both in the same millisecond) land in the order they were written, because the line waits for nothing and
-the tail waits for the pause.
+the tail waits for the pause. **The pause ends at an input.** When an input, or its end, is sent to the program, what the two streams hold
+at that moment is given at once, the same way (marked provisional): nothing the program wrote BEFORE it read an input can be the beginning
+of a line it wrote after. Without it two prompts met in one text when an input was sent inside the pause — the prompt of Python written
+before the input and the prompt written after its answer were shown as `>>> >>> ` on one line, under the answer (`RECORD-523`, M-32). **The pause ends at a line on the other stream too.**
+What the program wrote on one stream before it wrote a line on the other is given before that line: two pipes carry no order but the
+time each text arrived, and it is kept as far as that tells. An input sent before Python wrote its first prompt met the two prompts the
+same way, and the answer the program wrote between them on its other stream tells them apart (M-32). What the pause still joins is a
+text that grows on ONE stream with nothing between its pieces.
 
 **The module** (`src/tlisp/core/commands/comint.tlisp`, the rule): `comint-output` takes a third argument, the stream of a provisional
 text (`nil` for a line).
@@ -142,11 +152,12 @@ text (`nil` for a line).
 | What the program's stream gave | What the buffer does |
 |---|---|
 | a provisional text, and that stream has no provisional line in the buffer | the text becomes a new line of the transcript above the input (the cursor follows as for any line the program writes); the buffer keeps the line for that stream |
-| a provisional text, and that stream has a provisional line that is STILL THE LAST LINE OF THE TRANSCRIPT | the text of that line is replaced: the line is the module's, so the count of the fixed lines is lowered by one while its text is replaced, and raised again |
+| a provisional text, and that stream has a provisional line that is STILL THE LAST LINE OF THE TRANSCRIPT | the text is joined to the text of that line: the line is the module's, so the count of the fixed lines is lowered by one while its text is replaced, and raised again |
 | a provisional text, and that stream's provisional line is no longer the last line of the transcript (an input was sent under it, or the program wrote on the other stream) | that line stays as it is; the text becomes a NEW provisional line at the end of the transcript, which the buffer keeps for that stream |
-| a line, and that stream's provisional line is still the last line of the transcript | the provisional line takes the WHOLE line (the tail and the rest) and is a line of the transcript like any other; the buffer forgets it |
-| a line, and that stream's provisional line is no longer the last line of the transcript | that line stays as it is; the rest of the line (what came after the tail) is a new line of the transcript, as on main; the buffer forgets the provisional |
+| a line, and that stream's provisional line is still the last line of the transcript | the rest of the line is joined to the text of the provisional line, which is a line of the transcript like any other; the buffer forgets it |
+| a line, and that stream's provisional line is no longer the last line of the transcript | that line stays as it is; the rest of the line is a new line of the transcript, as on main; the buffer forgets the provisional |
 | a line, and that stream had no provisional line | as on main: a new line of the transcript |
+| a line or a provisional text without a stream (a call of `comint-output` by hand) | a text that ends with its line break is a line, as on main |
 
 "Still the last line": the line the buffer kept for that stream is the line before the first line of the input (the count of the fixed lines less one) when the next text of that stream comes. The rule was other in the first text of this spec (the provisional line always took the whole line): read against two sessions of Python, it put the first line of a traceback ABOVE the input that caused it (`>>> Traceback (most recent call last):`, then the input, then the rest of the traceback) and the next prompt ABOVE the results of a block (`... ... >>> `, then `0`, `10`).
 
@@ -184,6 +195,11 @@ happens (a prompt that appears in pieces, a progress bar) is ONE line that grows
 it is rewritten while it is the last line of the transcript, and takes its end of line when that comes. Nothing the program writes is
 held back until its line ends, and nothing the program writes on one line is shown on two lines unless an input was sent in between.
 
+One limit of the pipes stays: an input sent BEFORE its prompt is shown stands above that prompt (the prompt comes under the input, on
+its own line), and when the empty line that ends a block is sent in the pause before Python wrote its continuation prompt `... `, the
+prompt `>>> ` that answers the empty line joins it (`... >>> `): the two prompts are one line of the stream, and nothing stands between
+them (`RECORD-523`, M-31). A pseudo-terminal would echo the end of line of the user (RFC-059, parked).
+
 **The papers** say what the code does: the manual (`docs/tmax/tmax.texinfo`: the paragraph of the prompt of Python in the section of
 the prompt buffer of a program), the reference of T-Lisp (`docs/tmax/tlisp.texinfo`: the introduction of the section of the comint
 buffers, which says what `comint-run` gives and when), the docstring of `comint-output`, and the two points that left the prompt to this
@@ -196,9 +212,9 @@ piece (SPEC-908, Q-6; SPEC-948, Q-9).
 | C-12 | In the prompt buffer of Python the prompt `>>> ` is a line of the transcript above the input, shown when Python writes it: after the banner a line `>>> ` with the cursor on the input line under it (the `insert` state); after `1+1`, `Enter`: `1+1`, `2`, then a line `>>> `, the cursor on the input line under it; so after each input | `test/unit/comint-prompt-525.test.ts`, the rows `C-12 …`; `test/unit/comint-prompt-client-908.test.ts`, the row `C-12 (#525) …` |
 | C-13 | A block of Python: after `for i in range(2):`, `Enter` a line `... ` is shown while the block waits; after the line indented a line `... ` again, under it (the first stays: the input stands between); after the empty input line the results `0` and `10` are under the empty line, and a line `>>> ` under them. A traceback begins UNDER the input that caused it (`Traceback (most recent call last):` on its own line), its other lines follow, and a line `>>> ` is under its last line | the same file, the rows `C-13 …` |
 | C-14 | A text that does not end a line is shown when the program writes it, whatever the program: a program that writes `a prompt> ` and one second later `after one second` with its end of line: `a prompt> ` is on the screen (a provisional line) before the second is over, and the buffer holds ONE line `a prompt> after one second` after it; the tail is never held back and never shown as two lines | the same file, the rows `C-14 …` |
-| C-15 | The reader, at its door: the callback of `ComintManager.run` receives a line as today (the buffer and the text), at once; a tail after the pause with a third argument, the name of its stream (`"out"`, `"err"`); a tail that grows is given again with the same stream; the whole line that ends it is given once, as a line; a tail still there when the stream closes is given as a line; a tail of zero characters is never given | the same file, the rows `C-15 …` |
+| C-15 | The reader, at its door: the callback of `ComintManager.run` receives every character of a line of the stream once: a line as its end of line comes, at once, with the name of its stream (`"out"`, `"err"`) and no mark of a tail; a part of a line after the pause, with its stream and the mark of a tail; the part that follows the same way; the rest of the line when its end of line comes (nothing when all of it was given); a part still there when the stream closes as a line; a part of zero characters is never given; an input, or its end, sent inside the pause gives what the streams hold at once, the same way, before the input is written; a line that comes from one stream inside the pause gives what the other stream holds first, before it | the same file, the rows `C-15 …` |
 | C-16 | Two streams in the order of what was written: a result written on one stream and the prompt that follows it on the other, in one burst, land in that order (`2` before `>>> `): read five times in a row in Python, and once in a program that writes on its two streams in one burst | the same file, the rows `C-16 …` |
-| C-17 | The provisional line is the module's: a change of it is refused as of any line of the transcript; while it is the last line of the transcript, the text that continues it is written INTO it (the buffer gains no line, the cursor stays where it was: its column, on the input or on the transcript); once an input was sent under it, it stays and what continues it on that stream goes under the input (the buffer gains a line); a provisional text that arrives in a buffer that is not shown changes neither the buffer shown nor its cursor; a program started under the name of one that kept a provisional line rewrites nothing of it | the same file, the rows `C-17 …` |
+| C-17 | The provisional line is the module's: a change of it is refused as of any line of the transcript; while it is the last line of the transcript, the text that continues it is joined to it (the buffer gains no line, the cursor stays where it was: its column, on the input or on the transcript); once an input was sent under it, it stays and what continues it on that stream goes under the input (the buffer gains a line); a provisional text that arrives in a buffer that is not shown changes neither the buffer shown nor its cursor; a program started under the name of one that kept a provisional line rewrites nothing of it | the same file, the rows `C-17 …` |
 | C-18 | The manual, the reference and the docstrings say what the code does: the section of the prompt buffer of a program says that the prompt of Python is shown when Python writes it, and no sentence of the manual says that it does not reach the buffer; the introduction of the comint buffers in the reference says what the reader gives and when; the docstring of `comint-output` says the rule; Q-6 of SPEC-908 and Q-9 of SPEC-948 name this piece; every reader of the manual, of the keys and of the reference passes, and the readers that count the callables and the names of the API count no new name (the piece adds none) | the same file, the rows `C-18 …`; `test/unit/manual-keys-470.test.ts`, `test/unit/manual-mode-keys-470.test.ts`, `test/unit/tlisp-reference-469.test.ts`, `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts`, `test/unit/editor-api-registry.test.ts` |
 | C-19 | Every new row is seen red before the change with the files of code of main as the base of the branch holds them, save the rows that guard what must not change (green there by design), and green on the head of each round `(record)` | the table of the record |
 | C-20 | The three typechecks pass | `bun run typecheck:src`, `typecheck:test`, `typecheck` |
@@ -313,9 +329,13 @@ user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are tho
 ## Out of this piece
 
 - RFC-059 (parked by the user): the starter table, a pseudo-terminal by program, the echo ruled by the editor, the
-  two streams read in their order.
+  two streams read in their order. With the pipes: the prompt `>>> ` that answers the empty line of a block sent before its
+  continuation prompt `... ` joins it (`... >>> `, M-31 of the record) — nothing on a pipe tells the two prompts apart.
 - The command menu of a program (#949); the list of GitHub issues (#950).
 - #952, unless piece 4 shows that it comes from the cause of #623 (Q-2).
+- #958: on the real client, after an answer longer than the window the input line (the line of the cursor) is under the status line
+  and is not on the screen. On main without the piece (`RECORD-523`, M-33); the row `C-3 … an answer longer than the window` of #908
+  was retitled by piece 2 to pin what is on the screen.
 - What SPEC-500 and ADR-0197 still say of `run-node` and `comint-eof` (that the buffer of Node.js stays empty; that no key sends the end of
   the input): piece 5 of this row (#524) amends them (round 2 of piece 1, finding 4).
 
