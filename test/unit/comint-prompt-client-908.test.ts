@@ -282,7 +282,7 @@ describe.skipIf(!PYTHON && !NODE)("#908 — a buffer of comint from the keyboard
   // row of its message (#449), a buffer of comint always shows one, and the line of the cursor is under it once the transcript is longer
   // than the window — the screen ends with the prompt, then the status line. The row pins what is on the screen and where the cursor of
   // the terminal is put; the input line on the screen is the row that #958 asks for.
-  test.skipIf(!PYTHON)("C-3: through the real client, an answer longer than the window: the end of the answer and the prompt under it are on the screen with no empty row before them, and the cursor of the terminal is on the row under the prompt (the row of the input line, which the status line covers there: #958)", { timeout: 180_000 }, async () => {
+  test.skipIf(!PYTHON)("C-3: through the real client, an answer longer than the window: the end of the answer and the prompt under it are on the screen with no empty row before them, and the cursor of the terminal is on the row under the prompt (the row of the input line: #958 says why it is not a row of the screen)", { timeout: 180_000 }, async () => {
     await openPython();
     // the program writes sixty lines at once
     // no quote and no backslash in what is typed: a quote typed meets the electric pair of the insert state
@@ -295,9 +295,9 @@ describe.skipIf(!PYTHON && !NODE)("#908 — a buffer of comint from the keyboard
     let endRow = -1;
     await tui!.waitForFrame((f) => { const rows = screenRows(f); endRow = rows.indexOf("59"); return endRow >= 0 && rows[endRow + 1] === ">>>"; }, "the end of the answer and the prompt under it on the screen", tui!.mark(), 60_000);
     expect(rowsNow().slice(0, endRow + 2).filter((r) => r === "").length).toBe(0);
-    // the cursor of the terminal: one row under the prompt, where the input line is (the status line is drawn on that row: #958)
+    // the cursor of the terminal: one row under the prompt, where the input line is. The row is NOT pinned (round 1, finding 7): what
+    // is drawn on it is the affair of #958, and a row of #908 must not go red when #958 lands
     await cursorAt(tui!, { row: endRow + 3, col: 5 }, "the cursor of the terminal on the row under the prompt");
-    expect(rowsNow()[endRow + 2]).toContain("python:");
   });
 
   test.skipIf(!PYTHON)("C-9: with two clients, a line that arrives in the buffer of the program moves the cursor of the window that shows it and no other", { timeout: 180_000 }, async () => {

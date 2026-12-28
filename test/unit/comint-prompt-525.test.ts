@@ -45,6 +45,8 @@ const GROW = "#!/bin/sh\nprintf 'first\\n'\nsleep 0.4\nprintf 'ab'\nsleep 0.4\np
 const ASK = "#!/bin/sh\nprintf 'ready\\nask> '\nIFS= read -r l\nprintf 'done\\nask> '\nsleep 30\n";
 /** A program that writes a prompt on its output, then a line on its errors, reads a line, and writes a line: what the output holds when a line comes from the errors. */
 const OTHER = "#!/bin/sh\nprintf 'ask> '\nprintf 'ready\\n' >&2\nIFS= read -r l\nprintf 'done\\n'\n";
+/** A program that asks, reads a line, and ends the line of its prompt after it (what `input` of Python writes on a pipe): no empty line for that end. */
+const ASKEND = "#!/bin/sh\nprintf 'name: '\nIFS= read -r l\nprintf '\\nok\\n'\nsleep 30\n";
 /** A program that writes on its two streams in one burst, three times. */
 const BURST = "#!/bin/sh\ni=0\nwhile [ $i -lt 3 ]; do printf 'out %s\\n' \"$i\"; printf 'err> ' >&2; sleep 0.2; i=$((i + 1)); done\ncat > /dev/null\n";
 /** A program of comint that writes forty lines, then answers each line it reads with that line in brackets. */
@@ -163,7 +165,7 @@ describe("A text that does not end a line is shown when the program writes it", 
     scripts = mkdtempSync(join(tmpdir(), PRIVATE_SCRIPTS));
     writeFileSync(join(scripts, "echo.sh"), ECHO, { mode: 0o755 });
     writeFileSync(join(scripts, "forty.sh"), FORTY, { mode: 0o755 });
-    for (const [name, text] of [["tail.sh", TAIL], ["old-tail.sh", OLD_TAIL], ["new-tail.sh", NEW_TAIL], ["grow.sh", GROW], ["burst.sh", BURST], ["ask.sh", ASK], ["other.sh", OTHER]] as const) writeFileSync(join(scripts, name), text, { mode: 0o755 });
+    for (const [name, text] of [["tail.sh", TAIL], ["old-tail.sh", OLD_TAIL], ["new-tail.sh", NEW_TAIL], ["grow.sh", GROW], ["burst.sh", BURST], ["ask.sh", ASK], ["other.sh", OTHER], ["askend.sh", ASKEND]] as const) writeFileSync(join(scripts, name), text, { mode: 0o755 });
     // the stand-in stands OUTSIDE the private HOME: the console is given its path, and the PATH of the editor is not touched
     standIn = join(scripts, "console-stand-in");
     writeFileSync(standIn, STAND_IN, { mode: 0o755 });
@@ -357,6 +359,57 @@ describe("A text that does not end a line is shown when the program writes it", 
     }
   });
 
+  // The END of the input sent inside the pause gives what the stream holds too (round 1, finding 2: the clause had no row).
+  test("C-15: the END of the input sent inside the pause gives what the stream holds at once, marked provisional, before the pipe is closed: the same program — the prompt is given before the end; what the program writes after it is under the prompt, and its prompt again after the pause", { timeout: 60_000 }, async () => {
+    const { ComintManager } = await import("../../src/editor/api/comint-ops.ts");
+    const manager = new ComintManager();
+    const given: [string, string | undefined, boolean][] = [];
+    let heldWhenEnded: [string, string | undefined, boolean][] | undefined;
+    manager.run("sh", [script("ask.sh")], "*c525-end*", (...args: unknown[]) => {
+      given.push([String(args[1]), args[2] === undefined ? undefined : String(args[2]), args[3] === true]);
+      if (given.length === 1) setImmediate(() => { manager.endInput("*c525-end*"); heldWhenEnded = [...given]; });
+    });
+    try {
+      await until(() => given.length >= 4, "the line of the program after the end of its input and its prompt", 8000);
+      expect(heldWhenEnded).toEqual([["ready", "out", false], ["ask> ", "out", true]]);
+      expect(given).toEqual([["ready", "out", false], ["ask> ", "out", true], ["done", "out", false], ["ask> ", "out", true]]);
+    } finally {
+      manager.destroyAll();
+    }
+  });
+
+  // An input sent inside the EDITOR while a stream holds a text (round 1, finding 3): the way of comint-send-input,
+  // comint-send-line and comint-send, then back to the line of the input.
+  test("C-15: an input sent from the editor while a stream holds a text: the prompt the program wrote is a line of the transcript ABOVE the input, the input is under it, and what the program writes after is under the input — the prompt never joins what came after the input", { timeout: 60_000 }, async () => {
+    startScript("ask.sh");
+    // the program wrote its line and its prompt in one write: the reader gave the line and holds the prompt when this read returns
+    await until((ls) => ls.includes("ready"), "the line the program wrote before its prompt");
+    expect(lines().slice(0, -1)).toEqual(["ready"]);
+    evalTlisp('(progn (buffer-insert-at-position (- (buffer-line-count) 1) 0 "one") (editor/commands/comint/comint-send-input))');
+    const shown = await until((ls) => ls.includes("done") && ls.slice(-2).join("\n") === "ask> \n", "the line the program wrote after the input and its prompt");
+    expect(shown).toEqual(["ready", "ask> ", "one", "done", "ask> ", ""]);
+  });
+
+  // A call of comint-output BY HAND, without a stream (round 1, finding 4: the branch had no row): a line, as before the piece.
+  test("C-17: a call of comint-output by hand, without a stream: the text is a line of the transcript above the input, as before the piece", { timeout: 60_000 }, async () => {
+    start();
+    expect(lines()).toEqual([""]);
+    const answered = evalTlisp(`(editor/commands/comint/comint-output "${NAME}" "by hand\\n")`);
+    expect(lines()).toEqual(["by hand", ""]);
+    expect(state()).toMatchObject({ mode: "insert", line: 1, column: 0, fixed: 1 });
+    expect(answered).toEqual([0, 1]);
+  });
+
+  // The end of the line of a prompt the input left (round 1, finding 6): `input` of Python writes the end of the line of its
+  // prompt AFTER it read the line. No empty line is added for it: the prompt stands whole as it is.
+  test("C-14: a program that asks, reads a line, and ends the line of its prompt after it: the prompt is a line of the transcript, the input is under it, and what follows is under the input — no empty line is added for the end of the line of the prompt", { timeout: 60_000 }, async () => {
+    startScript("askend.sh");
+    await until((ls) => ls.slice(-2).join("\n") === "name: \n", "the prompt of the program above the input");
+    evalTlisp('(progn (buffer-insert-at-position (- (buffer-line-count) 1) 0 "it") (editor/commands/comint/comint-send-input))');
+    const shown = await until((ls) => ls.includes("ok"), "what the program wrote after the end of the line of its prompt");
+    expect(shown).toEqual(["name: ", "it", "ok", ""]);
+  });
+
   // A LINE on the other stream inside the pause (2026-12-28, p2-head-12.log: the input typed before Python wrote its first prompt, and
   // the prompt before it and the prompt after the answer met in one pause): what this stream wrote before that line is given first.
   test("C-15: a line that comes from the other stream inside the pause gives what this stream holds first: a program that writes a prompt on its output and a line on its errors in one burst — the prompt is given before the line, marked provisional; the line the program writes after the input is under them", { timeout: 60_000 }, async () => {
@@ -396,10 +449,11 @@ describe("A text that does not end a line is shown when the program writes it", 
 
   test("C-16: a program that writes a line on one stream and a prompt on the other in one burst: the line is in the buffer at once and the prompt after the pause, under it", { timeout: 60_000 }, async () => {
     startScript("burst.sh");
-    const shown = await until((ls) => ls.includes("out 0") && ls.includes("err> "), "the first line and the first prompt");
-    // the row proves its setup: the first burst was written in one piece (the line and the prompt in the same command of the script)
-    expect(shown.slice(0, 3)).toEqual(["out 0", "err> ", ""]);
-    expect(shown.filter((l) => l === "out 0").length).toBe(1);
+    // the three bursts are awaited (round 1, finding 1): the first alone never reaches the case where a line of one stream finds
+    // the provisional line of the other (the second line comes 200 ms after the first prompt)
+    const shown = await until((ls) => ls.filter((l) => l === "err> ").length === 3, "the three lines and the three prompts");
+    // each prompt is under its own line: a line of the output never joins the prompt of the errors, nor the reverse
+    expect(shown).toEqual(["out 0", "err> ", "out 1", "err> ", "out 2", "err> ", ""]);
   });
 
   // ── C-17: the provisional line is the module's ────────────────────────────
