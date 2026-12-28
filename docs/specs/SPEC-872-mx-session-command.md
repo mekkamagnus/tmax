@@ -1,6 +1,6 @@
 # SPEC-872 — `M-x` sees a command defined in the session: its cache is keyed on the names of the session too (#872)
 
-Status: planned
+Status: in grading, branch `issue-872`
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-872-mx-session-command.md` beside this file. This file changes only when the goal, a
@@ -47,7 +47,7 @@ comments) and `src/editor/editor.ts` (`session-defined-names`: one key more in a
 | C-1 | A command defined by an evaluation of the session AFTER the cache of `M-x` was built is a candidate at the next refresh and at the next `M-x`, with no module loaded in between and nothing reset: by the primitives (the generation did not move; the candidates grew by that name) and by keys (`SPC ;`, the name, Enter runs the command). | `test/unit/mx-session-command-872.test.ts`, the rows `C-1` |
 | C-2 | The cache is keyed on the generation of the registry AND the names of the session: read warm (neither moved) it answers the SAME list and builds nothing; it is built again when the generation moves (a module loads), when a name joins the session, and when the entry of a name changes (a function defined again); and it is read warm again after each. | the rows `C-2` |
 | C-3 | Whatever an evaluation binds at the top level, the candidates of `M-x` at the next refresh are the names of the interactive table (`callable-command-details t`), in its order, the names `trt-` and `should-` left out: a new command (a bare declaration, a spec, a function object under a `defvar`); a function that becomes a command under the same name and docstring; a command that is one no longer; a function of the session on the name of a command of a module, with and without the declaration; a macro, a variable and a function without the declaration, which are no candidates. | the rows `C-3` |
-| C-4 | Each entry of `session-defined-names` carries four keys: `name`, `documentation`, `callable` and `interactive` — `t` when the binding of the session under that name is a function that declared itself a command (the flag the table of the callables reads), `nil` for a function without the declaration, for a variable and for a macro; it changes when the function is defined again. | the rows `C-4`; `test/unit/repl-completion-839.test.ts`, its row `C-2 … each with the three keys` says four |
+| C-4 | Each entry of `session-defined-names` carries four keys: `name`, `documentation`, `callable` and `interactive` — `t` when the binding of the session under that name is a function that declared itself a command (the flag the table of the callables reads), `false` otherwise (as `callable` answers its no): for a function without the declaration, for a variable and for a macro; it changes when the function is defined again. | the rows `C-4`; `test/unit/repl-completion-839.test.ts`, its row `C-2 … each with the four keys` |
 | C-5 | Through the REAL client: the REPL is opened by its keys, `M-x` is opened and closed by its keys (the cache is built; the row proves that the generation is the same at its two opens), a command is TYPED at the prompt and evaluated, `M-x` is opened by its keys again: the list of the prompt offers the command under the prefix typed, and Enter runs it. | `test/unit/mx-session-command-client-872.test.ts` |
 | C-6 | Nothing else moves: the candidates of a fresh editor are those of main by name; their order is alphabetical as before; a module load still builds the cache again; the names of the test infrastructure stay out when they are defined at the prompt; the row of BUG-78 (the second refresh far cheaper than the first) and the `minibuffer` benchmark keep their floors. | the rows `C-6`; `test/unit/mx-completion-cache.test.ts`; `bench/tests/bench-rfc044.test.ts`; RECORD, M-8 and M-12 |
 | C-7 | The manual says, where it tells `M-x`, that a command defined in the session is offered as soon as it is defined; the entry of `session-defined-names` in the reference says the fourth key; both are built. | the rows `C-7` (the sources and the built files) |
@@ -113,6 +113,9 @@ text: it is put to the user before round 1.
 
 - **The dialect has no form that unbinds a name of the session** (`fmakunbound`, `makunbound`): a name defined by
   an evaluation is bound for the life of the editor. The lead files it.
+- **The cost of `session-defined-names`** (RECORD, M-17): at each call it builds the map of all the exports of all
+  the modules and scans the table of the documentation by name — a fixed cost whatever the count of names, paid
+  at each open of `M-x` now, and at each ask of the completion at point since #839. The lead files it.
 - The other items of the census of the REPL of #839; the history list of several lines (#892); the door that tells
   a module its prompt was cancelled (#893).
 - ADR-0212 says a command defined by an evaluation will not appear in `M-x` until the next module load, and calls

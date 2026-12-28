@@ -104,7 +104,58 @@ in the worktree. In an editor of the process a form is evaluated the way the pro
   read warm on the command path of the editor (`executeCommandAsync`, after one that warms): five runs gave 12.91,
   6.60, 3.93, 7.73 and 1.79 ms (the first with its JIT). The floor of the benchmark is 100 ms. A key that costs
   about 0.1 ms an ask (`session-defined-names`, the record of #839 piece 3, M-16) adds about 5 ms to the fifty.
-- **M-13 — the rows seen red on a tree of main.** Not yet: written when the rows exist, before the fix.
+- **M-13 — the rows seen red on a tree of main, before the fix (08:59; `red-on-main-process.log`,
+  `red-on-main-client.log`; the counts by `GRADE/872/count-red.ts`: `count-red-on-main-*.log`).** The two files of rows
+  ran on a disposable copy of `dcf100e97` made by `git archive` (`GRADE/872/one-on-tree.ts`), each with its file
+  copied in: **21 rows, 5 pass, 16 fail.** In the editor of the process: 19 rows, 4 pass, 15 fail. Through the real
+  client: 2 rows, 1 pass, 1 fail. The five passes pin what main already did and say so in their titles (a module
+  load builds the cache again; a macro, a variable and a function without the declaration are no candidates; the
+  candidates of a fresh editor are those of the table; the names of the test infrastructure stay out; the guard of
+  the removal of the private folders). Each red, by the first line of its error: four rows of C-2 read the SAME
+  list after a name joined, after a function became a command, after a command stopped being one (`not.toBe`); C-1
+  by keys: the prompt says `No match`; C-1 by the primitives, C-3 and the row of the table of C-3: a name the
+  candidates lack or hold (`zz-c1-cmd`, `zz-c3-bare` with `zz-c3-object` and `zz-c3-spec`, `zz-c3-turns`,
+  `quick-save`, `zz-c3-a`); the three rows of C-4: the key `interactive` is not there (`Expected: true`, `Expected:
+  false`, one key less in the list of the keys); C-7: the sentence is not in the manual; C-8: no file of the ADR
+  (`ENOENT`); through the real client, the wait of the prompt of `M-x` with its one candidate ended by its
+  deadline: the screen read `M-x zz-typed-` and `No match`. A slip of the tab is named: on the copy of main the
+  log of bun holds no line of a passing row (its reporter under the environment the runner inherits), and the
+  five are named by the run of the same code in the worktree a minute before (`rows-1-in-worktree.log`,
+  `rows-1-client-in-worktree.log`: 4 pass, 15 fail and 1 pass, 1 fail, the same rows).
+- **M-14 — the built code (09:03 to 09:09; the working tree, no commit yet).** The two files of rows: 19 pass and
+  2 pass (`rows-3-in-worktree.log`); beside them `repl-completion-839` (18 pass; its row of the keys of an entry
+  says four since the piece), `mx-completion-cache` (4 pass: the row of BUG-78 keeps its ratio), `mx-interactive-only`
+  (6 pass), `ts-commands-839` (19 pass). The three typechecks: exit 0, 0, 0 (`typecheck-build-2.log`; the first run,
+  `typecheck-build-1.log`, was red on one line of a row of the piece, a type the compiler could not follow). The
+  real client on the built code: 2 pass (`rows-2-client-in-worktree.log`).
+- **M-15 — the neighbours on the built code, each file alone (09:09 to 09:21; `neighbours-a-1.log`,
+  `readers-2.log`, `client-2.log`).** Twenty files by search (`GRADE/872/one.ts`): 18 green, 2 red by one row each
+  — and each red row pinned the limitation the piece removes. (1) `command-docstrings-429`, "the limit of the cache of
+  M-x: a function defined again after the prompt was opened keeps the line of the cache in the prompt (until a
+  module is registered) …": its assertion was the limit itself. The row is changed, in its title and its assertion:
+  the prompt shows the words of the user at the next opening, and a module registered builds the cache again (the
+  commit `c6b6efed3`, `fix(mx): the cache of the candidates of M-x …`). Its new assertion is red on the code of main
+  by what the old one asserted there (`[true]` for the old description where the new one asks the user's words). (2)
+  `description-rules-447`, D2: the phrase `M-x candidate` stood in `R3_SPEAKS_OF` for the old docstring of
+  `command-completion-refresh` alone ("Refresh the M-x candidate snapshot …"), and the new docstring does not say
+  it; the row says "a phrase of the list that no description holds any more would hide a line that breaks R3: none".
+  The phrase is removed from the list (no other description holds it: `rg -n 'M-x candidate' src test` names
+  comments of TypeScript alone). The four files of the count of a word (`eval-435`, `symbols-436`, `list-library-438`,
+  `special-forms-428`) are green untouched: the entry of the reference kept its two lines that hold the word. After
+  the two changes: `command-docstrings-429` 23 pass, `description-rules-447` 15 pass, the rows of the piece 19 pass
+  (`readers-2.log`). The file of the real client of the piece: 2 pass, and `repl-completion-client-839`: 10 pass
+  (`client-2.log`). `tlisp-reference-469` alone took 405 s.
+- **M-16 — the row of the real client under a long temp folder (`l1-client.log`; 09:21; 128 bytes, the folder the
+  wrapper of the full suite gives):** 2 pass in 5.9 s (the lesson of #839, 188: a row that waits for the text of a
+  prompt on the screen runs once under `LONG_TMP=1`).
+- **M-17 — the cost of the key on the built code (`probe-4-built.log`, C1; 09:22; load 11.26).** Fifty refreshes read
+  warm on the command path of the editor, five runs: 54.97, 19.20, 24.00, 30.66 and 16.77 ms (the first with its
+  JIT) — beside 12.91, 6.60, 3.93, 7.73 and 1.79 ms on main under the same load (M-12). The floor of the
+  `minibuffer` benchmark is 100 ms, and `bench/tests/bench-rfc044.test.ts` is 91 pass (`neighbours-a-1.log`). What
+  the key costs is `session-defined-names`: at each call it builds the map of all the exports of all the modules
+  (`ModuleRegistry.allExports`: a new `Map` over `listExports()`) and scans the table of the documentation by name
+  (`getDocumentation`: a `find`) — a fixed cost, whatever the count of names. The numbers under the lock are in the
+  Evidence.
 
 ## Evidence (written once, at the end)
 
