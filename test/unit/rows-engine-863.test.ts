@@ -818,6 +818,6 @@ describe("SPEC-863 piece 1, after round 1-2: what the round asked", () => {
     const engineRow = /(\d+) defuns and (\d+) variables in `src\/tlisp\/core\/commands\/rows\.tlisp` \((\d+) lines\); (\d+) exported/.exec(row("| The functions of the engine |"));
     expect([entered !== null, engineRow !== null]).toEqual([true, true]);
     expect([Number(entered![1]!.replace(/,/g, "")), Number(entered![2])]).toEqual([lines(datatable), defuns(datatable)]);
-    expect([Number(engineRow![1]), Number(engineRow![2]), Number(engineRow![3]), Number(engineRow![4])]).toEqual([defuns(engine), [...engine.matchAll(/^\(defvar /gm)].length, lines(engine), 44]);
+    expect([Number(engineRow![1]), Number(engineRow![2]), Number(engineRow![3]), Number(engineRow![4])]).toEqual([defuns(engine), [...engine.matchAll(/^\(defvar /gm)].length, lines(engine), 48]); // 48 exported since piece 2 (44 before it)
   });
 });

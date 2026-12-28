@@ -94,10 +94,11 @@ const KEYMAPS_OF_A_SECTION: Readonly<Record<string, readonly string[]>> = {
   "stagehand-show": ["stagehand-show"],
   "stagehand-stash": ["stagehand-stash"],
   "stagehand-status": ["stagehand-status"],
+  // SPEC-863 (piece 2): the listing of occur is a list of rows in the major mode occur; its keymap is the section "The Occur List"
+  occur: ["occur"],
 };
 
-/** The keymaps of the buffers of no major mode (the buffers of fikra, of capture, of the source block of markdown, of the
- *  listing of occur): their keys are told with their features. */
+/** The keymaps of the buffers of no major mode (the buffers of fikra, of capture, of the source block of markdown): their keys are told with their features. (Before SPEC-863, piece 2, the keymap `occur` was classed here: the listing of occur was in no major mode.) */
 const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
   "capture",
   "fikra-capture",
@@ -106,7 +107,6 @@ const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
   "fikra-plan",
   "fikra-threads",
   "fikra-worktree-review",
-  "occur",
   "src-edit",
 ];
 
