@@ -1,10 +1,11 @@
 # SPEC-523 — The six bugs of comint: #523, #525, #528, #623 with #651, #524, in five pieces
 
-Status: **at 9, the branch `issue-523`** (cut from main `fe512888b`, rebased on main `ab7f61a35` on 2026-12-28): piece 1 (#523)
-was graded 7 at round 1 (01:05), 8 at round 2 (02:22) and 9 at round 3 (03:06) (glm-5.4[1m]; `RECORD-523`, its three sections
-of rounds); its eight findings MINOR of round 3 are fixed after the 9. Its rows are seen red on a disposable copy of main as
-they land (`RECORD-523`, "The rows seen red on main"). The walk of the mutants and the sweep (the LIGHTER SET: the delta of main
-shares no file of code with the piece) are made before the landing, and the Evidence says so. Pieces 2 to 5 are not started.
+Status: **at 9, the branch `issue-523`** (cut from main `fe512888b`, rebased on main `ab7f61a35` and then on main `fb6a7e321`, on
+2026-12-28: main moved twice under the branch, and no delta of it shares a file of code with the piece): piece 1 (#523) was graded 7 at
+round 1 (01:05), 8 at round 2 (02:22) and 9 at round 3 (03:06) (glm-5.4[1m]; `RECORD-523`, its three sections of rounds); its eight
+findings MINOR of round 3 are fixed after the 9. Its rows are seen red on a disposable copy of main as they land (`RECORD-523`, "The rows
+seen red on main"). The walk of the mutants, the sweep once and the LIGHTER SET were made on the head that lands, and the Evidence says
+so. Pieces 2 to 5 are not started.
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record
 file: `RECORD-523-comint-bugs.md` beside this file. This file changes only when the goal, a criterion, a decision, the
@@ -115,7 +116,7 @@ Q-5 of SPEC-908 (which left `C-d` unbound because of this issue).
 | C-6 | `C-d` in the `insert` state of a buffer of comint is bound to `comint-eof`, in `comint-mode` alone: on an empty input line it sends the end of the input (the REPL exits with the code 0); with text on the input line nothing is sent, the text stays, the program still runs and the status line says so. In a buffer of another mode `C-d` in the `insert` state is as on main (a row that guards what must not change), and in the `normal` state it is half a page down, as on main (a row that guards what must not change) | the same file, the rows `C-6 …` |
 | C-7 | Through the real client in a pseudo-terminal: `M-x run-node`, `1+1`, `Enter`: `2` is on the screen under the input; `C-d` on the empty input line: the status line of the screen says that the end was sent and the program is `exited:0`; `2+2`, `Enter`: nothing is sent, the text stays on the input line of the screen | `test/unit/comint-prompt-client-908.test.ts`, the row `C-7 (#523) …` |
 | C-8 | The manual, the reference and the docstrings say what the code does: the section of the prompt buffer of a program says that Node.js started with no file is a REPL and what `C-d` does, and no sentence of it says that the buffer of Node.js stays empty; `C-d` is an item of the table of its keys; the reference has ONE entry of `comint-send-eof` and each line of its examples gives what it says; the entry of `comint-send` says its answer and each of its examples gives what it says; the docstrings of `comint-eof` and `comint-send-input` say the rule; Q-5 of SPEC-908 says that `C-d` is bound since #523; every reader of the manual, of the keys, of the reference and of the docstrings passes, and the readers that count the callables and the names of the API count the name of the piece | `test/unit/comint-repl-523.test.ts`, the rows `C-8 …`; `test/unit/manual-keys-470.test.ts`, `test/unit/manual-mode-keys-470.test.ts`, `test/unit/tlisp-reference-469.test.ts`, `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts`, `test/unit/editor-api-registry.test.ts`, `test/unit/chore44-baseline-inventory.test.ts` |
-| C-9 | Every new row is seen red before the change with the files of code of main `fe512888b` as the base of the branch holds them, save the rows that guard what must not change (green there by design), and green on the head of each round; and, for the rows AS THEY LAND, again with the files of code of main `ab7f61a35`, the main the branch is rebased on (AMENDED after round 3, finding 2: two rows of round 2 had no red on a copy of main) `(record)` | the table of the record |
+| C-9 | Every new row is seen red before the change with the files of code of main `fe512888b` as the base of the branch holds them, save the rows that guard what must not change (green there by design), and green on the head of each round; and, for the rows AS THEY LAND, again with the files of code of the main the branch is rebased on at the landing (AMENDED after round 3, finding 2: two rows of round 2 had no red on a copy of main; and after the second move of main: `fb6a7e321`, the second main it is rebased on) `(record)` | the table of the record |
 | C-10 | The three typechecks pass | `bun run typecheck:src`, `typecheck:test`, `typecheck` |
 | C-11 | The landing of the piece holds the checks the order names and their evidence is read `(record)` | the Evidence of the record |
 
