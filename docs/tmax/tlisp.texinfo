@@ -4589,19 +4589,27 @@ environment: what an evaluation bound there --- a @code{defun}, a
 @code{defvar}, a @code{defmacro} typed at the prompt of the REPL, run by
 @code{eval-buffer} or @code{eval-defun}, or by the init file.  A builtin
 is not one of them, nor a name private to a module.  The answer is a
-list, alphabetical by name, of a hashmap by name with three keys:
+list, alphabetical by name, of a hashmap by name with four keys:
 @code{name}; @code{documentation}, the first line of the docstring of the
 name (the third argument of its @code{defvar}, the docstring of its
 macro, else the entry of the hand-written table), or an empty string;
-and @code{callable}, @code{t} when the table of the callables
+@code{callable}, @code{t} when the table of the callables
 (@code{callable-command-details}) already holds the name --- its value
-is a function, or a module exports that name with a function value.
+is a function, or a module exports that name with a function value; and
+@code{interactive}, @code{t} when the session binds under that name a
+function that declared itself a command, @code{nil} otherwise (the test
+the table of the callables makes: an export of a module hidden by the
+binding is not looked at).
 The completion at point offers the names whose @code{callable} is
 @code{nil} beside the callables (@code{completion-at-point-table}).
+The candidates of @kbd{M-x} are cached under the generation of the
+registry and this answer (@code{command-completion-refresh}): a command
+defined in the session is offered at once.
 @example
 (mapcar (lambda (d) (hashmap-get d "name")) (session-defined-names))
    ; => the names defined in the session, alphabetical
 (hashmap-get (car (session-defined-names)) "callable")   ; => t, when the first of them is a function
+(hashmap-get (car (filter (lambda (d) (string= (hashmap-get d "name") "my-command")) (session-defined-names))) "interactive")   ; => t, when my-command is a command of the session
 @end example
 @end deffn
 

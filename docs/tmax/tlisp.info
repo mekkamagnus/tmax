@@ -3931,18 +3931,26 @@ clear it.
      ‘defvar’, a ‘defmacro’ typed at the prompt of the REPL, run by
      ‘eval-buffer’ or ‘eval-defun’, or by the init file.  A builtin is
      not one of them, nor a name private to a module.  The answer is a
-     list, alphabetical by name, of a hashmap by name with three keys:
+     list, alphabetical by name, of a hashmap by name with four keys:
      ‘name’; ‘documentation’, the first line of the docstring of the
      name (the third argument of its ‘defvar’, the docstring of its
      macro, else the entry of the hand-written table), or an empty
-     string; and ‘callable’, ‘t’ when the table of the callables
+     string; ‘callable’, ‘t’ when the table of the callables
      (‘callable-command-details’) already holds the name -- its value is
-     a function, or a module exports that name with a function value.
-     The completion at point offers the names whose ‘callable’ is ‘nil’
-     beside the callables (‘completion-at-point-table’).
+     a function, or a module exports that name with a function value;
+     and ‘interactive’, ‘t’ when the session binds under that name a
+     function that declared itself a command, ‘nil’ otherwise (the test
+     the table of the callables makes: an export of a module hidden by
+     the binding is not looked at).  The completion at point offers the
+     names whose ‘callable’ is ‘nil’ beside the callables
+     (‘completion-at-point-table’).  The candidates of ‘M-x’ are cached
+     under the generation of the registry and this answer
+     (‘command-completion-refresh’): a command defined in the session is
+     offered at once.
           (mapcar (lambda (d) (hashmap-get d "name")) (session-defined-names))
              ; => the names defined in the session, alphabetical
           (hashmap-get (car (session-defined-names)) "callable")   ; => t, when the first of them is a function
+          (hashmap-get (car (filter (lambda (d) (string= (hashmap-get d "name") "my-command")) (session-defined-names))) "interactive")   ; => t, when my-command is a command of the session
 
  -- Function: completion-at-point-modes-set modes
      Set the MODES the trigger of the completion at point arms in (a
@@ -11779,42 +11787,42 @@ Node: Module System128649
 Node: Editor API --- Buffer130103
 Node: Editor API --- Cursor163032
 Node: Editor API --- Text Editing168444
-Node: Editor API --- Strings and Arrays208404
-Node: Editor API --- Search216609
-Node: Editor API --- Regular Expressions225126
-Node: Editor API --- Visual236539
-Node: Editor API --- Text Objects240237
-Node: Editor API --- Kill Ring283313
-Node: Editor API --- Undo/Redo284170
-Node: Editor API --- Modes298968
-Node: Editor API --- Files300157
-Node: Editor API --- JSON317334
-Node: Editor API --- Processes324160
-Node: Editor API --- Folds410081
-Node: Editor API --- Key Bindings420840
-Node: Editor API --- Modules421206
-Node: Editor API --- Hooks427985
-Node: Editor API --- Loading428775
-Node: Editor API --- Syntax430695
-Node: Editor API --- Major Modes451991
-Node: Editor API --- Minor Modes469580
-Node: Editor API --- Plugins475691
-Node: Editor API --- Windows476660
-Node: Editor API --- Registers477455
-Node: Editor API --- LSP478254
-Node: Editor API --- Navigation480423
-Node: Editor API --- Count Prefix498414
-Node: Editor API --- Dired498867
-Node: Editor API --- Replace509577
-Node: Editor API --- Indent510397
-Node: Editor API --- Miscellaneous511022
-Node: Editor API --- AST591919
-Node: Editor API --- Clipboard595488
-Node: Editor API --- Terminal & Viewport596225
-Node: Editor API --- Browse URL602312
-Node: Editor API --- Confirmations606660
-Node: Testing Framework623928
-Node: Index625307
+Node: Editor API --- Strings and Arrays209047
+Node: Editor API --- Search217252
+Node: Editor API --- Regular Expressions225769
+Node: Editor API --- Visual237182
+Node: Editor API --- Text Objects240880
+Node: Editor API --- Kill Ring283956
+Node: Editor API --- Undo/Redo284813
+Node: Editor API --- Modes299611
+Node: Editor API --- Files300800
+Node: Editor API --- JSON317977
+Node: Editor API --- Processes324803
+Node: Editor API --- Folds410724
+Node: Editor API --- Key Bindings421483
+Node: Editor API --- Modules421849
+Node: Editor API --- Hooks428628
+Node: Editor API --- Loading429418
+Node: Editor API --- Syntax431338
+Node: Editor API --- Major Modes452634
+Node: Editor API --- Minor Modes470223
+Node: Editor API --- Plugins476334
+Node: Editor API --- Windows477303
+Node: Editor API --- Registers478098
+Node: Editor API --- LSP478897
+Node: Editor API --- Navigation481066
+Node: Editor API --- Count Prefix499057
+Node: Editor API --- Dired499510
+Node: Editor API --- Replace510220
+Node: Editor API --- Indent511040
+Node: Editor API --- Miscellaneous511665
+Node: Editor API --- AST592562
+Node: Editor API --- Clipboard596131
+Node: Editor API --- Terminal & Viewport596868
+Node: Editor API --- Browse URL602955
+Node: Editor API --- Confirmations607303
+Node: Testing Framework624571
+Node: Index625950
 
 End Tag Table
 

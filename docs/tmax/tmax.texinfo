@@ -750,6 +750,12 @@ Reload the init file.
 
 Press @kbd{Escape} to cancel M-x mode without executing a command.
 
+A command defined in the session is offered as soon as it is defined.  A
+command typed at the prompt of the REPL (@code{tlisp-repl}), evaluated by
+@code{eval-buffer}, or defined in the init file joins the list with no
+command to run; defined again without the @code{(interactive)} declaration,
+it leaves the list.
+
 @c ============================================================
 @node The View of a Terminal
 @section The View of a Terminal

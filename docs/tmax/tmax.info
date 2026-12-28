@@ -642,6 +642,12 @@ Examples:
 
    Press ‘Escape’ to cancel M-x mode without executing a command.
 
+   A command defined in the session is offered as soon as it is defined.
+A command typed at the prompt of the REPL (‘tlisp-repl’), evaluated by
+‘eval-buffer’, or defined in the init file joins the list with no
+command to run; defined again without the ‘(interactive)’ declaration,
+it leaves the list.
+
 
 File: tmax.info,  Node: The View of a Terminal,  Next: The List of the Agents,  Prev: M-x Mode,  Up: Editing Modes
 
@@ -6978,39 +6984,39 @@ Node: Characters18144
 Node: Visual Mode19663
 Node: Command Mode21228
 Node: M-x Mode22859
-Node: The View of a Terminal23816
-Node: The List of the Agents26246
-Node: The Buffer of the Agents29070
-Node: Major Modes31971
-Node: Built-in Major Modes33076
-Node: The Index of a Buffer40552
-Node: Mode Detection41548
-Node: Buffers of the Tools44454
-Node: The Buffer of the REPL73987
-Node: The Prompt Buffer of a Program83221
-Node: The GitHub Console87477
-Node: Pages of Help89342
-Node: Minor Modes103147
-Node: Key Bindings104340
-Node: Operators and Text Objects218230
-Node: Search and Replace220552
-Node: Kill Ring224634
-Node: Buffer Management226405
-Node: Dired229265
-Node: Markdown235842
-Node: The Markdown Datatable267807
-Node: The filter of the view276189
-Node: The edit of the tags279420
-Node: The marks of the view283373
-Node: The refile284868
-Node: Saved views290511
-Node: The ADW View292925
-Node: Configuration299836
-Node: Plugin System307583
-Node: Frontends309783
-Node: Troubleshooting311857
-Node: Command Reference314326
-Node: Index320940
+Node: The View of a Terminal24130
+Node: The List of the Agents26560
+Node: The Buffer of the Agents29384
+Node: Major Modes32285
+Node: Built-in Major Modes33390
+Node: The Index of a Buffer40866
+Node: Mode Detection41862
+Node: Buffers of the Tools44768
+Node: The Buffer of the REPL74301
+Node: The Prompt Buffer of a Program83535
+Node: The GitHub Console87791
+Node: Pages of Help89656
+Node: Minor Modes103461
+Node: Key Bindings104654
+Node: Operators and Text Objects218544
+Node: Search and Replace220866
+Node: Kill Ring224948
+Node: Buffer Management226719
+Node: Dired229579
+Node: Markdown236156
+Node: The Markdown Datatable268121
+Node: The filter of the view276503
+Node: The edit of the tags279734
+Node: The marks of the view283687
+Node: The refile285182
+Node: Saved views290825
+Node: The ADW View293239
+Node: Configuration300150
+Node: Plugin System307897
+Node: Frontends310097
+Node: Troubleshooting312171
+Node: Command Reference314640
+Node: Index321254
 
 End Tag Table
 
