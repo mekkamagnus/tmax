@@ -28,7 +28,7 @@
 ;; and the second ends the first. The path is made absolute first, and `~` counts
 ;; from the home folder: the program itself would not read `~`. Without FILE the
 ;; program starts with REPL-ARGS in the buffer REPL-BUFFER: the arguments that make it a REPL
-;; on a pipe (node -i, python3 -i), where it would print no prompt.
+;; on a pipe (node -i, python3 -i); the prompt it prints is a line of the transcript (#525).
 ;; A file that is not on the disk is refused: a mistyped path starts nothing.
 ;; The buffer opens in the insert state, the cursor on its input line.
 (defun comint-run-program (label program repl-args repl-buffer file)
@@ -176,7 +176,8 @@
   (buffer-set-fixed-lines line)
   (buffer-replace-range line 0 line (length (buffer-line line)) text)
   (buffer-set-fixed-lines (+ line 1))
-  (undo-history-forget))
+  (undo-history-forget)
+  nil)
 
 ;; TEXT is what the stream STREAM of the program of the buffer NAME wrote since the reader gave the last of it, and the line does not end
 ;; yet (a provisional text: the reader gives it after a short pause). It is shown in its buffer: joined to the text of the line the
@@ -208,9 +209,17 @@
          ((not stream) (comint-transcript-add text))
          ;; the rest of a line: it ends with its break (nothing but the break when all of it was given already)
          ((> (length (string-split text "\n")) 1)
-          (if live
-              (progn (comint-tail-rewrite live (concat (buffer-line live) (car (string-split text "\n")))) (comint-tail-forget name stream))
-            (comint-transcript-add text)))
+          (cond
+           ;; the provisional line is still the last line: it takes the rest of its line and is a line like any other
+           (live (progn (comint-tail-rewrite live (concat (buffer-line live) (car (string-split text "\n"))))
+                        (comint-tail-forget name stream)))
+           ;; the provisional line is no longer the last line and the rest of ITS line is empty (a program that asks, reads a line,
+           ;; and ends the line of its prompt after it): that line stands whole as it is, and no empty line is added for its end
+           ;; (round 1, finding 6)
+           ((string= (car (string-split text "\n")) "")
+            (let ((after (substring text 1)))
+              (if (string= after "") nil (comint-transcript-add after))))
+           (t (comint-transcript-add text))))
          (t (comint-tail-show name stream text)))))))
 
 ;; THE KEYS.
