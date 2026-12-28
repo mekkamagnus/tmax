@@ -5,7 +5,7 @@ Status: **PIECE 1 (#523) LANDED on main `f3351b3be` on 2026-12-28 at 08:48** (th
 rebased four times under the piece. **PIECE 2 (#525): BUILT on the branch `issue-523`** — the reader gives a part of a line after a pause
 of 50 ms and at an input sent, with its stream and a mark; the module shows it as a provisional line of the transcript, rewritten while it is
 the last line; its rows are written (the rows C-12 to C-18 of `test/unit/comint-prompt-525.test.ts` and the row `C-12 (#525)` of the real
-client); its red on main is measured next, then its first round of grading. Pieces 3 to 5 are not started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
+client); its rows are SEEN RED on main (19 of 19; the record, under "The rows seen red on main (piece 2)"); its first round of grading is made next. Pieces 3 to 5 are not started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
 piece 1 under Open stay proposals (Q-4, Q-11 and Q-12 are asked of the user); the four of piece 2 (Q-13 to Q-16) are asked of the user.
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record
