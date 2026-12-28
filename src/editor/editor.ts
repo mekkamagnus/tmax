@@ -40,6 +40,13 @@ import { Either } from "../utils/task-either.ts";
  */
 const HIGHLIGHT_RECOMPUTE_VIEWPORT_LINES = 50;
 
+/**
+ * Whether a value is a function that declared itself a command: the flag a defun's `(interactive)` sets, or
+ * the one the interpreter sets for a builtin that declares itself a command (#839). ONE test for the two readers
+ * that say of a name whether it is a command: the table of the callables and the names of the session (#872).
+ */
+const isCommandValue = (value: TLispValue): boolean => value.type === "function" && (value as TLispFunction).interactive === true;
+
 import { renderDiagnostic } from "../tlisp/diagnostic-renderer.ts";
 import { currentScope, runInScope, type EvaluationScope } from "../tlisp/evaluation-scope.ts";
 import { ErrorReporter } from "./error-report.ts";
@@ -1762,7 +1769,7 @@ export class Editor {
       // A callable is an M-x command candidate iff its function carries the declaration: the flag a
       // defun's `(interactive)` sets, or the one the interpreter sets for a builtin that declares itself a
       // command (#839).
-      const isCommand = (fn: TLispFunction): boolean => fn.interactive === true;
+      const isCommand = (fn: TLispFunction): boolean => isCommandValue(fn);
 
       const seen = new Set<string>();
       const all: TLispValue[] = [];
@@ -1824,10 +1831,15 @@ export class Editor {
       // bound there: a defun, a defvar, a defmacro, at the prompt of the REPL, by eval-buffer, eval-defun or
       // the init file. That environment is an empty child of the builtins' (evaluator.ts), so its own
       // bindings are those names and no builtin is among them; a name private to a module lives in the
-      // environment of its module, not here. A FACT for the completion at point, in the shape of the
-      // entries of `callable-command-details`: `callable` says whether that table already holds the name
+      // environment of its module, not here. A FACT for the completion at point and for the cache of M-x, in
+      // the shape of the entries of `callable-command-details`: `callable` says whether that table already
+      // holds the name
       // (a function, or a name a module exports with a function value — the two tests that table makes),
       // so that a caller offers each name once. What is offered is the module's decision.
+      // #872: `interactive` says whether the binding of the SESSION under that name is a command — the same
+      // test the table makes; an export of a module is not looked at, since the binding of the session hides
+      // it there. With the generation of the registry it is what the cache of M-x is keyed on: a function
+      // defined again as a command under its name and its docstring changes this key and nothing else.
       const env = this.interpreter.globalEnv;
       const exported = this.interpreter.moduleRegistry.allExports();
       return createList([...env.bindings.keys()].sort().map((name) => {
@@ -1837,6 +1849,7 @@ export class Editor {
           ["name", createString(name)],
           ["documentation", createString((docstringOf(name, own) ?? "").split("\n")[0] ?? "")],
           ["callable", createBoolean(value.type === "function" || exported.get(name)?.value.type === "function")],
+          ["interactive", createBoolean(isCommandValue(value))],
         ]);
       }));
     });
@@ -1845,7 +1858,8 @@ export class Editor {
       if (args.length !== 0) throw new Error("module-registry-generation requires no arguments");
       // BUG-78: cheap cache-invalidation token for the M-x candidate-build.
       // Bumps whenever a module is registered/loaded, so the candidate cache can
-      // recompute only when the command set could have changed.
+      // recompute only when the command set could have changed. One of the two
+      // facts of the key of that cache since #872: the other is `session-defined-names`.
       return createNumber(this.interpreter.moduleRegistry.getGeneration());
     });
 

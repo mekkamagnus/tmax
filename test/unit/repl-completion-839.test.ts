@@ -97,7 +97,7 @@ describe("#839 piece 3 — completion at the prompt of the REPL", () => {
 
   // ── C-2: the fact ────────────────────────────────────────────────────────────────────────────────────────
 
-  test("C-2 session-defined-names answers the names bound at the top level of the global environment: the list of a fresh editor is the environment's own bindings, in order, each with the three keys", () => {
+  test("C-2 session-defined-names answers the names bound at the top level of the global environment: the list of a fresh editor is the environment's own bindings, in order, each with the four keys", () => {
     const names = ev(editor, "(mapcar (lambda (d) (hashmap-get d \"name\")) (session-defined-names))") as string[];
     // the environment read by its OTHER reader: the bindings the interpreter's global environment owns
     const own = [...editor.getInterpreter().globalEnv.bindings.keys()].sort();
@@ -107,7 +107,8 @@ describe("#839 piece 3 — completion at the prompt of the REPL", () => {
     expect(entries.type).toBe("list");
     for (const entry of entries.value as { type: string; value: Map<string, unknown> }[]) {
       expect(entry.type).toBe("hashmap");
-      expect([...entry.value.keys()].sort()).toEqual(["callable", "documentation", "name"]);
+      // three keys as built by #839 piece 3; `interactive` since #872 (the key of the cache of M-x)
+      expect([...entry.value.keys()].sort()).toEqual(["callable", "documentation", "interactive", "name"]);
     }
     expectLeft(editor.getInterpreter().execute('(session-defined-names "x")'), "an argument is refused");
   });

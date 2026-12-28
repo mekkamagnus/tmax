@@ -4,14 +4,24 @@
 ;; execute-extended-command.tlisp --- M-x through generic completion
 
 (defvar command-completion-candidates (list))
-;; BUG-78: the candidate-build (callable-command-details + filter + mapcar)
-;; only changes when a module loads. Cache it for the session, keyed on
-;; module-registry-generation (bumps on every register/load). The build cost
-;; ~280ms at BUG-78 time (1,164 candidates); post-#234 it is ~8ms (median,
-;; 234 candidates) — still worth caching, but no longer user-perceptible
-;; (#238 / ADR-0268 re-profile; the cache stays).
+;; BUG-78: the candidate-build (callable-command-details + filter + mapcar) is
+;; cached for the session. The build cost ~280ms at BUG-78 time (1,164
+;; candidates); post-#234 it is ~8ms (median, 234 candidates) — still worth
+;; caching, but no longer user-perceptible (#238 / ADR-0268 re-profile; the
+;; cache stays).
+;; #872: the cache is keyed on TWO facts, everything its candidates can change
+;; by: module-registry-generation (bumps on every register/load) AND the names
+;; of the session (session-defined-names: what evaluation bound at the top
+;; level, each entry saying whether the name is a command). Keyed on the
+;; generation alone, a command defined at the prompt of the REPL was a
+;; candidate only after a module loaded. The completion at point reads the same
+;; two facts (at-point.tlisp) and keeps them apart the same way.
+;; `command-completion-cache-gen` is read and set by bench/completion-helpers.ts.
 (defvar command-completion-cache nil)
 (defvar command-completion-cache-gen -1)
+;; The names of the session the cache was built with, as `session-defined-names`
+;; answered them (compared with `equal`, which is deep on a list of hashmaps).
+(defvar command-completion-cache-names -1)
 
 (defun command-detail-candidate (details)
   (hashmap
@@ -33,24 +43,30 @@ should-*) which must never appear in M-x."
          (not (or (string-prefix-p "trt-" name)
                   (string-prefix-p "should-" name))))))
 
-;; BUG-78; it took ~280 ms then and ~8 ms after #234 (#238); SPEC-115.
+;; BUG-78; it took ~280 ms then and ~8 ms after #234 (#238); SPEC-115. The key of the cache: #872.
 (defun command-completion-refresh ()
-  "Refresh the M-x candidate snapshot, cached across the session.
-The candidate-build (callable-command-details + filter + mapcar) only changes
-when a module loads, so it is cached and recomputed only when
-module-registry-generation bumps. The build takes about 8 ms, so the cache
-is a cheap win, not a fix of a latency.
-Takes the commands only (those that declared interactive) and strips
-test-infrastructure names."
-  (let ((gen (module-registry-generation)))
-    (if (and command-completion-cache (= gen command-completion-cache-gen))
+  "Build the candidates of the extended command when they can have changed, and keep them for the session.
+The candidates are the commands of the interactive table, and they change
+when a module loads (the generation of the registry moves) or when an
+evaluation binds a name at the top level of the session: session-defined-names
+answers those names and says of each whether it is a command. The cache is
+keyed on both facts, as the table of the completion at point is, so a command
+defined at the prompt of the REPL, by eval-buffer or by the init file is
+offered at once. Read warm, nothing is built again. The test-infrastructure
+names (trt-, should-) are stripped."
+  (let ((gen (module-registry-generation))
+        (names (session-defined-names)))
+    (if (and command-completion-cache
+             (= gen command-completion-cache-gen)
+             (equal names command-completion-cache-names))
       (set! command-completion-candidates command-completion-cache)
       (progn
         (set! command-completion-candidates
           (mapcar "command-detail-candidate"
             (filter "command-detail-interactive-p" (callable-command-details t))))
         (set! command-completion-cache command-completion-candidates)
-        (set! command-completion-cache-gen gen)))))
+        (set! command-completion-cache-gen gen)
+        (set! command-completion-cache-names names)))))
 
 (defun command-completion-table (input action)
   "Completion table for callable T-Lisp commands."

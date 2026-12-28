@@ -754,7 +754,7 @@ describe("SPEC-429 S-8: by the keys", () => {
     expect(pageText.includes(NONE)).toBe(false);
   }, 30_000);
 
-  test("the limit of the cache of M-x: a function defined again after the prompt was opened keeps the line of the cache in the prompt (until a module is registered), while the list read again and its page show its new docstring", async () => {
+  test("the cache of M-x: a function defined again after the prompt was closed shows ITS line in the prompt at the next opening — as the list read again and its page do — and a module registered builds the cache again (before #872 the prompt kept the line of the cache until a module was registered)", async () => {
     const ed = await open();
     /** `SPC ;`, `undo`, the rows of the prompt that name undo, then Escape. */
     const promptOf = async (): Promise<string[]> => {
@@ -771,9 +771,11 @@ describe("SPEC-429 S-8: by the keys", () => {
     evalRaw(ed, '(defun undo () "the words of the user for undo" (interactive) nil)');
     expect(evalRaw(ed, '(hashmap-get (car (filter (lambda (d) (string= (hashmap-get d "name") "undo")) (callable-command-details t))) "documentation")')).toBe("the words of the user for undo");
     expect(evalRaw(ed, '(hashmap-get (describe-function-data "undo") "docstring")')).toBe("the words of the user for undo");
-    // the prompt of M-x is built from a snapshot of the list that is kept until a module loads (BUG-78)
-    expect((await promptOf()).map((row) => row.includes(descriptionOf("undo")))).toEqual([true]);
-    // the cache is dropped when a module is registered (the generation of the registry moves): the prompt shows the words of the user
+    // the cache of M-x is keyed on the names of the session too (#872; before, a function defined again kept the
+    // line of the cache until a module was registered): the prompt shows the words of the user at once
+    const afterDefinition = (await promptOf()).map((row) => row.includes("the words of the user for undo"));
+    expect(afterDefinition).toEqual([true]);
+    // a module registered builds the cache again (the generation of the registry moves): the prompt still shows the words of the user
     evalRaw(ed, "(defmodule zz-429-cache-429 (export zz-429-nothing) (defun zz-429-nothing () nil))");
     expect((await promptOf()).map((row) => row.includes("the words of the user for undo"))).toEqual([true]);
   }, 30_000);

@@ -258,7 +258,6 @@ const R3_SPEAKS_OF: [string, string][] = [
   ["bound to a function", "a name bound to a function"],
   ["bound to the value it has", "a variable bound to its last value"],
   ["is bound to no macro", "whether the head of a form is a macro"],
-  ["M-x candidate", "the candidates of M-x"],
   ["M-x source", "the source of the commands of M-x"],
   ["M-x only", "when M-x runs"],
   ["M-x command", "what a helper is not, or the commands a person took"],
