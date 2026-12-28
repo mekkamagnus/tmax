@@ -119,23 +119,24 @@
       (nth (- (length parts) 1) parts)
       source)))
 
-(defun occur-bands (record source)
-  "The bands of the row of RECORD, as the engine of the rows lays them out: the band of the buffer searched (SOURCE, by the name of its file: occur-name-of) and the band of the number of its line. A row of occur has no state."
-  (list (editor/commands/rows/rows-file-band (occur-name-of source))
-        (editor/commands/rows/rows-line-band record)))
-
 (defun occur-pieces (records source pattern width name)
-  "The pieces of the list of the buffer NAME as the engine of the rows draws them (rows-draw): its first line — the count of the rows, the pattern and the buffer searched, in the face of a heading of the help —, then one piece by record of RECORDS (the lines of its row for a text of WIDTH cells, the record, the ranges with a face of its first line); a record marked in the list shows a star."
-  (let ((header (format "%d matches for \"%s\" in %s:" (length records) pattern source)))
+  "The pieces of the list of the buffer NAME as the engine of the rows draws them (rows-draw): its first line — the count of the rows, the pattern and the buffer searched, in the face of a heading of the help —, then one piece by record of RECORDS (the lines of its row for a text of WIDTH cells, the record, the ranges with a face of its first line); a record marked in the list shows a star. The bands of a row are the band of the buffer searched (by the name of its file: occur-name-of) and the band of the number of its line; a row of occur has no state. The band of the buffer and the ranges with a face are the same on every row (the band of the file in grey; the number has no face): they are made ONCE, not once by row."
+  (let ((header (format "%d matches for \"%s\" in %s:" (length records) pattern source))
+        (file-band (editor/commands/rows/rows-file-band (occur-name-of source)))
+        (faces (editor/commands/rows/rows-row-faces
+                 (list (editor/commands/rows/rows-file-band (occur-name-of source))
+                       (editor/commands/rows/rows-line-band (hashmap "line" 0)))
+                 nil)))
     (append (list (list (list header) nil (list (list 0 (length header) "help-heading"))))
             (mapcar (lambda (record)
-                      (list (editor/commands/rows/rows-row-lines (occur-bands record source)
+                      (list (editor/commands/rows/rows-row-lines (list file-band
+                                                                     (editor/commands/rows/rows-line-band record))
                                                                  (hashmap-get record "text")
                                                                  (list)
                                                                  width
                                                                  (editor/commands/rows/rows-marked-p name record))
                             record
-                            (editor/commands/rows/rows-row-faces (occur-bands record source) nil)))
+                            faces))
                     records))))
 
 (defun occur-draw (keep)
