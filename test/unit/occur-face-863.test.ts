@@ -289,6 +289,26 @@ describe("SPEC-863 piece 2: occur is a face on the engine of the rows", () => {
     ]);
   });
 
+  test("C-15 the blanks of a line: the blanks at its start are kept (the indentation of a line of code), a tab is one blank and a run of blanks inside is one", async () => {
+    const { ed, source } = await listed(["    indented TARGET", "a  b\tc TARGET", "TARGET\tat the end  "].join(NL));
+    expect(linesOf(ed)).toEqual([
+      `3 matches for "TARGET" in ${source}:`,
+      rowOf(source, 0, "    indented TARGET"),
+      rowOf(source, 1, "a b c TARGET"),
+      rowOf(source, 2, "TARGET at the end"),
+    ]);
+    // an indented line longer than its room wraps under the title column, its indentation on its first line alone
+    const long = Array.from({ length: 16 }, (_, i) => `word${i}`).join(" ");
+    const second = await listed([`    ${long} TARGET`, "beta TARGET"].join(NL));
+    const page = linesOf(second.ed);
+    const end = page.findIndex((line) => line.includes("beta TARGET")); // the first line of the second row
+    const wrapped = page.slice(1, end);
+    // the first line of the row keeps the indentation of the line; the lines after stand under the title column; the words are all there, in their order
+    expect(wrapped[0]!.slice(25, 34)).toBe("    word0");
+    expect(wrapped.slice(1).map((line) => line.length - line.trimStart().length)).toEqual(wrapped.slice(1).map(() => 25));
+    expect(wrapped.map((line) => line.slice(25).trim()).join(" ").split(/\s+/)).toEqual([...long.split(" "), "TARGET"]);
+  });
+
   // ── C-16: the three jumps ──────────────────────────────────────────────────────────────────────────────────
 
   test("C-16 Enter lands in the buffer searched on the line AND ON THE COLUMN of the match, for each row", async () => {
