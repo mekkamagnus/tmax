@@ -6959,7 +6959,13 @@ is read with ‘comint-buffer-p’.
      Bun, which starts the program: the text is Bun's, and the buffer is
      made before the start is tried, so it stays.  The commands
      ‘run-node’ and ‘run-python’ of the core give the name of their
-     buffer as the third argument, and show that buffer (#500).
+     buffer as the third argument, and show that buffer (#500).  Without
+     a file it is the buffer of their REPL. With a file it is
+     ‘*LABEL:NAME*’, the name of the file without its folder
+     (‘*node:x.js*’), and ‘*LABEL:NAME*<N>’ for another file of that
+     name, for the first N from 2 that no buffer has: a buffer belongs
+     to its file, and a buffer of another file keeps its name, its text
+     and its program (#528).
           (let ((command "sh") (args (list "-c" "echo hi")) (buffer-name "*hi*")) (comint-run command args buffer-name))  ; => "*hi*"
           (comint-list)                                 ; => ("*hi*")
           (comint-buffer-p "*hi*")                      ; => t
@@ -11729,7 +11735,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  715)
+                                                             (line  721)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11750,7 +11756,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  715)
+                                                             (line  721)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11806,31 +11812,31 @@ Node: Editor API --- Modes299611
 Node: Editor API --- Files300800
 Node: Editor API --- JSON317977
 Node: Editor API --- Processes324803
-Node: Editor API --- Folds411305
-Node: Editor API --- Key Bindings422064
-Node: Editor API --- Modules422430
-Node: Editor API --- Hooks429209
-Node: Editor API --- Loading429999
-Node: Editor API --- Syntax431919
-Node: Editor API --- Major Modes453215
-Node: Editor API --- Minor Modes470804
-Node: Editor API --- Plugins476915
-Node: Editor API --- Windows477884
-Node: Editor API --- Registers478679
-Node: Editor API --- LSP479478
-Node: Editor API --- Navigation481647
-Node: Editor API --- Count Prefix499638
-Node: Editor API --- Dired500091
-Node: Editor API --- Replace510801
-Node: Editor API --- Indent511621
-Node: Editor API --- Miscellaneous512246
-Node: Editor API --- AST593143
-Node: Editor API --- Clipboard596712
-Node: Editor API --- Terminal & Viewport597449
-Node: Editor API --- Browse URL603536
-Node: Editor API --- Confirmations607884
-Node: Testing Framework625152
-Node: Index626531
+Node: Editor API --- Folds411690
+Node: Editor API --- Key Bindings422449
+Node: Editor API --- Modules422815
+Node: Editor API --- Hooks429594
+Node: Editor API --- Loading430384
+Node: Editor API --- Syntax432304
+Node: Editor API --- Major Modes453600
+Node: Editor API --- Minor Modes471189
+Node: Editor API --- Plugins477300
+Node: Editor API --- Windows478269
+Node: Editor API --- Registers479064
+Node: Editor API --- LSP479863
+Node: Editor API --- Navigation482032
+Node: Editor API --- Count Prefix500023
+Node: Editor API --- Dired500476
+Node: Editor API --- Replace511186
+Node: Editor API --- Indent512006
+Node: Editor API --- Miscellaneous512631
+Node: Editor API --- AST593528
+Node: Editor API --- Clipboard597097
+Node: Editor API --- Terminal & Viewport597834
+Node: Editor API --- Browse URL603921
+Node: Editor API --- Confirmations608269
+Node: Testing Framework625537
+Node: Index626916
 
 End Tag Table
 

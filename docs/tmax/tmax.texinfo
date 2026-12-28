@@ -1925,7 +1925,17 @@ the reason.  What was sent never comes back with @kbd{u}.  @kbd{M-x}
 
 Node.js started with no file is a REPL (it is started as @code{node -i}): it
 prints its banner, and each input is answered under it.  With a file, Node.js
-runs the file and exits.
+runs the file and exits; Python runs it the same way.  The file is the
+argument of the command, and the prompt of @kbd{M-x} asks for none: the file
+is given by a form at @kbd{M-:} (@code{eval-expression}), for example
+@code{(run-node "~/a/x.js")}.  The buffer is named after the file, without
+its folder: @code{*node:x.js*} is the buffer of @file{x.js}, and
+@code{*python:x.py*} that of @file{x.py}.  Another file with that name, in
+another folder, has its own buffer, @code{*node:x.js*<2>}, and the program of
+the first goes on running in @code{*node:x.js*}; the next one has
+@code{*node:x.js*<3>}.  A buffer belongs to its file: a file run again takes
+the buffer it had, where its program before is ended and what the buffer held
+is lost.
 
 The prompt @samp{>>> } of Python is on its own line above the input as
 soon as Python writes it, and again under the answer of each input.  A

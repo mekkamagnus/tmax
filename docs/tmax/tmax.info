@@ -1760,7 +1760,16 @@ current in this mode.
 
    Node.js started with no file is a REPL (it is started as ‘node -i’):
 it prints its banner, and each input is answered under it.  With a file,
-Node.js runs the file and exits.
+Node.js runs the file and exits; Python runs it the same way.  The file
+is the argument of the command, and the prompt of ‘M-x’ asks for none:
+the file is given by a form at ‘M-:’ (‘eval-expression’), for example
+‘(run-node "~/a/x.js")’.  The buffer is named after the file, without
+its folder: ‘*node:x.js*’ is the buffer of ‘x.js’, and ‘*python:x.py*’
+that of ‘x.py’.  Another file with that name, in another folder, has its
+own buffer, ‘*node:x.js*<2>’, and the program of the first goes on
+running in ‘*node:x.js*’; the next one has ‘*node:x.js*<3>’.  A buffer
+belongs to its file: a file run again takes the buffer it had, where its
+program before is ended and what the buffer held is lost.
 
    The prompt ‘>>> ’ of Python is on its own line above the input as
 soon as Python writes it, and again under the answer of each input.  A
@@ -7077,29 +7086,29 @@ Node: Mode Detection41862
 Node: Buffers of the Tools44768
 Node: The Buffer of the REPL74301
 Node: The Prompt Buffer of a Program83611
-Node: The GitHub Console88220
-Node: Pages of Help90085
-Node: Minor Modes103890
-Node: Key Bindings105083
-Node: Operators and Text Objects218062
-Node: Search and Replace220384
-Node: Kill Ring228521
-Node: Buffer Management230292
-Node: Dired233152
-Node: Markdown239729
-Node: The Markdown Datatable271694
-Node: The filter of the view280076
-Node: The edit of the tags283307
-Node: The marks of the view287260
-Node: The refile288755
-Node: Saved views294398
-Node: The ADW View296812
-Node: Configuration303723
-Node: Plugin System311470
-Node: Frontends313670
-Node: Troubleshooting315744
-Node: Command Reference318213
-Node: Index324827
+Node: The GitHub Console88927
+Node: Pages of Help90792
+Node: Minor Modes104597
+Node: Key Bindings105790
+Node: Operators and Text Objects218769
+Node: Search and Replace221091
+Node: Kill Ring229228
+Node: Buffer Management230999
+Node: Dired233859
+Node: Markdown240436
+Node: The Markdown Datatable272401
+Node: The filter of the view280783
+Node: The edit of the tags284014
+Node: The marks of the view287967
+Node: The refile289462
+Node: Saved views295105
+Node: The ADW View297519
+Node: Configuration304430
+Node: Plugin System312177
+Node: Frontends314377
+Node: Troubleshooting316451
+Node: Command Reference318920
+Node: Index325534
 
 End Tag Table
 

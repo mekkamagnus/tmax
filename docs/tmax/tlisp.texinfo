@@ -7946,7 +7946,11 @@ buffer is made.  A program that is not found is the error of Bun, which starts t
 program: the text is Bun's, and the buffer is made before the start is tried,
 so it stays.  The commands @code{run-node} and @code{run-python} of the core
 give the name of their buffer as the third argument, and show that buffer
-(#500).
+(#500).  Without a file it is the buffer of their REPL.  With a file it is
+@code{*LABEL:NAME*}, the name of the file without its folder
+(@code{*node:x.js*}), and @code{*LABEL:NAME*<N>} for another file of that
+name, for the first N from 2 that no buffer has: a buffer belongs to its file,
+and a buffer of another file keeps its name, its text and its program (#528).
 @example
 (let ((command "sh") (args (list "-c" "echo hi")) (buffer-name "*hi*")) (comint-run command args buffer-name))  ; => "*hi*"
 (comint-list)                                 ; => ("*hi*")
