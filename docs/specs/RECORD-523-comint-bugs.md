@@ -94,6 +94,33 @@ M-7 (a form of JavaScript given to T-Lisp) and M-8 (the two streams read to thei
 the reader waited on a REPL that never ends, and the row ended by its bound of 60 s). They are mended in the probe
 (`GRADE/523/fix-probe-1.ts`) and the second run is the one the table reads.
 
+## Measured before round 1 (piece 2)
+
+On main `a54732f89` (the head of the branch before its first commit of piece 2: the code of comint is that of piece 1), on
+2026-12-28, in the editor of the process by the probe `GRADE/523/probe-main-p2.test.ts` (not committed) through `GRADE/523/one.ts`
+(a private HOME, a private socket and a private temp folder, typed by the runner), and the facts of the editor that the design rests
+on by `GRADE/523/probe-p2-design.test.ts`. Python is 3.13.7. The load of the machine was about 8; the lock was held by ROWS863 (a
+grading round). Every measure prints what it read.
+
+| Measure | By what | What was observed | Log |
+|---|---|---|---|
+| M-21 | Python on two pipes, read RAW (`Bun.spawn(["python3", "-i"], { stdin: "pipe", stdout: "pipe", stderr: "pipe" })`): every chunk of each stream with the time it came; a line sent at each step | Its ERROR stream carries the banner (two lines, 38 ms after the start) and every prompt: `>>> ` at 125 ms — with NO end of line; `>>> ` again in the same millisecond as each answer; `... ` after each line of a block; a bare `\n` when its input ends. Its OUTPUT stream carries the answers, each with its end of line (`2\n`; `0\n10\n` after a block). A traceback is three lines and its prompt on the error stream. The answer and the prompt that follows it are written in the same millisecond (2317 ms, 2317 ms; 5539, 5539; 6347, 6347). | `p523p2-probe-main-1.log` |
+| M-22 | in the editor of the process: `run-python`, the banner, then `1+1`, `Enter` | The buffer holds the two lines of the banner, `1+1`, `2` and the input line: no prompt. 4 fixed lines, the cursor (4, 0), the state `insert`. | the same |
+| M-23 | the same, then `nosuchname`, `Enter` | The buffer gains ONE line `>>> >>> Traceback (most recent call last):`: the two prompts the reader held back come out with the first line of the traceback, on one line with it. Then its two lines, `NameError: …`, and nothing: the prompt after it is held. | the same |
+| M-24 | the same, a block typed (`for i in range(2):`, `Enter`, `    print(i * 10)`, `Enter`), before and after its empty line | Before the empty line: the two lines of the block and the input line; the two `... ` prompts are held. After it: an empty line, `0`, `10`, the input line; the prompt is held. | the same |
+| M-25 | the same, then `C-c`, `C-c` | The buffer gains `>>> ... ... >>> ` (the four prompts held, on one line) and `KeyboardInterrupt`. | the same |
+| M-26 | the reader of main alone (`ComintManager.run` of a script of `sh` that writes `first`, then `a prompt> ` with no end of line, waits one second, writes `after one second` with its end of line, then answers each line it reads) | The reader gives `first` at once (6 ms); `a prompt> after one second` as ONE line when the second is over (1019 ms): the prompt is held for a second; then `echo: one` (1501 ms) and `a prompt> echo: two` (2302 ms): each prompt is held until the answer of the next line, and joined to it; at the end `a prompt> ` alone (3112 ms). | the same |
+| M-27 | a line of the transcript and the rule of the fixed lines: a change of line 2 of a buffer whose first 3 lines are fixed | Refused: `Failed to replace range: A delete from 2:0 to 2:3 would change line 2 or a line above it: the first 3 lines of this buffer (lines 0 to 2) are fixed…`. With the count of the fixed lines lowered to 2, the text of line 2 is replaced (`>>> ` becomes `>>> Traceback (most recent call last): `), and the count is raised to 3: the buffer is `["one","two",">>> Traceback (most recent call last): ","typed"]`, the cursor where it was (3, 5). | `p523p2-probe-design-1.log` |
+| M-28 | a hashmap keyed by a string made of the buffer and the stream: a key that never was; a key set to `nil` | A key that never was answers `nil`, which is falsy to `if`. A key set to `nil` answers `nil` (falsy) and the key STAYS in the list of the keys: a per-buffer map keeps at most two keys. `(concat "a" nil "b")` is `"ab"`. | the same |
+| M-29 | the callback of the reader as the tests of #165 use it | It receives two arguments: the name of the buffer and the text of a line, which ends with a line break. | the same |
+| M-30 | the cursor after a line of the transcript is inserted by the primitive alone | `buffer-insert-at-position` leaves the cursor at the end of the text it wrote (the cursor went from (1, 5) to (2, 0)); `comint-transcript-add` puts it back by hand (`cursor-move (+ line …) column`): a provisional line must go through that door. | the same |
+
+What the measures say of the design: the prompt is written by the program when it is expected (M-21) and held by the reader alone
+(M-26); the reader gives a tail only with its end of line. The answer and the next prompt come in one burst on two streams (M-21):
+a tail shown at once could land before the answer written before it, so a tail is shown after a pause and a line at once (Q-14). A
+provisional line can be rewritten with the doors the module already has (M-27), and its line is found by a hashmap keyed by the buffer
+and the stream (M-28).
+
 ## Piece 1 — Round 1 — 2026-12-28 (the verdict at 01:05:07)
 
 - **Head:** `f6d4b41fa`, `docs(specs): RECORD-523 — the rows seen red on main as they land (piece 1: 20 rows, 18 red …)`. **Grader:** glm-5.4[1m].
