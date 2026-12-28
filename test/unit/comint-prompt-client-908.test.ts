@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, afterEach } from "bun:test";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { restoreClientEnv, startTuiInPty, type PtyTuiClient, type ScreenFrame } from "../helpers/tui-client-pty.ts";
@@ -125,8 +125,8 @@ describe.skipIf(!PYTHON && !NODE)("#908 — a buffer of comint from the keyboard
   };
   /** The socket of the daemon of the test. */
   const sockPath = (): string => (server as unknown as { socketPath: string }).socketPath;
-  /** The client is up and takes keys; `M-x run-python` is typed at the prompt of M-x and Enter opens the REPL of Python (#523: another starter, its buffer and the line of its banner can be named: `run-node`). The setup proves itself. */
-  async function openPython(command: string = "run-python", buffer: string = "*python-repl*", banner: (line: string) => boolean = (line) => line.includes("copyright"), prompt: string = ">>> "): Promise<void> {
+  /** The daemon is read through an observer, the bindings of the editor are loaded, and the client is up in the normal state and takes keys. The setup proves itself. */
+  async function openClient(): Promise<PtyTuiClient> {
     const observer = new RemoteEditor(sockPath());
     await observer.start();
     const send = (m: string, p: Record<string, unknown>): Promise<unknown> => (observer as unknown as { sendRequest: (m: string, p: Record<string, unknown>) => Promise<unknown> }).sendRequest(m, p);
@@ -152,6 +152,11 @@ describe.skipIf(!PYTHON && !NODE)("#908 — a buffer of comint from the keyboard
     // the client attaches its key listener after its first frame: a pause ends before the first key (the witness
     // keys of the helper move on line 1, which here holds a comment of *scratch*, and need the bindings too)
     await sleep(700);
+    return tui;
+  }
+  /** The client is up and takes keys; `M-x run-python` is typed at the prompt of M-x and Enter opens the REPL of Python (#523: another starter, its buffer and the line of its banner can be named: `run-node`). The setup proves itself. */
+  async function openPython(command: string = "run-python", buffer: string = "*python-repl*", banner: (line: string) => boolean = (line) => line.includes("copyright"), prompt: string = ">>> "): Promise<void> {
+    tui = await openClient();
     // M-x is SPC ; in every buffer
     tui.write(" ;");
     await tui.waitForFrame((f) => /--M-X--/.test(f.text) && screenRows(f).some((row) => /^M-x\s+\d+\/\d+/.test(row)), "the prompt of M-x with its list drawn", tui.mark(), 120_000);
@@ -494,5 +499,71 @@ describe.skipIf(!PYTHON && !NODE)("#908 — a buffer of comint from the keyboard
     expect(rowsNow().slice(two - 2, two + 2)).toEqual([">>>", "1+1", "2", ">>>"]);
     // the input row is under the prompt under the answer
     await cursorAt(tui!, { row: two + 3, col: 5 }, "the cursor of the terminal on the input row under the prompt");
+  });
+
+  /**
+   * Opens the prompt of eval (M-:, `eval-expression`) in the normal state, types the FORM there and waits until the row of the
+   * prompt holds it. The form is written once and the row is read until it holds the form: under a load a key takes seconds. When
+   * the row holds nothing thirty seconds after the writing, the keys were lost (as `typeAtMx` reads it) and the form is written
+   * again, at most three times. Nothing is pressed: the caller writes `Enter`.
+   */
+  const typeAtEval = async (form: string): Promise<void> => {
+    tui!.write("\x1b:");
+    await tui!.waitForFrame((f) => /--M-X--/.test(f.text) && screenRows(f).some((row) => /^Eval:\s/.test(row)), "the prompt of eval", tui!.mark(), 120_000);
+    const heldNow = (): string | null => screenRows(tui!.frame()).find((r) => /^Eval:\s/.test(r))?.replace(/\s+(\d+\/\d+|No match)\s*$/, "").replace(/^Eval:\s*/, "") ?? null;
+    const start = Date.now();
+    let written = 0;
+    tui!.write(form);
+    written += 1;
+    for (;;) {
+      await sleep(100);
+      const held = heldNow();
+      if (held === form) return;
+      if (held !== null && held !== "" && !form.startsWith(held)) throw new Error(`the prompt of eval holds ${JSON.stringify(held)}, which ${JSON.stringify(form)} does not begin with`);
+      if (held === "" && Date.now() - start > 30_000 * written) {
+        if (written >= 3) throw new Error(`the prompt of eval holds nothing thirty seconds after the form was written three times`);
+        tui!.write(form);
+        written += 1;
+      }
+      if (Date.now() - start > 170_000) throw new Error(`the prompt of eval does not hold ${JSON.stringify(form)} after 170 seconds: it holds ${JSON.stringify(held)}`);
+    }
+  };
+
+  // Two files with one name in two folders get two buffers (SPEC-523, piece 3; the rows of the editor of the process are in
+  // comint-buffer-name-528.test.ts). A file is given to run-node by a form at M-: (the prompt of M-x asks for no file). The
+  // files are under the private HOME, so the path typed is short: `~/a/x.js` is nine cells on a row of a hundred.
+  test.skipIf(!NODE)("C-25 (#528): M-:, the form (run-node \"~/a/x.js\"), Enter: the screen holds started a/x.js and its mode line shows *node:x.js*; Escape, M-:, the form (run-node \"~/b/x.js\"), Enter: the screen holds started b/x.js alone and its mode line shows *node:x.js*<2>", { timeout: 180_000 }, async () => {
+    for (const folder of ["a", "b"]) {
+      mkdirSync(join(home!, folder), { recursive: true });
+      writeFileSync(join(home!, folder, "x.js"), [
+        `process.stdout.write("started ${folder}/x.js\\n");`,
+        'process.stdin.setEncoding("utf8");',
+        `process.stdin.on("data", (d) => process.stdout.write("${folder}/x.js got " + d));`,
+        "",
+      ].join("\n"));
+    }
+    tui = await openClient();
+    /** The rows of the screen that hold something: the line the program wrote, the row of the message (the answer of the form) and the mode line. The rows of the filler (`~ ~`) are left out. */
+    const shown = (): string[] => rowsNow().filter((r) => r !== "" && !/^\s*~ ~\s*$/.test(r));
+    const modeLine = (): string => rowsNow().at(-1) ?? "";
+    await typeAtEval('(run-node "~/a/x.js")');
+    tui!.write("\r");
+    await tui!.waitForFrame((f) => { const rows = screenRows(f); return rows.includes("started a/x.js") && /\*node:x\.js\*\s+L/.test(rows.at(-1) ?? ""); }, "the line of a/x.js on the screen and the first name in the mode line", tui!.mark(), 120_000);
+    expect(shown()).toEqual(["started a/x.js", '=> "node: *node:x.js*"', modeLine()]);
+    expect(modeLine()).toContain("--INSERT--");
+    expect(modeLine()).toMatch(/\*node:x\.js\*\s+L2 C1 \[comint\]/);
+    expect(await evalIn("(buffer-current)")).toBe("*node:x.js*");
+    // back to the normal state, where M-: opens again
+    tui!.write("\x1b");
+    await tui!.waitForFrame((f) => f.text.includes("--NORMAL--"), "the normal state", tui!.mark(), 60_000);
+    await typeAtEval('(run-node "~/b/x.js")');
+    tui!.write("\r");
+    await tui!.waitForFrame((f) => { const rows = screenRows(f); return rows.includes("started b/x.js") && /\*node:x\.js\*<2>\s+L/.test(rows.at(-1) ?? ""); }, "the line of b/x.js on the screen and the numbered name in the mode line", tui!.mark(), 120_000);
+    expect(shown()).toEqual(["started b/x.js", '=> "node: *node:x.js*<2>"', modeLine()]);
+    expect(modeLine()).toMatch(/\*node:x\.js\*<2>\s+L2 C1 \[comint\]/);
+    expect(await evalIn("(buffer-current)")).toBe("*node:x.js*<2>");
+    expect(await evalIn("(comint-list)")).toEqual(["*node:x.js*", "*node:x.js*<2>"]);
+    expect(await evalIn('(comint-process-status "*node:x.js*")')).toBe("running");
+    expect(await evalIn('(let ((cb (buffer-name))) (unwind-protect (progn (buffer-switch-silent "*node:x.js*") (buffer-lines)) (buffer-switch-silent cb)))')).toEqual(["started a/x.js", ""]);
   });
 });
