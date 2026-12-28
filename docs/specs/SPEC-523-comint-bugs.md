@@ -6,9 +6,12 @@ rebased four times under the piece. **PIECE 2 (#525) LANDED on main `bbf38015a` 
 (glm-5.4[1m]; its nine minors fixed after the 9); #525 CLOSED by one comment and the close command; the branch was rebased THREE times
 under the piece (the landings of #872, of #863 piece 2 and of #892: the LIGHTER SET each time). What it built: the reader gives a part of a
 line after a pause of 50 ms, at an input sent and before a line of the other stream, with its stream and a mark; the module shows it as a
-provisional line of the transcript, rewritten while it is the last line. Its rows are seen red on main (22 of 23; the record). Pieces 3 to 5
+provisional line of the transcript, rewritten while it is the last line. Its rows are seen red on main (22 of 23; the record). **PIECE 3 (#528)
+IS BEING BUILT** (its criteria, C-22 to C-29, were written on 2026-12-28 at 19:38, before its build): two files with one name in two folders
+get two buffers. Pieces 4 and 5
 are not started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
-piece 1 under Open stay proposals (Q-4, Q-11 and Q-12 are asked of the user); the four of piece 2 (Q-13 to Q-16) are asked of the user.
+piece 1 under Open stay proposals (Q-4, Q-11 and Q-12 are asked of the user); the four of piece 2 (Q-13 to Q-16) and the three of piece 3 (Q-17 to
+Q-19) are asked of the user.
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record
 file: `RECORD-523-comint-bugs.md` beside this file. This file changes only when the goal, a criterion, a decision, the
@@ -55,7 +58,7 @@ alone.
 |---|---|---|---|
 | 1 | #523 | A REPL of Node started without a file is a REPL; the end of the input of a program is a real end of file; `C-d` sends it; `comint-eof` is a command of `M-x` | C-1 to C-11 (below, written before the build; C-3 and C-4 amended after rounds 1 and 2) |
 | 2 | #525 | A text that does not end a line (the prompt `>>> ` of Python) is shown when the program writes it, as a provisional line of the transcript that takes the whole line when its end comes; through a real client | C-12 to C-21 (below, written before the build) |
-| 3 | #528 | `run-node a/x.js` and `run-node b/x.js`: two buffers, two programs; the second ends neither the first nor its program | written before its build |
+| 3 | #528 | `run-node a/x.js` and `run-node b/x.js`: two buffers, two programs; the second ends neither the first nor its program | C-22 to C-29 (below, written before the build) |
 | 4 | #623, #651 (and #952 when its rows show that it comes from the cause of #623) | `comint-kill` and the end of the editor end the program and what it started; `comint-list` names no buffer whose program is ended; the end of a program is one code path | written before its build |
 | 5 | #524 | ADR-0197 and SPEC-100 say what the code did at the decision and what each landing since changed (a documentation piece: bar 9, at most three rounds) | written before its build |
 
@@ -229,9 +232,55 @@ piece (SPEC-908, Q-6; SPEC-948, Q-9).
 | C-20 | The three typechecks pass | `bun run typecheck:src`, `typecheck:test`, `typecheck` |
 | C-21 | The landing of the piece holds the checks the order names and their evidence is read `(record)` | the Evidence of the record |
 
-## The criteria of pieces 3 to 5
+## Piece 3 — #528: two files with one name in two folders get two buffers
 
-Written in this file before the build of each piece, in a commit of its own: piece 3 when piece 2 has landed.
+### What is built
+
+**The module** (`src/tlisp/core/commands/comint.tlisp`, the rule). TypeScript changes not at all: no primitive enters, and
+`comint-run` makes a new, empty buffer under the name it is given, as before. `run-node` and `run-python` with a file choose the
+name of the buffer before the program starts. The name says the file without its folder, by the decision of the user (Q-2 of
+#500): `*LABEL:NAME*`. A buffer of ANOTHER file of that name makes the name `*LABEL:NAME*<N>`, for the first N from 2 — the way
+the views of a terminal are named (`terminal-view-free-name`, #681). **A buffer belongs to its file.** The module keeps the path
+of the file by the name of the buffer (`comint-paths`), written by the run that takes the name. A run of a file reads the names in
+their order (`*LABEL:NAME*`, `*LABEL:NAME*<2>`, `*LABEL:NAME*<3>`, …) and:
+
+| The name it reads | What the run does |
+|---|---|
+| no buffer has it | takes it: a new buffer, and its program in it |
+| a buffer has it, and the table says it is the buffer of THIS file | takes it: the program of the run before is ended and the buffer is new and empty, as on main (the row of #500, "a second run of one file") |
+| a buffer has it, and the table says it is the buffer of ANOTHER file, or names no run | reads the next name: that buffer keeps its name, its text and its program |
+
+The table is read only for a name a buffer has. It is the interpreter's, as the provisional lines of piece 2 are (`comint-tails`).
+Without FILE the two commands start their REPL in `*node-repl*` and `*python-repl*`, as before.
+
+**What a person sees.** The status line names the buffer the command opened, and the mode line shows it:
+
+```text
+(run-node "~/a/x.js")   node: *node:x.js*
+(run-node "~/b/x.js")   node: *node:x.js*<2>      (a/x.js goes on running in *node:x.js*, and what it wrote stays there)
+(run-node "~/c/x.js")   node: *node:x.js*<3>
+(run-node "~/a/x.js")   node: *node:x.js*         (the buffer of a/x.js again: new and empty; its run before is ended)
+```
+
+A file is given to the two commands as their argument. The prompt of `M-x` asks for none: from the keyboard a file is run by a
+form at `M-:` (Q-19), and the manual says so in one sentence, where it said nothing of a file before this piece.
+
+### The criteria of piece 3
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-22 | `run-node a/x.js`, then `run-node b/x.js`, the two programs running: the second answers `node: *node:x.js*<2>` and shows that buffer, which holds what `b/x.js` writes; `*node:x.js*` keeps what `a/x.js` wrote, its program still runs and answers a line sent to it; `comint-list` names the two buffers; no name holds a folder | `test/unit/comint-buffer-name-528.test.ts`, the rows `C-22 …` |
+| C-23 | The numbers: a third file of that name gets `*node:x.js*<3>`; the first name that no buffer has is taken (when the buffer `<2>` is gone, the next file of that name gets `<2>`); `run-python` names `*python:x.py*` and `*python:x.py*<2>` the same way; the name is that of the file, whatever characters it holds (a quote); a file of another name has its own buffer, as before (a row that guards what must not change) | the same file, the rows `C-23 …` |
+| C-24 | A buffer belongs to its file: the same file run again takes the buffer it had — its program before is ended, the buffer is new and empty and holds the output of the second run alone, while the first runs and after it has exited; a file whose program has exited keeps its buffer and what it wrote when another file of that name is run (the second takes `<2>`); without a file the two commands open `*node-repl*` and `*python-repl*` as before (a row that guards what must not change) | the same file, the rows `C-24 …` |
+| C-25 | Through the real client in a pseudo-terminal: `M-:`, the form `(run-node "~/a/x.js")`, `Enter`: the screen holds `started a/x.js` and its mode line shows `*node:x.js*`; Escape, `M-:`, the form `(run-node "~/b/x.js")`, `Enter`: the screen holds `started b/x.js` alone and its mode line shows `*node:x.js*<2>`; the daemon names the two buffers, the program of the first running | the same file, the row `C-25 …` |
+| C-26 | The papers say what the code does: the comment of `comint-run-program` and of the function that names the buffer say the rule; the entry `comint-run` of the reference says what names the two commands give, and its Info file is built again; the manual says, in the section of the prompt buffer of a program, how a file is run, the name of its buffer, the numbered names and that a buffer belongs to its file; the line of SPEC-500 that said the two files have one buffer names this piece; every reader of the manual, of the keys and of the reference passes, and the readers that count the callables, the commands and the names of the API count what they counted before the piece (it adds none) | the same file, the rows `C-26 …`; `test/unit/tlisp-reference-469.test.ts`, `test/unit/manual-keys-470.test.ts`, `test/unit/manual-mode-keys-470.test.ts`, `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts`, `test/unit/editor-api-registry.test.ts` |
+| C-27 | Every new row is seen red before the change with the files of code of main `51e919f0c` as the base of the branch holds them, save the rows that guard what must not change (green there by design), and green on the head of each round `(record)` | the table of the record |
+| C-28 | The three typechecks pass | `bun run typecheck:src`, `typecheck:test`, `typecheck` |
+| C-29 | The landing of the piece holds the checks the order names and their evidence is read `(record)` | the Evidence of the record |
+
+## The criteria of pieces 4 and 5
+
+Written in this file before the build of each piece, in a commit of its own.
 
 ## The criteria of the row
 
@@ -264,12 +313,19 @@ Every member is found by a search of the code on main `fe512888b`.
 | The calls of the reader of a stream (`readLines`) and what it gives | 2 calls (the output and the errors of the program), 2 arguments to the callback (the buffer, a line) on main; with piece 2: FOUR arguments always (the buffer, the text, the name of its stream, the mark of a tail); a part of a line is marked so | `rg -n 'readLines\(' src/editor/api/comint-ops.ts`; `rg -n 'manager.run\(' src/editor/api/comint-ops.ts` |
 | The arguments of `comint-output` in the module and in the wiring of the editor | 2 (the buffer, a text that ends with a line break) on main; 3 with piece 2 (the stream of a provisional text, or `nil`) | `rg -n 'comint-output' src` |
 | The sentences of the manual that the pieces change | piece 1: 1 (`tmax.texinfo:1917-1918`, "Node.js started with no file is not a REPL on the pipe …") | `rg -n 'not a REPL\|stays empty' docs/tmax/tmax.texinfo` |
+| The places that build the name of the buffer of a FILE for a program of comint (piece 3) | 1 on main `51e919f0c`: `comint-run-program` (`comint.tlisp:41`, `*LABEL:NAME*` always); with piece 3: 2 (that line calls `comint-buffer-name-for`, which reads the table) | `rg -n 'last \(string-split path "/"\)' src` |
+| The names numbered after a first of one name in the core, before piece 3 | 2: `terminal-view-free-name` (`*terminal*<N>`, N from 2, the first that is free: `shell.tlisp:115-123`) and `help-source-new` (`BASE <N>`, a page of the source of a definition: `describe.tlisp:1923-1931`). Piece 3 takes the first form (a buffer of the editor) | `rg -n -F '<" (number-to-string' src` |
+| The rows on main that pin a name `*node:…*` or `*python:…*` | 22 lines in 2 files: `test/unit/run-commands-500.test.ts` (20) and `test/unit/comint-repl-523.test.ts` (2); each names the FIRST name of a file, which piece 3 keeps | `git grep -c -e '\*node:' -e '\*python:' HEAD -- test` |
+| The papers on main that say what the name of the buffer of a file is | 2: the comment of `comint-run-program` (`comint.tlisp:24-33`) and the entry `comint-run` of the reference (`tlisp.texinfo:7934-7950`: the commands "give the name of their buffer as the third argument"); the manual says nothing of a file (`rg -n 'run-node' docs/tmax/tmax.texinfo`: its REPL alone), and SPEC-500 says in "Out of this piece" (`:82`) that two files of one name have ONE buffer | the same searches |
+| The files under `test/` that name comint | 19 on main `51e919f0c`; 20 with piece 3 (the file of rows of the piece) | `git grep -l comint HEAD -- test`; the same on the head |
+| The primitives, the commands and the callables after piece 3 | as after piece 1: 12 primitives of comint, 312 commands, 1851 callables, 509 names in the inventory of the API (the piece adds none) | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts`, `test/unit/editor-api-registry.test.ts` |
 
 ## Open (proposals, until the user decides)
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the text. By the rule of
 the user of 2026-12-17 the piece is built on the recommended options and goes on; the lead brings the questions to the
-user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are those of piece 1; points 13 to 16 are those of piece 2.
+user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are those of piece 1; points 13 to 16 are those of piece 2;
+points 17 to 19 are those of piece 3.
 
 - **Q-1 (asks)** The pieces, their order and what each lands. (a) The five pieces of the table above, in the order of
   the row of the task file, each landing alone at 9 on this branch. (b) Other pieces, or another order. Recommended
@@ -336,6 +392,24 @@ user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are tho
   takes the rest (a tail that grows in pieces is shown on as many lines). Recommended: (a). State: open; built on (a).
 - **Q-16 (asks)** What the user may do to a provisional line. (a) Nothing more than to any line of the transcript: a change is refused
   while the program runs and after it (it is a line of the transcript). (b) It stays editable. Recommended: (a). State: open; built on (a).
+- **Q-17 (asks)** How two files with one name in two folders are told apart (piece 3, #528). (a) A number after the first name, as the
+  views of a terminal are named: `*node:x.js*`, `*node:x.js*<2>`, `*node:x.js*<3>`. (b) The folder in the name (`*node:a/x.js*`,
+  `*node:b/x.js*`). (c) The number between the stars (`*node:x.js<2>*`). Recommended: (a): the decision of the user of 2026-12-17 is that
+  the name says the file without its folder, and a buffer of the editor is named so already (`terminal-view-free-name`). State: open;
+  built on (a).
+- **Q-18 (asks)** When a name is taken (piece 3, #528). (a) A buffer belongs to its file: the same file takes the buffer it had — its
+  program before is ended and the buffer is emptied, as on main (M-38 of the record); another file of that name takes a numbered
+  name, whether the program of the first runs (M-37) or has exited (M-39), and what the first wrote stays in the buffer of the first.
+  (b) A name is taken while its program runs alone: a run after the program exited takes the buffer, and what it held is lost (M-39).
+  (c) A name is taken while its buffer is there, for the same file too: the same file run twice has two buffers and two programs.
+  Recommended: (a): nothing changes for one file (a file run again takes the buffer it had, as on main), and what a program wrote is
+  never lost by the run of another. State: open; built on (a).
+- **Q-19 (asks)** How a file is given to `run-node` and `run-python` from the keyboard (found by the measure M-41 of the record).
+  `M-x run-node` asks for no file: the two commands are declared `(interactive)` without a spec, so a file is given only by a form, at
+  `M-:` (`(run-node "~/a/x.js")`); no key runs the file of the buffer shown; the manual said nothing of a file before piece 3, which
+  says in one sentence how a file is run. (a) The prompt of `M-x` asks for a file, and an empty answer starts the REPL. (b) A key runs
+  the file of the buffer shown in its program. (c) As now: by a form. Recommended: not in this row — its own issue, and there (a), the
+  smallest: it changes what `M-x run-node` does for every user. State: open; built on (c).
 
 ## Out of this piece
 
@@ -350,6 +424,10 @@ user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are tho
   was retitled by piece 2 to pin what is on the screen.
 - What SPEC-500 and ADR-0197 still say of `run-node` and `comint-eof` (that the buffer of Node.js stays empty; that no key sends the end of
   the input): piece 5 of this row (#524) amends them (round 2 of piece 1, finding 4).
+- `M-x run-node` and `M-x run-python` ask for no file (Q-19): a file is given by a form at `M-:`. A door by key for a file is its own issue.
+- What the end of a program is and who owns it (`comint-kill`, a buffer killed while its program runs, the list that names a buffer whose
+  program has ended): piece 4 of this row (#623 with #651). Piece 3 keeps what a buffer holds when another file is run; it does not change
+  how a program is ended.
 
 ## Where the rest is
 

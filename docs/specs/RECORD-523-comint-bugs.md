@@ -138,6 +138,31 @@ provisional line can be rewritten with the doors the module already has (M-27), 
 and the stream (M-28). The prompt of a block that comes after the empty line sent ahead of it is joined to the next prompt (M-31): on
 pipes nothing tells the two apart, and the piece leaves it so.
 
+## Measured before round 1 (piece 3)
+
+On main `51e919f0c` (the branch on main, before its first commit of piece 3), on 2026-12-28 from 19:29 to 19:36. The editor of the process by
+`GRADE/523/probe-main-p3.test.ts` through `GRADE/523/one.ts` (a private HOME, a private socket and a private temp folder, typed by the runner); the
+dialect by `GRADE/523/probe-dialect-p3.test.ts`; the REAL client by `GRADE/523/probe-client-p3.test.ts` (the daemon of the process on a socket of
+its own, the real terminal client in a pseudo-terminal of 100 cells by 30 rows, a private HOME). None is committed. Node is v24.13.1. The load of the
+machine was about 7; the lock was free at 19:36. The probes of main were refused three times by their own text before they ran (a backtick in a
+literal of the script, a closer, and a status read as `exited` where the editor says `exited:0`), the probe of the client four times (the paths of its
+helpers, a name given twice, and `SPC e e`, which is `eval-last-sexp` and opens no prompt: `logs/p523p3-probe-client-1.log` shows a backtrace of the
+editor). Every measure prints what it read.
+
+| Measure | By what | What was observed | Log |
+|---|---|---|---|
+| M-37 | in the editor of the process: `run-node a/x.js`, then `run-node b/x.js` (each file writes `started <folder>/x.js`, then answers each line it reads) | The two commands answer `node: *node:x.js*`: ONE buffer. After the second the buffer holds `["started b/x.js", ""]` — the line of `a/x.js` is gone — and `comint-list` names `*node:x.js*` alone. A line sent to it is answered `b/x.js got one`. | `p523p3-probe-main-4.log` |
+| M-38 | the same file run twice, an input sent to the first run | The second run answers the same name; the buffer is new and empty, then holds `["started a/x.js", ""]`: the line the first run answered is gone, and its program is no longer the one of the buffer. This is what the row "a second run of one file" of #500 pins. | the same |
+| M-39 | a file whose program EXITED (`a/short.js`), then another file of one name (`b/short.js`) | After the first: the buffer holds its line, the status is `exited:0`, and `comint-list` still names the buffer. After the second: the buffer holds the line of `b/short.js` ALONE — what `a/short.js` wrote is lost, and no program was running there. | the same |
+| M-40 | the dialect: `while` with two forms in its body; `setq` of a name that was not declared; `string=` given `nil`; `hashmap-get` of a key that never was and of a key set; `member` on `buffer-list`; `file-realpath` of a file that is not there; `buffer-create` of the buffer shown | `while` evaluates every form of its body (3 turns). `setq` of a name no `defvar` declared is an error (`variable 'zz523' is not defined`). `string=` given `nil` is an error (`string= requires string arguments`). `hashmap-get` answers `nil` for a key that never was, and the value set by `keymap-mutable-set!`. `member` answers the list from the member, or `nil`. `file-realpath` answers `""` for a file that is not there. `buffer-create` does not change the buffer shown. A function calls itself 20000 times without a stack error. | `p523p3-probe-dialect-1.log` |
+| M-41 | through the REAL client, every step a key: `M-:` (`Escape`, `:`), the form `(run-node "~/a/x.js")` typed at the prompt `Eval:`, `Enter`; `Escape`; `M-:` again with `(run-node "~/b/x.js")`, `Enter` | The prompt `Eval:` opens in the state `M-X`. After the first form: the screen holds `started a/x.js`, the status line `=> "node: *node:x.js*"`, the mode line `--INSERT--  *node:x.js*  … [comint]`; the daemon: `(comint-list)` is `("*node:x.js*")`. After the second: the screen holds `started b/x.js` alone and the mode line `*node:x.js*`; `(comint-list)` is `("*node:x.js*")`: the defect of M-37, seen on the screen. The path under `~` is nine characters; the path absolute would be cut by the screen. | `p523p3-probe-client-5.log` |
+| M-41b | how a file is given from the keyboard: `M-x run-node` at the prompt of M-x; `SPC e e` | `run-node` and `run-python` are declared `(interactive)` with no spec: the prompt of M-x asks for no file and the command starts the REPL. `SPC e e` is `eval-last-sexp` (on `*scratch*`: `eval-last-sexp: no sexp before point`); a form is typed at `M-:` (`eval-expression`). The manual names the two commands for their REPL alone (`tmax.texinfo:1912-1914`): it says nothing of a file. Q-19. | the same; a search of the papers |
+
+What the measures say of the design: the name is built from the name of the file alone (`comint.tlisp:41`), and nothing tells two files of
+one name apart (M-37, M-39). A number after the name needs no new primitive: `buffer-list`, `member`, `concat` and `number-to-string` are
+there, as `terminal-view-free-name` uses them. To tell the same file from another the module needs the path by the name of the buffer, and
+a hashmap answers a key that never was with `nil` (M-40), as the provisional lines of piece 2 do.
+
 ## Piece 1 — Round 1 — 2026-12-28 (the verdict at 01:05:07)
 
 - **Head:** `f6d4b41fa`, `docs(specs): RECORD-523 — the rows seen red on main as they land (piece 1: 20 rows, 18 red …)`. **Grader:** glm-5.4[1m].
