@@ -135,6 +135,26 @@ head and the private temp folders in the first lines of its log). The logs:
 - **Fix at the bar (the loop asked for nothing):** the C-5 row reads four hand-made shapes of both builders and asserts the segments; the C-3 row reads the session's matches; the dead assertion is gone (`rows-green-5.log`: 10 pass, 0 fail). C-4 and the census line corrected in a commit of the spec. M-12 written. The commits: `test: the parity row reads four hand-made shapes of both builders, and the candidate-whole row reads the session`, `docs(specs): SPEC-892 — the counter of C-4 says what the proof row holds, and the census names the two private helpers`, `docs(specs): RECORD-892 — round 1 …` (a rebase renames their shas).
 - **Tokens (bytes / 4):** prompt 8098, spec 3505, verdict 1052 (4,208 bytes), coach 0.
 
+- **M-13 — the rebase on main `b8db700a5` after round 1 (14:29 to 14:31).** Main moved from `e0a05217f`
+  to `b8db700a5`: twenty commits, the landing of piece 2 of SPEC-863 (occur as a face on the row
+  engine) — its delta touches `src/tlisp/core/commands/occur.tlisp`, `rows.tlisp`,
+  `markdown/datatable.tlisp` (the row engine: NO file of the piece), the manuals
+  (`docs/tmax/tmax.texinfo`, `tmax.info`) and eight files of tests (none of the piece's). The branch
+  rebased at 14:30 without a conflict in any file of the piece: the texinfo merged clean; the ONE
+  conflict was the built `docs/tmax/tmax.info` (both sides rebuilt it), resolved by a fresh `make info`
+  on the merged texinfo — the first resolution kept the pre-rebase build (its `make` was skipped by a
+  fresh mtime), the forced rebuild differs by 19 lines and is the one committed (`12ed39e3c`, the
+  rebuild holds the sentence of C-7 AND the occur sections of main). The shas: `45d1bed4c` →
+  `40471fdc8`, `089f38a89` → `bf9f87c64`, `23c953323` → `0371d9559`, `b452993b6` → `1a3e561d1`,
+  `c4b01e438` → `245323b3e`, `8a382d997` → `aa1e68290`; the head after the rebase is `12ed39e3c`
+  (seven commits). On the rebased head: the rows of the piece and the neighbours the delta of main
+  touches (9 files: the two files of the piece, `vertico-bulk-rows`, `command-docstrings-429`,
+  `tlisp-repl-393`, `manual-mode-keys-470`, `description-rules-447`, `occur-enter-869`,
+  `repl-history-839`) — 9 of 9 files exit 0 (`GRADE/892/logs/rebased-rows.log`, 14:32); the three
+  typechecks exit 0, 0, 0. The chain of the end c1 (queued at 14:29:14 on the pre-rebase head) was
+  stopped before anything ran (its two pids read at their start time 14:29:14, ended by pid); the chain
+  c2 runs WHOLE on the rebased head, and the Evidence reads it.
+
 - **M-12 — WHICH TREE the green logs of M-11 read (round 1, F-6; a correction of M-11).** The logs of
   `rows-green-3.log` and `client-green-2.log` open with `HEAD e0a05217f (issue-892)` and four tracked
   files modified: the runs read the WORKING COPY that held the content committed at 14:21 —
