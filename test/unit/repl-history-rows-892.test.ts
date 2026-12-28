@@ -147,24 +147,42 @@ describe("#892 — the list draws an input of several lines as ONE row", () => {
     await key("Escape");
   });
 
-  test("C-3 the candidate keeps its value and its display whole while the list is open: the mark is not kept in the candidate", async () => {
+  test("C-3 the candidate the SESSION holds keeps its value and its display whole while the list is open: the mark is not kept in the candidate", async () => {
     await evaluateThree();
     await search();
-    const cands = ev(editor, '(mapcar (lambda (c) (list (hashmap-get c "value") (hashmap-get c "display"))) (completion-all-completions "" "tlisp-repl-history-table" nil))') as string[][];
-    expect(cands).toEqual([[THREE_LINES, THREE_LINES]]); // value and display hold the newlines still
+    // the candidates the session holds RIGHT NOW (not a fresh build of the table): their value and display hold the newlines still
+    const held = ev(editor, '(mapcar (lambda (c) (list (hashmap-get c "value") (hashmap-get c "display"))) (hashmap-get (minibuffer-state-get) "matches"))') as string[][];
+    expect(held).toEqual([[THREE_LINES, THREE_LINES]]);
     expect(rowTexts()).toEqual([THREE_FIRST + MARK]); // and the row still shows the first line with the mark
     await key("Escape");
   });
 
   // ── C-5: the parity of the two builders ─────────────────────────────────────────────────────────────────
 
-  test("C-5 vertico-row and vertico-rows-bulk answer the same row for a display that holds newlines", async () => {
+  test("C-5 vertico-row and vertico-rows-bulk answer the same row for every shape of a display: a match on the shown line, on a cut line, a head of blank lines (the parity as on main)", async () => {
     await evaluateThree();
-    const cand = `(car (completion-all-completions "" "tlisp-repl-history-table" nil))`;
-    const ref = ev(editor, `(vertico-row ${cand} "${THREE_FIRST}")`) as { selected: boolean; segments: unknown[] };
-    const bulk = ev(editor, `(vertico-rows-bulk (list ${cand}) "${THREE_FIRST}")`) as { selected: boolean; segments: unknown[] }[];
-    expect(bulk).toEqual([ref]); // the port and the reference: one cut, the same
-    expect(noNewlineInView()).toBe(true);
+    // hand-made candidates (no list open): both builders asked with the same hashmap
+    const shapes: { name: string; display: string; spans: string; selected: string }[] = [
+      { name: "a match on the shown line", display: "ab\\ncd", spans: "(list (list 0 1))", selected: "a" },
+      { name: "a match on a cut line", display: THREE_LINES.replace(/\n/g, "\\n").replace(/"/g, '\\"'), spans: "(list (list 22 25))", selected: "let" },
+      { name: "a head of blank lines", display: "\\n(+ 1 2)", spans: "(list)", selected: "" },
+      { name: "a match on the shown line after a head cut", display: "\\n(+ 1 2)", spans: "(list (list 4 5))", selected: "1" },
+    ];
+    for (const shape of shapes) {
+      const cand = `(hashmap "value" "v" "display" "${shape.display}" "annotation" "" "spans" ${shape.spans} "annotation-spans" (list))`;
+      const ref = ev(editor, `(vertico-row ${cand} "${shape.selected}")`) as { selected: boolean; segments: unknown[] };
+      const bulk = ev(editor, `(vertico-rows-bulk (list ${cand}) "${shape.selected}")`) as { selected: boolean; segments: unknown[] }[];
+      expect(bulk).toEqual([ref]); // the port and the reference: one cut, the same
+      expect(JSON.stringify(ref)).not.toContain("\\n"); // no segment text holds a newline
+    }
+    // the shapes say themselves: the mark at the end, the mark before, the match painted on the shown line only
+    const cut = ev(editor, `(vertico-row (hashmap "value" "v" "display" "ab\\ncd" "annotation" "" "spans" (list (list 0 1)) "annotation-spans" (list)) "a")`) as { segments: { text: string; face?: string }[] };
+    expect(cut.segments).toEqual([{ text: "a", face: "completion-match" }, { text: "b", face: "candidate" }, { text: MARK, face: "annotation" }]);
+    const headCut = ev(editor, `(vertico-row (hashmap "value" "v" "display" "\\n(+ 1 2)" "annotation" "" "spans" (list (list 4 5)) "annotation-spans" (list)) "1")`) as { segments: { text: string; face?: string }[] };
+    expect(headCut.segments).toEqual([{ text: MARK, face: "annotation" }, { text: " ", face: "annotation" }, { text: "(+ ", face: "candidate" }, { text: "1", face: "completion-match" }, { text: " 2)", face: "candidate" }]);
+    const laterLine = ev(editor, `(vertico-row (hashmap "value" "v" "display" "${THREE_LINES.replace(/\n/g, "\\n").replace(/"/g, '\\"')}" "annotation" "" "spans" (list (list 22 25)) "annotation-spans" (list)) "let")`) as { segments: { text: string; face?: string }[] };
+    expect(laterLine.segments.map((s) => s.face)).not.toContain("completion-match"); // the match is on the cut line: nothing is painted
+    expect(laterLine.segments.map((s) => s.text).join("")).toBe(THREE_FIRST + MARK);
   });
 
   test("C-5 vertico-row and vertico-rows-bulk answer the same row for a display that holds none (as on main)", async () => {
