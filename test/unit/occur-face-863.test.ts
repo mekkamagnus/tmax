@@ -290,12 +290,15 @@ describe("SPEC-863 piece 2: occur is a face on the engine of the rows", () => {
   });
 
   test("C-15 the blanks of a line: the blanks at its start are kept (the indentation of a line of code), a tab is one blank and a run of blanks inside is one", async () => {
-    const { ed, source } = await listed(["    indented TARGET", "a  b\tc TARGET", "TARGET\tat the end  "].join(NL));
+    // a run of two blanks with no tab in the line, and a tab with no run of blanks: each alone (the walk of e6: a mutant of the
+    // run of blanks survived, because the one line that held a run held a tab too, and the tab sent it by the wrap)
+    const { ed, source } = await listed(["    indented TARGET", "a  b TARGET", "a\tb TARGET", "TARGET  at the end  "].join(NL));
     expect(linesOf(ed)).toEqual([
-      `3 matches for "TARGET" in ${source}:`,
+      `4 matches for "TARGET" in ${source}:`,
       rowOf(source, 0, "    indented TARGET"),
-      rowOf(source, 1, "a b c TARGET"),
-      rowOf(source, 2, "TARGET at the end"),
+      rowOf(source, 1, "a b TARGET"),
+      rowOf(source, 2, "a b TARGET"),
+      rowOf(source, 3, "TARGET at the end"),
     ]);
     // an indented line longer than its room wraps under the title column, its indentation on its first line alone
     const long = Array.from({ length: 16 }, (_, i) => `word${i}`).join(" ");
