@@ -6,7 +6,7 @@
  * The rows drive an editor of the process, each key by the name the key handler gives it (`handleKey`): `Enter`,
  * never `RET`; the space bar is one blank.
  *
- * THE LINE FORMAT of a row of occur (C-15): the indent of 2 cells, the name of the buffer searched in 15 cells
+ * THE LINE FORMAT of a row of occur (C-15): the indent of 2 cells, the name of the file of the buffer searched in 15 cells
  * with its colon, the number of its line right-aligned in 6 cells with its colon, then its text — the text on
  * column 25 (the 26th cell). `rowOf` below builds it for a row; nothing else in the file builds a row.
  *
@@ -561,5 +561,58 @@ describe("SPEC-863 piece 2: occur is a face on the engine of the rows", () => {
       .toEqual([2, 3, 2, 3, 2, 3, 1, 3, 2, 1, 1]);
     executeTlisp(ed, "(cursor-move 2 7)");
     expect([await at("l"), str(ed, "(editor-mode)")]).toEqual([2, "normal"]);
+  });
+  // ── after round 2-1: what the grader and the coach found (each row was seen red on the head of the round) ──────
+
+  describe("SPEC-863 piece 2, after round 2-1", () => {
+    test("(F-1, C-22) a count typed before q is dropped: the list closes, and the buffer shown carries no count pending", async () => {
+      const { ed, source } = await listed();
+      await ed.handleKey("3");
+      expect(num(ed, "(count-get)")).toBe(3); // the witness: the count is pending
+      await ed.handleKey("q");
+      expect([str(ed, "(buffer-current)"), ev(ed, "(buffer-list)"), num(ed, "(count-get)")]).toEqual([source, expect.not.arrayContaining([LIST]), 0]);
+    });
+
+    test("(MEMBER-1, C-22) a count typed before the door of occur is dropped when the list is made", async () => {
+      fixture = await createEditorFixture({ initialContent: SOURCE });
+      const ed = fixture.editor;
+      await ed.handleKey("3");
+      expect(num(ed, "(count-get)")).toBe(3); // the witness: the count is pending
+      await door(ed);
+      await answer(ed, "TARGET");
+      expect([str(ed, "(buffer-current)"), num(ed, "(count-get)")]).toEqual([LIST, 0]);
+    });
+
+    test("(F-4, C-18) occur asked again while the list is the buffer current keeps the buffer the list goes back to and its cursor: after q the user stands where they were", async () => {
+      const { ed, source } = await listed();
+      executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(source)})`);
+      executeTlisp(ed, "(cursor-move 3 2)");
+      executeTlisp(ed, '(occur "TARGET")');
+      // asked again from the list, as a config or tmax -e does: the cursor stands on the first row of the new list
+      executeTlisp(ed, '(occur "beta")');
+      expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)")]).toEqual([LIST, 1]);
+      await ed.handleKey("q");
+      expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), num(ed, "(cursor-column)")]).toEqual([source, 3, 2]);
+    });
+
+    test("(MEMBER-3, C-19) a buffer renamed while the list is open is still the buffer of the list: g finds it under its new name, keeps the mark, and Enter lands in it", async () => {
+      const { ed, source } = await listed();
+      await ed.handleKey("x");
+      executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(source)})`);
+      executeTlisp(ed, '(progn (buffer-rename "renamed.txt") t)');
+      executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(LIST)})`);
+      executeTlisp(ed, "(cursor-move 1 0)");
+      expect(str(ed, "(buffer-current)")).toBe(LIST); // the witness: the user is back in the list
+      await ed.handleKey("g");
+      expect(linesOf(ed)).toEqual([
+        '3 matches for "TARGET" in renamed.txt:',
+        `* ${rowOf("renamed.txt", 0, LINES[0]!).slice(2)}`,
+        rowOf("renamed.txt", 2, LINES[2]!),
+        rowOf("renamed.txt", 4, LINES[4]!),
+      ]);
+      expect([str(ed, "(editor-status)"), str(ed, "(occur-source-get)")]).toEqual(["3 matches", "renamed.txt"]);
+      await ed.handleKey("Enter");
+      expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), num(ed, "(cursor-column)")]).toEqual(["renamed.txt", 0, 6]);
+    });
   });
 });

@@ -8,7 +8,7 @@
  *
  * 1. `SPC s o`, a pattern and Enter open the list: its first line and 500 rows, every text on one column at 80 cells;
  *    the time from the Enter of the prompt to the list is written in `artifactsDir/occur-500.txt`.
- * 2. `j`, `k` and `G` move by row; Enter on the last row lands on the 500th line, on the column of the match; `Tab`
+ * 2. `j`, `k`, `G`, `Home` and `End` move by row; Enter on the last row lands on the 500th line, on the column of the match; `Tab`
  *    lands the same in the other window, with the list open in its window; the space bar shows the line there and
  *    the cursor stays in the list.
  * 3. `x` marks a row; `g` runs the search again: the row of the cursor and its mark stay, and a line that began to
@@ -88,10 +88,10 @@ test('SPEC-863 piece 2: occur is a face on the engine of the rows; 500 rows thro
   if ((await rowLine()) !== 1) throw new Error(`k did not come back: ${await rowLine()}`);
   await frame.keys('G');
   if ((await rowLine()) !== MATCHING) throw new Error(`G did not go to the last row: ${await rowLine()}`);
-  // Home is not pressed here: the runner has no name for that key (the editor of a frame does not read the bytes of a
-  // terminal); the rows of the process hold it (occur-face-863.test.ts)
-  await frame.eval('(cursor-move 1 0)');
-  await frame.keys('G');
+  await frame.keys('<Home>');
+  if ((await recordLine()) !== 0) throw new Error(`Home did not go back to the first row: ${await recordLine()}`);
+  await frame.keys('<End>');
+  if ((await recordLine()) !== MATCHING * 2 - 2) throw new Error(`End did not go to the last row: ${await recordLine()}`); // the record names the LINE of the file: the 500th matching line is the 999th
 
   // Enter: the buffer searched, the 500th line, on the column of the match
   await frame.keys('<Enter>');
@@ -100,33 +100,41 @@ test('SPEC-863 piece 2: occur is a face on the engine of the rows; 500 rows thro
   await frame.eval(`(switch-to-buffer ${literal(LIST)})`);
   await frame.eval('(cursor-move 1 0)');
 
-  // Tab: the other window, and the cursor goes there; the list stays open in its window
+  // Tab on the LAST row: the other window, and the cursor goes there, on the 500th line and the column of its match;
+  // the list stays open in its window
+  await frame.keys('G');
   await frame.keys('<Tab>');
   const afterTab: [string, { line: number; col: number }, number] = [await frame.bufferName(), await frame.cursor(), Number(await frame.eval('(window-count)'))];
-  if (afterTab[0] !== source || afterTab[1].line !== 0 || afterTab[1].col !== columnOf(0) || afterTab[2] !== 2) throw new Error(`Tab landed on ${JSON.stringify(afterTab)} (two windows, the first line, its column wanted)`);
+  if (afterTab[0] !== source || afterTab[1].line !== MATCHING * 2 - 2 || afterTab[1].col !== columnOf(MATCHING - 1) || afterTab[2] !== 2) throw new Error(`Tab on the last row landed on ${JSON.stringify(afterTab)} (two windows, the 500th line, its column wanted)`);
   await frame.eval('(window-prev)');
   await inList('after Tab, back in the window of the list');
 
-  // the space bar: the other window shows the second row; the cursor stays in the list
-  await frame.keys('j');
-  if ((await recordLine()) !== 2) throw new Error(`the cursor is not on the second row (the line 2 of the file): ${await recordLine()}`);
+  // the space bar on the LAST row: the other window shows the 500th line; the cursor stays in the list, on its row
+  if ((await recordLine()) !== MATCHING * 2 - 2) throw new Error(`the cursor left the last row after Tab: ${await recordLine()}`);
   const onTheRow = await rowLine();
   await frame.keys(' ');
   await inList('after the space bar');
-  if ((await rowLine()) !== onTheRow || (await recordLine()) !== 2) throw new Error(`the space bar moved the cursor in the list: ${await rowLine()}, was ${onTheRow}`);
+  if ((await rowLine()) !== onTheRow || (await recordLine()) !== MATCHING * 2 - 2) throw new Error(`the space bar moved the cursor in the list: ${await rowLine()}, was ${onTheRow}`);
   // the other window, read from inside it: its buffer, its line, its column
   await frame.eval('(window-next)');
   const shown = [await frame.bufferName(), await frame.cursor()];
   await frame.eval('(window-prev)');
-  if (shown[0] !== source || (shown[1] as { line: number }).line !== 2 || (shown[1] as { col: number }).col !== columnOf(1)) throw new Error(`the other window does not show the line of the second row on the column of its match: ${JSON.stringify(shown)}`);
+  if (shown[0] !== source || (shown[1] as { line: number }).line !== MATCHING * 2 - 2 || (shown[1] as { col: number }).col !== columnOf(MATCHING - 1)) throw new Error(`the other window does not show the line of the last row on the column of its match: ${JSON.stringify(shown)}`);
   await inList('back in the window of the list');
+
+  // back to the second row for the mark and g
+  await frame.keys('<Home>');
+  await frame.keys('j');
+  if ((await recordLine()) !== 2) throw new Error(`the cursor is not on the second row (the line 2 of the file): ${await recordLine()}`);
+  const rowOfTheSecond = await rowLine();
 
   // ── 3. a mark, and g ────────────────────────────────────────────────────────────────────────────────────────
   await frame.keys('x');
   const afterMark = String(await frame.eval('(buffer-line (cursor-line))'));
   if (!afterMark.startsWith('* ')) throw new Error(`x did not put a star on the row under the cursor: ${JSON.stringify(afterMark)}`);
   // a line that did not match begins to match, in the buffer searched (through a door of the buffer, not of the list)
-  await frame.eval(`(progn (switch-to-buffer ${literal(source)}) (buffer-replace-range 1 0 1 8 "TARGET") (switch-to-buffer ${literal(LIST)}) (cursor-move ${onTheRow} 0) t)`);
+  // the cursor is put back on the second row, where the user left it (a buffer shown again has its cursor on its first line)
+  await frame.eval(`(progn (switch-to-buffer ${literal(source)}) (buffer-replace-range 1 0 1 8 "TARGET") (switch-to-buffer ${literal(LIST)}) (cursor-move ${rowOfTheSecond} 0) t)`);
   await frame.keys('g');
   await inList('after g');
   const again: [number, number, string] = [Number(await frame.eval(`(length (editor/commands/rows/rows-rows ${literal(LIST)}))`)), await recordLine(), String(await frame.eval('(buffer-line (cursor-line))'))];

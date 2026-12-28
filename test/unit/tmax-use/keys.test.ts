@@ -267,6 +267,14 @@ describe('headlessValues', () => {
     expect(headlessValues(tokens('<Right>'))).toEqual(['Right']);
   });
 
+  // SPEC-863 (piece 2): Home and End are keys of the lists of rows (the first row, the last); a headless frame
+  // sends them by their name, as it sends the arrows (the round 2-1 of the piece asked for the press of Home)
+  test('<Home>/<End> produce semantic names "Home" and "End"', () => {
+    expect(headlessValues(tokens('<Home>'))).toEqual(['Home']);
+    expect(headlessValues(tokens('<End>'))).toEqual(['End']);
+    expect(tmuxDispatch(tokens('<Home><End>'))).toEqual([{ kind: 'named', value: 'Home' }, { kind: 'named', value: 'End' }]);
+  });
+
   test('<S-Tab> produces semantic "S-Tab"', () => {
     expect(headlessValues(tokens('<S-Tab>'))).toEqual(['S-Tab']);
   });

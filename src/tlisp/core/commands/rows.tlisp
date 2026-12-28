@@ -1,5 +1,6 @@
 (defmodule editor/commands/rows
   (export rows-list rows-open rows-draw rows-close
+          rows-enter
           rows-rows rows-row-of-line rows-index-of-line rows-top-line
           rows-same-record-p rows-target rows-line rows-col rows-mark-key
           rows-marks rows-marks-set rows-marks-kept rows-marked-p rows-count-text
@@ -468,9 +469,10 @@
     map))
 
 (defun rows-close ()
-  "Close the list whose buffer is the buffer current: the face drops what it keeps for it, the buffer of the list is gone with its rows and its marks, and the window shows the buffer that was current when the list opened — by its identity, never a later buffer that took its name — with the cursor where it was; when that buffer is gone, *scratch* is shown. The status line is cleared, so the buffer shown carries no message of the list."
+  "Close the list whose buffer is the buffer current: the face drops what it keeps for it, the buffer of the list is gone with its rows and its marks, and the window shows the buffer that was current when the list opened — by its identity, never a later buffer that took its name — with the cursor where it was; when that buffer is gone, *scratch* is shown. The status line is cleared, so the buffer shown carries no message of the list. The count a digit fed is dropped first, as by every key of a list: a face may bind this command straight to its key (round 2-1 of the occur face: a count typed before q stayed pending in the buffer shown after)."
   (let ((name (buffer-current))
         (list (rows-list)))
+    (rows-enter)
     (if (null list)
       nil
       (let* ((face (hashmap-get list "face"))

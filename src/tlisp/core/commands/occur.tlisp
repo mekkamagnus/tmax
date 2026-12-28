@@ -11,13 +11,14 @@
 ;; THE FINDER is occur's own: it makes a RECORD by line that holds a match — `target`, the name of the buffer
 ;; searched; `line`, from 0; `col`, the column of the first match from 0; `text`, the line —, in the order of the
 ;; buffer (occur-records). THE ENGINE of the rows (the module editor/commands/rows) takes the records and nothing
-;; else: it draws them as ONE list in the line format (the buffer in its band, the number of the line in its band,
+;; else: it draws them as ONE list in the line format (the file of the buffer in its band, the number of the line in its band,
 ;; the text on one column), keeps them beside the buffer of the list — a key never reads a number or a name back
 ;; out of the text of the list —, jumps, steps by row, marks and takes over every key the list does not bind.
 ;; occur holds no copy of any of it.
 ;;
 ;; What occur keeps for its list is its own: the records of its last search (occur-kept), its pattern
-;; (occur-pattern) and the buffer it searched (the primitive occur-set-source, read by occur-source-get). It tells
+;; (occur-pattern) and the buffer it searched, by its identity (occur-source-id; its name is written to the primitive
+;; occur-set-source, which the configs read). It tells
 ;; the engine what it cannot know of its list in ONE hashmap of six keys (occur-face: "mode", "noun", "draw",
 ;; "narrow", "keymap", "close").
 ;;
@@ -35,7 +36,7 @@
 ;; and nothing of TypeScript was added for the face.
 
 (major-mode-register "occur" '() nil)
-(major-mode-doc "occur" "The list of the lines of a buffer that match a pattern, one row by line, in the line format: the buffer in its band, the number of the line in its band, the text on one column. j and k move by row, Enter goes to the line of the row under the cursor, on the column of its match, Tab shows it in the other window and goes there, the space bar shows it there without going, x marks a row and X unmarks it, g runs the search again with the pattern of the list, l puts the row under the cursor in the middle of the window, ? shows every key, q closes the list and gives the buffer back.")
+(major-mode-doc "occur" "The list of the lines of a buffer that match a pattern, one row by line, in the line format: the name of its file in its band, the number of the line in its band, the text on one column. j and k move by row, Enter goes to the line of the row under the cursor, on the column of its match, Tab shows it in the other window and goes there, the space bar shows it there without going, x marks a row and X unmarks it, g runs the search again with the pattern of the list, l puts the row under the cursor in the middle of the window, ? shows every key, q closes the list and gives the buffer back.")
 
 (defvar occur-face (hashmap "mode" "occur"
                             "noun" "row"
@@ -47,6 +48,9 @@
 
 (defvar occur-pattern nil
   "The pattern of the list: the one occur last searched for. Read by g (occur-refresh) to search again; nil when no list was made, and since a list was closed.")
+
+(defvar occur-source-id nil
+  "The identity of the buffer occur last searched: by it the buffer is found again when the list is made again from the list (g), under whatever name it has then; nil when no list was made, and since a list was closed. The primitive occur-set-source holds its name, for the configs.")
 
 (defvar occur-kept (list)
   "The records of the last search of occur (occur-records): what the list is drawn from when the engine asks occur to draw it again — after a mark, after the window of the list was split. No search is made for a drawing.")
@@ -76,14 +80,18 @@
 
 (defun occur-run (pattern keep)
   "Make the list of the lines that hold PATTERN and show it. The buffer searched is the buffer that is current, or — when the list itself is the buffer current (g, or occur called again in it) — the one it was run in before. An empty PATTERN is the last pattern of the search. With KEEP, the cursor stays on the record it was on, else it stands on the first row. A mark whose row is gone from the buffer is dropped. The status line says the count of the rows, or that the pattern was not found."
+  (editor/commands/rows/rows-enter)
   (let ((pat (if (string= pattern "") (search-pattern-get) pattern))
+        ;; whether the user is in the list (g, or occur called again in it): the list is left while its lines are found
+        (from-list (string= (buffer-current) (occur-buffer-name)))
         (source (buffer-current))
-        ;; where the cursor stands in the list when the list is the buffer current (g, or occur called again in it):
-        ;; a buffer shown again has its cursor on its first line, and the list is left while its lines are found
+        ;; where the cursor stands in the list, with KEEP: a buffer shown again has its cursor on its first line
         (at (if (and keep (string= (buffer-current) (occur-buffer-name))) (cursor-line) nil)))
-    (if (string= source (occur-buffer-name))
-      (let ((recorded (occur-source-get)))
-        (setq source (if (and recorded (member recorded (buffer-list))) recorded nil)))
+    ;; asked from the list: the buffer searched is the one of the list, BY ITS IDENTITY (a buffer renamed since is still
+    ;; that buffer; by its name it would be gone, and its rows would open a name that is no file)
+    (if from-list
+      (let ((named (buffer-id-name occur-source-id)))
+        (setq source (if named named nil)))
       nil)
     (cond
       ((null source)
@@ -96,14 +104,23 @@
          (if (string= (buffer-current) source) nil (buffer-switch source))
          (setq occur-kept (occur-records pat source))
          (setq occur-pattern pat)
-         ;; the user is in the list (at is its line): the list is the buffer current again BEFORE it is opened, so that
-         ;; the engine keeps the buffer the list goes back to (a list opened from another buffer makes that buffer
-         ;; the one to go back to: the buffer searched would take its place after every g)
-         (if at (buffer-switch (occur-buffer-name)) nil)
+         ;; a mark belongs to a line of the buffer searched, not to the spelling of its name: asked from the list, the
+         ;; marks take the name the buffer has now (it may have been renamed while the list was open)
+         (if from-list
+           (editor/commands/rows/rows-marks-set (occur-buffer-name)
+             (mapcar (lambda (key) (list source (car (cdr key))))
+                     (editor/commands/rows/rows-marks (occur-buffer-name))))
+           nil)
+         ;; the buffer searched is kept by its identity, and its name is written to the primitive the configs read
+         (setq occur-source-id (buffer-id))
+         (occur-set-source (occur-buffer-name) source)
+         ;; the user is in the list: the list is the buffer current again BEFORE it is opened, whatever KEEP is, so that
+         ;; the engine keeps the buffer the list goes back to (a list opened from another buffer makes that buffer the
+         ;; one to go back to: the buffer searched would take its place)
+         (if from-list (buffer-switch (occur-buffer-name)) nil)
          (editor/commands/rows/rows-open (occur-buffer-name) occur-face)
          ;; the cursor where it stood: the engine keeps it on its record by the line it is on
          (if at (cursor-move at 0) nil)
-         (occur-set-source (occur-buffer-name) source)
          (editor/commands/rows/rows-marks-set (occur-buffer-name)
            (editor/commands/rows/rows-marks-kept (occur-buffer-name) occur-kept))
          (occur-draw keep)
@@ -142,20 +159,20 @@
 (defun occur-draw (keep)
   "Draw the list in the buffer of the list from the records occur keeps (occur-kept), for the width of the text of the window, and give it to the engine of the rows (rows-draw), which writes it, sets the state, the mode and the keymap of the buffer, keeps the rows under the buffer and puts the cursor. With KEEP, the cursor stays on the record it was on; else it stands on the first row. No search is made here: this is the half every key of the list shares, and the search is made by occur-run alone."
   (editor/commands/rows/rows-draw
-    (occur-pieces occur-kept (occur-source-get) (or occur-pattern "") (window-text-width) (occur-buffer-name))
+    (occur-pieces occur-kept (buffer-id-name occur-source-id) (or occur-pattern "") (window-text-width) (occur-buffer-name))
     keep))
 
 ;; --- the commands -------------------------------------------------------------
 
 (defun occur (pattern)
-  "Show all lines matching PATTERN in the `*Occur*` buffer, one row by line in the line format: the buffer in its band, the number of the line right-aligned in its band, the text on one column. The first line names the count of the rows, the pattern and the buffer. Press Enter on a match to go back to its line in the buffer searched, on the column of the match. Its keys are those of a list of rows (q closes the list, g runs the search again, x marks a row). Calling `occur` again with a new pattern refreshes the same `*Occur*` buffer in place. An empty PATTERN reuses the last search pattern."
+  "Show all lines matching PATTERN in the `*Occur*` buffer, one row by line in the line format: the name of its file in its band, the number of the line right-aligned in its band, the text on one column. The first line names the count of the rows, the pattern and the buffer. Press Enter on a match to go back to its line in the buffer searched, on the column of the match. Its keys are those of a list of rows (q closes the list, g runs the search again, x marks a row). Calling `occur` again with a new pattern refreshes the same `*Occur*` buffer in place. An empty PATTERN reuses the last search pattern."
   (interactive)
   (occur-run pattern nil))
 
 (defun occur-jump ()
   "Jump from a row of the `*Occur*` buffer to the line of its match, on the column of the match: the jump of the engine of the rows. In the buffer of the list the key Enter runs that jump; the command is kept for the configs, which call it by name. Outside the buffer of the list a message says so; on a line that is no row, a message says so and nothing is opened."
   (interactive)
-  (progn (editor/commands/vim-counts/vim-count-reset)
+  (progn (editor/commands/rows/rows-enter)
       (if (occur-in-list-p)
         (editor/commands/rows/rows-jump)
         (message "Not in the occur list"))))
@@ -163,7 +180,7 @@
 (defun occur-refresh ()
   "Search again, with the pattern of the list, in the buffer it was run in (g): the list is built again from that buffer as it is now, and the cursor stays on its row. A row gone from the buffer loses its mark; a row still there keeps it. Outside the list, or with no pattern kept, a message says so and nothing is searched."
   (interactive)
-  (progn (editor/commands/vim-counts/vim-count-reset)
+  (progn (editor/commands/rows/rows-enter)
       (cond
         ((not (occur-in-list-p)) (message "Not in the occur list"))
         ((null occur-pattern) (message "occur: no pattern to search again"))
@@ -279,7 +296,7 @@ Pre-seeds the minibuffer with the last search pattern."
 
 (defun occur-help ()
   "Show the help of the list: a page of the help with one line by key of the list. q on the page returns to the list."
-  (progn (editor/commands/vim-counts/vim-count-reset)
+  (progn (editor/commands/rows/rows-enter)
       (if (occur-in-list-p)
         (editor/commands/describe/describe-to-help "The occur list: every key of the list"
                                                   (editor/commands/rows/rows-help-text (occur-keys) (list "Every other key answers that it is no key of this list.")))
@@ -289,6 +306,7 @@ Pre-seeds the minibuffer with the last search pattern."
   "Drop what occur keeps for its list: its records and its pattern, and the record of the buffer it searched. The engine of the rows asks it before the buffer of the list is gone (rows-close); the rows and the marks go with the list."
   (setq occur-kept (list))
   (setq occur-pattern nil)
+  (setq occur-source-id nil)
   (occur-set-source (occur-buffer-name) "")
   t)
 
