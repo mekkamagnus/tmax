@@ -1824,7 +1824,8 @@ prompt of the REPL, in place of the draft, and evaluates nothing:
 draft is as it was.  After @kbd{RET}, @kbd{Up} and @kbd{Down} go on
 from the input chosen, and @kbd{Down} after the last input gives the
 draft typed before the search back.  An input of several lines stands
-on several rows of the list, and an input evaluated twice on two.  With
+on ONE row of the list, shown by its first line that has a character
+and a mark that it continues, and an input evaluated twice on two.  With
 no input in the history no prompt opens and the status line says so;
 run from another buffer, the command opens no prompt and the status
 line says so.

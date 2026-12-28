@@ -1662,11 +1662,12 @@ shows what a macro call of the transcript or of the draft becomes
      ‘RET’ again evaluates it.  ‘ESC’ closes the search, and the draft
      is as it was.  After ‘RET’, ‘Up’ and ‘Down’ go on from the input
      chosen, and ‘Down’ after the last input gives the draft typed
-     before the search back.  An input of several lines stands on
-     several rows of the list, and an input evaluated twice on two.
-     With no input in the history no prompt opens and the status line
-     says so; run from another buffer, the command opens no prompt and
-     the status line says so.
+     before the search back.  An input of several lines stands on ONE
+     row of the list, shown by its first line that has a character and a
+     mark that it continues, and an input evaluated twice on two.  With
+     no input in the history no prompt opens and the status line says
+     so; run from another buffer, the command opens no prompt and the
+     status line says so.
 ‘C-l’
      Clear the REPL (‘tlisp-repl-clear’): the lines above the prompt are
      removed, and the editor stays in the insert state.
@@ -7070,6 +7071,7 @@ Node: The Index of a Buffer40866
 Node: Mode Detection41862
 Node: Buffers of the Tools44768
 Node: The Buffer of the REPL74301
+<<<<<<< HEAD
 Node: The Prompt Buffer of a Program83535
 Node: The GitHub Console87791
 Node: Pages of Help89656
@@ -7094,6 +7096,32 @@ Node: Frontends313241
 Node: Troubleshooting315315
 Node: Command Reference317784
 Node: Index324398
+=======
+Node: The Prompt Buffer of a Program83611
+Node: The GitHub Console87867
+Node: Pages of Help89732
+Node: Minor Modes103537
+Node: Key Bindings104730
+Node: Operators and Text Objects218620
+Node: Search and Replace220942
+Node: Kill Ring225024
+Node: Buffer Management226795
+Node: Dired229655
+Node: Markdown236232
+Node: The Markdown Datatable268197
+Node: The filter of the view276579
+Node: The edit of the tags279810
+Node: The marks of the view283763
+Node: The refile285258
+Node: Saved views290901
+Node: The ADW View293315
+Node: Configuration300226
+Node: Plugin System307973
+Node: Frontends310173
+Node: Troubleshooting312247
+Node: Command Reference314716
+Node: Index321330
+>>>>>>> 089f38a89 (feat: a candidate of several lines is drawn as ONE row of the list — the cut in the two builders of the rows, the mark drawn not kept; the manual says it)
 
 End Tag Table
 

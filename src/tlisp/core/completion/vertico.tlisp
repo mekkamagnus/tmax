@@ -42,22 +42,70 @@
               (list))
             (vertico-annotation-segments-from-spans text (cdr spans) end)))))))
 
+;; #892. A candidate whose display holds newlines is drawn as ONE row: the row shows the first line
+;; of the display that has a character, with the mark `…` (the candidate continues) — at the end of
+;; the shown text, or before it, with a space after the mark, when a head of blank lines was cut.
+;; The spans of the match are cut to the shown text: a match on a line that is not shown paints
+;; nothing. The candidate keeps its whole value and display: the mark is drawn by the row, never
+;; kept in the candidate, and the filter of the list still matches every line of the whole display.
+
+(defun vertico-row-cut (lines offset)
+  "The part of a display the row shows, read over LINES (the display split on the newline) from OFFSET in it: a list (shown start head-cut) — shown is the first line that has a character, start is where it begins in the display, head-cut says a head of blank lines was cut. No line that has a character: the mark alone."
+  (if (null lines)
+    (list "" offset t)
+    (if (> (length (car lines)) 0)
+      (list (car lines) offset (> offset 0))
+      (vertico-row-cut (cdr lines) (+ offset 1 (length (car lines)))))))
+
+(defun vertico-row-span-in (span start end)
+  "SPAN cut to where it crosses the shown text, the cells START to END of the display, counted from START — nil where it does not cross it."
+  (let ((s (max (car span) start)))
+    (let ((e (min (car (cdr span)) end)))
+      (if (< s e)
+        (list (- s start) (- e start))
+        nil))))
+
 (defun vertico-candidate-segments (candidate)
   (let ((display (hashmap-get candidate "display")))
     (let ((annotation (hashmap-get candidate "annotation")))
-      (append
-        (vertico-segments-from-spans
-          display
-          (stable-sort "vertico-span-less-p" (hashmap-get candidate "spans"))
-          0)
-        (if (> (length annotation) 0)
-          (append
-            (list (hashmap "text" "  " "face" "annotation"))
-            (vertico-annotation-segments-from-spans
-              annotation
-              (stable-sort "vertico-span-less-p" (hashmap-get candidate "annotation-spans"))
-              0))
-          (list))))))
+      (if (string-contains-p "\n" display)
+        (let ((cut (vertico-row-cut (string-split display "\n") 0)))
+          (let ((shown (car cut)))
+            (let ((start (car (cdr cut))))
+              (let ((head-cut (car (cdr (cdr cut)))))
+                (let ((spans (filter (lambda (s) (not (null s)))
+                                     (mapcar (lambda (span) (vertico-row-span-in span start (+ start (length shown))))
+                                             (stable-sort "vertico-span-less-p" (hashmap-get candidate "spans")))))
+                      (tail (if (> (length annotation) 0)
+                              (append
+                                (list (hashmap "text" "  " "face" "annotation"))
+                                (vertico-annotation-segments-from-spans
+                                  annotation
+                                  (stable-sort "vertico-span-less-p" (hashmap-get candidate "annotation-spans"))
+                                  0))
+                              (list))))
+                  (append
+                    (if head-cut
+                      (list (hashmap "text" "…" "face" "annotation") (hashmap "text" " " "face" "annotation"))
+                      (list))
+                    (vertico-segments-from-spans shown spans 0)
+                    (if head-cut
+                      (list)
+                      (list (hashmap "text" "…" "face" "annotation")))
+                    tail))))))
+        (append
+          (vertico-segments-from-spans
+            display
+            (stable-sort "vertico-span-less-p" (hashmap-get candidate "spans"))
+            0)
+          (if (> (length annotation) 0)
+            (append
+              (list (hashmap "text" "  " "face" "annotation"))
+              (vertico-annotation-segments-from-spans
+                annotation
+                (stable-sort "vertico-span-less-p" (hashmap-get candidate "annotation-spans"))
+                0))
+            (list)))))))
 
 (defun vertico-row (candidate selected-value)
   (hashmap
