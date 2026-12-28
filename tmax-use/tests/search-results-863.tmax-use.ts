@@ -90,11 +90,13 @@ test('SPEC-863 piece 3: the search results of the project are a face on the engi
     if (!/^ {2}page-\d\.txt: +\d+: line /.test(line)) throw new Error(`a row is not the line format over the relative path: ${JSON.stringify(line)}`);
   }
   const rowLine = async (): Promise<number> => (await frame.cursor()).line;
-  const recordOfRow = async (): Promise<{ target: string; line: number }> => {
-    const record = await frame.eval(`(let ((r (nth 2 (editor/commands/rows/rows-row-of-line ${literal(LIST)} (cursor-line))))) (list (hashmap-get r "target") (hashmap-get r "line")))`);
+  /** The record of the row that begins on LINE of the list: its target and the line of its file. */
+  const recordAt = async (line: number): Promise<{ target: string; line: number }> => {
+    const record = await frame.eval(`(let ((r (nth 2 (editor/commands/rows/rows-row-of-line ${literal(LIST)} ${line})))) (list (hashmap-get r "target") (hashmap-get r "line")))`);
     const parts = String(record).replace(/^\[|\]$/g, '').split(',').map((part) => part.trim().replace(/^"|"$/g, ''));
     return { target: parts[0]!, line: Number(parts[1]) };
   };
+  const recordOfRow = async (): Promise<{ target: string; line: number }> => recordAt(await rowLine());
   const inList = async (what: string): Promise<void> => {
     const name = await frame.bufferName();
     if (name !== LIST) throw new Error(`${what}: the buffer current is ${JSON.stringify(name)}, not the list`);
@@ -110,11 +112,17 @@ test('SPEC-863 piece 3: the search results of the project are a face on the engi
   if ((await rowLine()) !== MATCHING) throw new Error(`G did not go to the last row: ${await rowLine()}`);
   await frame.keys('<Home>');
   const firstRecord = await recordOfRow();
-  if (firstRecord.line !== 0) throw new Error(`Home did not go back to the first row: ${JSON.stringify(firstRecord)}`);
+  // the FIRST row (the line 1 of the list, under its first line) and the first matching line of a file (the line 0)
+  if ((await rowLine()) !== 1 || firstRecord.line !== 0) throw new Error(`Home did not go back to the first row: ${JSON.stringify([await rowLine(), firstRecord])}`);
   await frame.keys('<End>');
   const last = await recordOfRow();
-  // the record names the line of the file (from 0): the last row of the list holds a matching line of the last file
-  if (last.line !== PER_FILE * 2 - 2) throw new Error(`End did not go to the last row: ${JSON.stringify(last)}`);
+  // the LAST row (the line MATCHING of the list), and its record names the last matching line of a file (the line 198):
+  // the row of any OTHER file's last line would read the same, so the row before the last file (MATCHING - 100: the last
+  // row of the file before it in the order of the search) must be of ANOTHER file — the walk answers the folder in its
+  // own order, so the file is not named here, only told from the one before it
+  const beforeTheLastFile = await recordAt(MATCHING - PER_FILE);
+  if ((await rowLine()) !== MATCHING || last.line !== PER_FILE * 2 - 2) throw new Error(`End did not go to the last row: ${JSON.stringify([await rowLine(), last])}`);
+  if (last.target === beforeTheLastFile.target) throw new Error(`the last ${PER_FILE} rows are of one file, so the last row is not told from the last row of the file before: ${JSON.stringify([beforeTheLastFile, last])}`);
 
   // Enter on the LAST row: its file, its line, at the first character of the line that is no blank
   await frame.keys('<Enter>');
@@ -164,6 +172,7 @@ test('SPEC-863 piece 3: the search results of the project are a face on the engi
   const again: [number, number, string] = [Number(await frame.eval(`(length (editor/commands/rows/rows-rows ${literal(LIST)}))`)), await rowLine(), String(await frame.eval('(buffer-line (cursor-line))'))];
   if (again[0] !== MATCHING + 1) throw new Error(`g did not run the search again: ${again[0]} rows, wanted ${MATCHING + 1}`);
   if (!again[2]!.startsWith('* ')) throw new Error(`g lost the mark of the row of the cursor: ${JSON.stringify(again)}`);
+  if (again[1] !== rowOfTheSecond) throw new Error(`g did not keep the row of the cursor: ${again[1]}, was ${rowOfTheSecond} (the mark stayed on the row because the row is the same)`);
 
   // ── 4. no key of the normal state fires ──────────────────────────────────────────────────────────────────────
   for (const key of ['i', 'd', 'p']) {
