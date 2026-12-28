@@ -9,10 +9,13 @@
 ;; candidates); post-#234 it is ~8ms (median, 234 candidates) — still worth
 ;; caching, but no longer user-perceptible (#238 / ADR-0268 re-profile; the
 ;; cache stays).
-;; #872: the cache is keyed on TWO facts, everything its candidates can change
-;; by: module-registry-generation (bumps on every register/load) AND the names
-;; of the session (session-defined-names: what evaluation bound at the top
-;; level, each entry saying whether the name is a command). Keyed on the
+;; #872: the cache is keyed on TWO facts, those a DEFINITION can change its
+;; candidates by: module-registry-generation (bumps on every register/load) AND
+;; the names of the session (session-defined-names: what evaluation bound at the
+;; top level, each entry saying whether the name is a command). The keys bound
+;; to a command (its `bindings`, shown by the list) are a third fact, which
+;; this key does not hold: a key bound at the prompt shows in the list only
+;; after the cache is built again. Keyed on the
 ;; generation alone, a command defined at the prompt of the REPL was a
 ;; candidate only after a module loaded. The completion at point reads the same
 ;; two facts (at-point.tlisp) and keeps them apart the same way.

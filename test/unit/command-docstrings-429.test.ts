@@ -754,7 +754,7 @@ describe("SPEC-429 S-8: by the keys", () => {
     expect(pageText.includes(NONE)).toBe(false);
   }, 30_000);
 
-  test("the cache of M-x: a function defined again after the prompt was closed shows ITS line in the prompt at the next opening — as the list read again and its page do — and a module registered builds the cache again (before #872 the prompt kept the line of the cache until a module was registered)", async () => {
+  test("the cache of M-x: a function defined again after the prompt was closed shows ITS line in the prompt at the next opening — as the list read again and its page do (before #872 the prompt kept the line of the cache until a module was registered)", async () => {
     const ed = await open();
     /** `SPC ;`, `undo`, the rows of the prompt that name undo, then Escape. */
     const promptOf = async (): Promise<string[]> => {
@@ -775,7 +775,8 @@ describe("SPEC-429 S-8: by the keys", () => {
     // line of the cache until a module was registered): the prompt shows the words of the user at once
     const afterDefinition = (await promptOf()).map((row) => row.includes("the words of the user for undo"));
     expect(afterDefinition).toEqual([true]);
-    // a module registered builds the cache again (the generation of the registry moves): the prompt still shows the words of the user
+    // a module registered changes nothing shown: the prompt still shows the words of the user (that a module load
+    // builds the cache again is proven by the rows "C-2 a module load …" of mx-session-command-872.test.ts)
     evalRaw(ed, "(defmodule zz-429-cache-429 (export zz-429-nothing) (defun zz-429-nothing () nil))");
     expect((await promptOf()).map((row) => row.includes("the words of the user for undo"))).toEqual([true]);
   }, 30_000);

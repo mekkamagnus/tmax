@@ -132,8 +132,11 @@ describe("#872: M-x sees a command defined in the session", () => {
     const warm = offeredObject();
     atThePrompt('(defun zz-c2-flip () "The doc." (interactive) 1)'); // the same name, the same docstring: a command now
     refresh();
-    expect(offeredObject()).not.toBe(warm);
+    const built = offeredObject();
+    expect(built).not.toBe(warm);
     expect(offered()).toContain("zz-c2-flip");
+    refresh();
+    expect(offeredObject()).toBe(built); // … and it is read warm from then
   });
 
   test("C-2 a command that is one no longer builds the cache again", () => {
@@ -143,8 +146,11 @@ describe("#872: M-x sees a command defined in the session", () => {
     const warm = offeredObject();
     atThePrompt("(defun zz-c2-stops () 1)");
     refresh();
-    expect(offeredObject()).not.toBe(warm);
+    const built = offeredObject();
+    expect(built).not.toBe(warm);
     expect(offered()).not.toContain("zz-c2-stops");
+    refresh();
+    expect(offeredObject()).toBe(built); // … and it is read warm from then
   });
 
   // ── C-3: the candidates are those of the table, whatever an evaluation bound ─────────────────────────────────

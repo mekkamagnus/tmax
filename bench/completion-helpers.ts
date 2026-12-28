@@ -5,7 +5,9 @@
  *
  * `command-completion-refresh` (src/tlisp/core/commands/
  * execute-extended-command.tlisp) builds the M-x candidate table once and
- * caches it, keyed on the module registry generation. The module variables
+ * caches it, keyed on the module registry generation and on the names of the
+ * session (`session-defined-names`); the generation is the one a benchmark
+ * reads and resets. The module variables
  * are not visible from the global environment, so a benchmark cannot read or
  * reset them with a plain evaluation. These builtins act on the module's own
  * environment and do nothing else:
