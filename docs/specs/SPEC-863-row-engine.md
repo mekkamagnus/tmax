@@ -189,7 +189,7 @@ Counted on 2026-12-28 at 15:54, from the code of the branch (the head of the bui
 | The manual | the section "The Results of the Project Search" (the mode `search-results`, the line format, the twenty-two keys) in the chapter of the searches, and the entry of `SPC p s` names the list; `docs/tmax/tmax.info` is its build (makeinfo --no-split, compared byte for byte at the build and again at each of the two rebases: the record, M-43 and M-47) | `docs/tmax/tmax.texinfo`; the comparison at each build |
 | The files of TypeScript that change under `src/editor` | 0 | `git diff --stat b8db700a5..HEAD -- src/editor` (empty) |
 | The other lists are untouched | `rows.tlisp`, `occur.tlisp`, `grep.tlisp` have no diff from main; the freeze of the datatable is green (21) and `*grep*`'s reader green (36) | `git diff --stat b8db700a5..HEAD -- src/tlisp/core/commands/rows.tlisp src/tlisp/core/commands/occur.tlisp src/tlisp/core/commands/grep.tlisp` (empty); `GRADE/863/logs/rows-engine-863.log`, `grep-buffer.log` |
-| The time through the real client | the Enter of the prompt to the list drawn, 500 rows: 7880 ms, at a load of the machine of 130 to 190 (the suite of another tab under the lock); on a calm machine 1484 ms and 994 ms (the record, M-41), and 842 ms after the fixes of round 3-1, which ask the system's name of a path once by file and once by record | the artifact `search-500.txt` of the runner; the record |
+| The time through the real client | the Enter of the prompt to the list drawn, 500 rows: 7880 ms, at a load of the machine of 130 to 190 (the suite of another tab under the lock); on a calm machine 780 to 1484 ms, before and after the fixes of round 3-1 (which ask the system's name of a path once by file and once by record: the measure moves from one run to the next by more than that change). EVERY measure, with its hour and its take, is in the Evidence of piece 3 of the record: this row names no single run | the artifact `search-500.txt` of each run of the runner, under `tmax-use-out/artifacts-<pid>-<time>/`; the record (M-41; the Evidence of piece 3). Round 3-2: this row named one run of 842 ms that no log under `GRADE/863/logs/` holds (the grader's finding 3) |
 
 ## Open (proposals, until the user decides)
 
@@ -273,7 +273,14 @@ each recommended option and goes on at once. Q-8 to Q-12 are the tab's.
   the project; a path longer than its band is cut from its end, its start kept (the engine's band, as the datatable's
   path shows); the first line of the list names the root, the pattern and the count; (b) the name of the file alone,
   as occur's band holds — every row of occur is of ONE buffer and its first line names it whole, but the rows of the
-  search results are of many files, and the folder is the information. Recommended: (a). Built on it (C-28).
+  search results are of many files, and the folder is the information. Recommended at the build: (a). Built on it (C-28).
+  **THE COST OF (a), MEASURED AT ROUND 3-2 (2026-12-29):** the band holds 14 cells, and a path is cut from its END, its
+  start kept: in a deep tree the NAME of the file leaves the band. In this repository `src/tlisp/core/commands/rows.tlisp`
+  shows as `src/tlisp/cor`, and every module beside it shows the same band: in such a tree the rows cannot be told apart by
+  their file. **Recommended now: (b)** — when the path does not fit, the band shows the NAME of the file (whole when it fits
+  in 14 cells; cut from its end when it does not, as occur's band does); the path relative to the root of a row is had by
+  its jump, and the root by the first line. The piece landed on (a), as it was graded; the change is small (one function
+  of the face, C-28, the manual, three rows) and comes by the word of the user.
 - **Q-19 (asks; piece 3)** The keys of the list. (a) The keys of the engine as occur binds them (Q-2, Q-9): `g` runs
   the search again in the root the list keeps and keeps the row of the cursor; `p` is NO key of the list (the engine
   steps by `N` and `k`; a user of `*grep*` finds `p` said by the take-over and on the page of the help); (b) `p` bound
@@ -283,7 +290,13 @@ each recommended option and goes on at once. Q-8 to Q-12 are the tab's.
   engine's own rule for a buffer that holds a file, so a jump finds the buffer that holds the file under whatever
   spelling it was opened by; (b) the path as the walk answers it, as the datatable's scan paths stand. Recommended:
   (a). Built on it (C-27).
-
+- **Q-21 (asks; piece 3; raised by the grader of round 3-2)** `g` when NOTHING matches any more. (a) As the door does
+  with no match (C-26): the status line says `No matches for: <the pattern>`, and the list stays as it was, with the rows
+  of the last search that found something; (b) as the code stands: the list is made again with no rows — its first line
+  says `0 matches for "<the pattern>" in <the root>:` and the status line `Found 0 matches`; (c) the list is closed and
+  the buffer of before is given back, as `q` does. C-32 is silent on the case and no row reads it. Recommended: (a) — the
+  door and its refresh say the same thing of the same search, and nothing the user had is taken away. Built on nothing
+  yet: the code does (b).
 ## Out of this piece
 
 - A regular expression for the pattern of occur (on main and on the branch it is a literal string: `search-find-all-matches` is `indexOf`): a follow-up, not filed (round 2-2, at the bar).
