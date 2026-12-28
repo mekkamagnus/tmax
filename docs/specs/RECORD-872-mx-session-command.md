@@ -179,6 +179,29 @@ in the worktree. In an editor of the process a form is evaluated the way the pro
   holds `u` and `SPC x u` alone; after a module load and a refresh it holds `C-z` too. So the list of `M-x` shows
   the old keys of a command bound at the prompt until the cache is built again: on main too, and not keyed on here.
   No cheap fact of the keys answers: `key-bindings` builds the whole list of the bindings at each call.
+- **M-20 — the rebase on main `a54732f89`, after round 1 and before the chain of the end (09:44 to 09:50).** Main moved
+  from `dcf100e97` to `a54732f89` under the piece (the piece 1 of #523: seventeen files). The delta shares with the
+  piece the two sources of the manuals and the two built files, and two files of tests (`command-docstrings-429`,
+  `description-rules-447`): no file under `src/` of the piece. The chain of the end is the full one in any case (the
+  piece changes `src/`), so it runs on the rebased head and no lighter set is needed. The branch was rebased at
+  `3f4ed39eb` (eleven commits; `git status --short` clean of tracked changes first): a conflict in the two BUILT files
+  alone (`tmax.info`, `tlisp.info`), resolved by building them again from the merged sources with `makeinfo
+  --no-split` — a fresh build at the head equals the committed files (`cmp`); the two sources merged by git, and the
+  diff of the manuals against the new main is that of the piece alone (`tlisp.texinfo` 14 lines, `tmax.texinfo` 6).
+  The delta of the piece against the new main is that before the rebase: 17 files, +1096 −106. **The shas before and
+  after the rebase** (the sections above name the shas before; the subjects are the same): `1d01c17f4` → `aaa4e27fc`;
+  `c6b6efed3` → `a7c9d64d8`; `ffe3f1bdd` → `590dea442`; `af045c056` → `e3b8043fd`; `ed35bc1f6` → `31589cfcf`;
+  `3c9fd4d69` → `13a86fc2c`; `d7a82f8ac` → `43d3aa9e3` (the head of round 1); `38b57cbe5` → `2968c6a1a`;
+  `0aef42d78` → `d0618067c`; `da678380c` → `58be737b2`; `3f4ed39eb` → `8d2ec5531`. On the rebased head `8d2ec5531`
+  (`rebased-8d2ec5531.log`, `rebased-8d2ec5531-client.log`; 09:46 to 09:48): thirteen files of rows alone, all green —
+  the rows of the piece 19 pass, `repl-completion-839` 18, `mx-completion-cache` 4, `mx-interactive-only` 6,
+  `ts-commands-839` 19, `command-docstrings-429` 23, `description-rules-447` 15, `tlisp-repl-393` 25,
+  `editor-api-registry` 12, `special-forms-428` 19, `symbols-436` 26, `eval-435` 20, `list-library-438` 34 — and
+  the three of the real client green (the file of the piece 2 pass, `repl-completion-client-839` 10 pass,
+  `comint-prompt-client-908` 11 pass); the three typechecks exit 0, 0, 0 (`typecheck-rebased-8d2ec5531.log`). **The
+  rows seen red on a copy of the NEW main** (`red-on-new-main-process.log`, `red-on-new-main-client.log`;
+  `count-red-on-new-main-*.log`): on a disposable copy of `a54732f89` the same 21 rows give 4 pass, 15 fail and 1
+  pass, 1 fail, each red by the reason it had on `dcf100e97` (M-13).
 
 ## Round 1 — 2026-12-28
 
