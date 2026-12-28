@@ -1,5 +1,5 @@
 (defmodule editor/commands/project
-  (export project-root project-root-set project-find-file project-search-cmd
+  (export project-root project-root-set project-find-file project-search-cmd project-search-at
           project-dired project-files-list project-status)
 
 ;; project.tlisp — Project-mode commands (RFC-014B / #164 Task 9)
@@ -59,27 +59,21 @@
           "project-file-history"
           "find-file")))))
 
+(defun project-search-at (root pattern)
+  "Search the files of ROOT for PATTERN with the ignores of the project, and answer the matches ((the path, the line from 1, the text of the line) ...): the query of the project search, the one the command and the refresh of the face of the search results share."
+  (project-search root pattern *project-ignore-extra*))
+
 (defun project-search-cmd (pattern)
-  "Search project files for PATTERN. Results go to *Search Results* buffer."
+  "Search project files for PATTERN. The matches are listed in the buffer *Search Results*, a list of the rows of the engine of the rows (the face editor/commands/search-results): one row by match, in the line format. With no match, no list is made."
   (if (null *project-root*)
     (project-root))
   (if (null *project-root*)
     (message "No project root — cannot search")
-    (let ((matches (project-search *project-root* pattern *project-ignore-extra*)))
+    (let ((root *project-root*)
+          (matches (project-search-at *project-root* pattern)))
       (if (null matches)
         (message (concat "No matches for: " pattern))
-        (progn
-          (buffer-create "*Search Results*")
-          (buffer-switch "*Search Results*")
-          (buffer-set-read-only nil)
-          (let ((i 0))
-            (while (< i (length matches))
-              (let ((m (nth i matches)))
-                (buffer-insert (concat (nth 0 m) ":" (number-to-string (nth 1 m)) ": " (nth 2 m) "\n")))
-              (setq i (+ i 1))))
-          (buffer-set-read-only t)
-          (cursor-move 0 0)
-          (message (concat "Found " (number-to-string (length matches)) " matches")))))))
+        (editor/commands/search-results/search-results-run matches pattern root nil)))))
 
 (defun project-dired ()
   "Open dired at the project root."
