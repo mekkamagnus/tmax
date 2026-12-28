@@ -451,9 +451,15 @@ describe("A text that does not end a line is shown when the program writes it", 
     startScript("burst.sh");
     // the three bursts are awaited (round 1, finding 1): the first alone never reaches the case where a line of one stream finds
     // the provisional line of the other (the second line comes 200 ms after the first prompt)
-    const shown = await until((ls) => ls.filter((l) => l === "err> ").length === 3, "the three lines and the three prompts");
-    // each prompt is under its own line: a line of the output never joins the prompt of the errors, nor the reverse
-    expect(shown).toEqual(["out 0", "err> ", "out 1", "err> ", "out 2", "err> ", ""]);
+    // What is pinned is what the pipes promise. The order of the two streams is the order of their READS (a limit written in the
+    // spec; M-34 and M-36 of the record): under a load the process read the two first prompts of the errors in ONE read, after the
+    // second line of the output (`["out 0", "out 1", "err> err> ", "out 2", "err> ", ""]`, p2-final-green-3.log). So: each line of the
+    // output stands alone and in its order; no line of the output is in a line of the prompts; the prompts are three, made of the
+    // piece `err> ` alone; the input line is empty, under them.
+    const shown = await until((ls) => ls.filter((l) => l.startsWith("out ")).length === 3 && ls.join("").split("err> ").length === 4 && ls.at(-1) === "", "the three lines and the three prompts");
+    expect(shown.filter((l) => l.startsWith("out "))).toEqual(["out 0", "out 1", "out 2"]);
+    expect(shown.filter((l) => !l.startsWith("out ")).every((l) => l === "" || /^(err> )+$/.test(l))).toBe(true);
+    expect(shown.slice(-2).join("\n")).toMatch(/^(err> )+\n$/);
   });
 
   // ── C-17: the provisional line is the module's ────────────────────────────
@@ -468,8 +474,10 @@ describe("A text that does not end a line is shown when the program writes it", 
   test("C-17: while the provisional line is the last line of the transcript, the text that continues it is written INTO it: the buffer gains no line, and the cursor stays where it was — on the input with its column, and on the transcript", { timeout: 60_000 }, async () => {
     startScript("grow.sh");
     await until((ls) => ls.includes("first"), "the first line of the program");
-    // the row proves its setup: text typed on the input line, the cursor at its end (line 1, column 5)
-    await type("typed");
+    // the row proves its setup: text on the input line, the cursor at its end (line 1, column 5). It is put there by the primitive
+    // and not by five keys (125 ms of typing): the program writes its first piece of the tail 400 ms after its first line, and under a
+    // load the typing ran past it (p2-final-green.log: the setup read `["first", "ab", "typed"]`).
+    evalTlisp('(progn (buffer-insert-at-position (- (buffer-line-count) 1) 0 "typed") (cursor-move (- (buffer-line-count) 1) 5) t)');
     expect(state()).toMatchObject({ mode: "insert", line: 1, column: 5, fixed: 1, lines: ["first", "typed"] });
     await until((ls) => ls.includes("ab"), "the first piece of the tail");
     expect(state()).toMatchObject({ mode: "insert", line: 2, column: 5, fixed: 2, lines: ["first", "ab", "typed"] });

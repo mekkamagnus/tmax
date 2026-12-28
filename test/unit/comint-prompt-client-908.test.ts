@@ -487,7 +487,10 @@ describe.skipIf(!PYTHON && !NODE)("#908 — a buffer of comint from the keyboard
     tui!.write("1+1\r");
     const answered = await waitForBuffer((ls) => ls.filter((l) => l === ">>> ").length >= 2 && ls.includes("2"), "the answer of Python and the prompt under it");
     expect(answered).toEqual([expect.stringContaining("Python 3."), expect.stringContaining("Type \"help\""), ">>> ", "1+1", "2", ">>> ", ""]);
-    const two = await rowOf("2", "the answer of Python on the screen");
+    // the frame of the answer is whole when the prompt under the 2 is on the screen too: it is drawn a pause after the answer, and
+    // a read at the first frame of the 2 saw the input row under it (p2-final-green-8.log, under a load)
+    let two = -1;
+    await tui!.waitForFrame((f) => { const rows = screenRows(f); two = rows.indexOf("2"); return two >= 2 && rows[two - 2] === ">>>" && rows[two - 1] === "1+1" && rows[two + 1] === ">>>"; }, "the answer of Python and the prompt under it on the screen", tui!.mark(), 60_000);
     expect(rowsNow().slice(two - 2, two + 2)).toEqual([">>>", "1+1", "2", ">>>"]);
     // the input row is under the prompt under the answer
     await cursorAt(tui!, { row: two + 3, col: 5 }, "the cursor of the terminal on the input row under the prompt");
