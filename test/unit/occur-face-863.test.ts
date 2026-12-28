@@ -58,6 +58,8 @@ const NL = String.fromCharCode(10);
 /** The record of the row under the cursor in the list, or null when the line is no row. */
 const recordOf = (ed: Editor): unknown => ev(ed, `(nth 2 (${R}/rows-row-of-line "${LIST}" (cursor-line)))`);
 const SOURCE = LINES.join(NL);
+/** The four keys of a record that the spec names (Q-11): its other keys (the identity of its buffer, since the bar of round 2-2) are read apart. */
+const fourKeys = (record: Record<string, unknown>): Record<string, unknown> => ({ target: record["target"], line: record["line"], col: record["col"], text: record["text"] });
 
 /** The line of a row of the list of the buffer NAME whose record is the line LINE (from 0) of the buffer and whose text is TEXT. */
 const rowOf = (name: string, line: number, text: string): string =>
@@ -174,18 +176,22 @@ describe("SPEC-863 piece 2: occur is a face on the engine of the rows", () => {
 
   test("C-14 the finder makes ONE record by line that holds a match: the buffer searched, the line from 0, the column of the FIRST match from 0, the text; in the order of the buffer", async () => {
     const { ed, source } = await listed();
-    const records = (ev(ed, `(${R}/rows-rows "${LIST}")`) as unknown[][]).map((row) => row![2]);
+    const records = (ev(ed, `(${R}/rows-rows "${LIST}")`) as unknown[][]).map((row) => fourKeys(row![2] as Record<string, unknown>));
     expect(records).toEqual([
       { target: source, line: 0, col: 6, text: "alpha TARGET one" },
       { target: source, line: 2, col: 0, text: "TARGET two TARGET three" },
       { target: source, line: 4, col: 5, text: "last TARGET" },
     ]);
+    // each record keeps the IDENTITY of the buffer searched under its key id (at the bar of round 2-2): by it the engine finds the buffer under whatever name it has
+    const ids = (ev(ed, `(${R}/rows-rows "${LIST}")`) as unknown[][]).map((row) => (row![2] as Record<string, unknown>)["id"]);
+    expect(new Set(ids).size).toBe(1);
+    expect(ev(ed, `(buffer-id-name ${JSON.stringify(ids[0])})`)).toBe(source);
   });
 
   test("C-14 *Occur* is a list of the engine: its rows are the records, and a key reads the record of the row under the cursor, never the text of the list", async () => {
     const { ed, source } = await listed();
     expect(ev(ed, `(${R}/rows-list)`)).not.toBe(null); // the witness: the buffer current is a list of the engine
-    expect([num(ed, `(length (${R}/rows-rows "${LIST}"))`), recordOf(ed)])
+    expect([num(ed, `(length (${R}/rows-rows "${LIST}"))`), fourKeys(recordOf(ed) as Record<string, unknown>)])
       .toEqual([3, { target: source, line: 0, col: 6, text: "alpha TARGET one" }]);
     executeTlisp(ed, "(cursor-move 2 0)");
     expect((recordOf(ed) as Record<string, unknown>)["line"]).toBe(2);
@@ -616,6 +622,34 @@ describe("SPEC-863 piece 2: occur is a face on the engine of the rows", () => {
       expect([str(ed, "(editor-status)"), str(ed, "(occur-source-get)")]).toEqual(["3 matches", "renamed.txt"]);
       await ed.handleKey("Enter");
       expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), num(ed, "(cursor-column)")]).toEqual(["renamed.txt", 0, 6]);
+    });
+  });
+  describe("SPEC-863 piece 2, after round 2-2 (at the bar)", () => {
+    test("(the finding 1 of the bar) the buffer searched killed while the list is open: x and X answer, and Enter, Tab and the space bar say that the buffer of the row is gone and open nothing — no error of the interpreter, no file made of its name", async () => {
+      const { ed, source } = await listed();
+      executeTlisp(ed, `(progn (buffer-kill ${JSON.stringify(source)}) (switch-to-buffer ${JSON.stringify(LIST)}) t)`);
+      expect(ev(ed, "(buffer-list)")).not.toContain(source); // the witness: the buffer searched is gone
+      executeTlisp(ed, "(cursor-move 1 0)"); // on the first row (a buffer shown again has its cursor on its first line)
+      const before = linesOf(ed).join(NL);
+      await ed.handleKey("x");
+      expect([str(ed, "(buffer-current)"), str(ed, "(editor-status)"), linesOf(ed).join(NL)]).toEqual([LIST, "Marked: 1 row", before]); // the mark is taken; the list is not drawn from records that name a buffer that is gone (no star)
+      for (const key of ["Enter", "Tab", " "]) {
+        await ed.handleKey(key);
+        expect([str(ed, "(buffer-current)"), str(ed, "(editor-status)")], key).toEqual([LIST, "The buffer of this row is gone"]);
+      }
+      expect(ev(ed, "(buffer-list)")).not.toContain(source); // no file was made of the name of the buffer
+      executeTlisp(ed, `(${O}/occur-refresh)`);
+      expect(str(ed, "(editor-status)")).toBe("occur: the buffer of the list is gone"); // as g says
+    });
+
+    test("(the finding 3 of the bar) a buffer that is no file, renamed while the list is open: Enter BEFORE g opens the renamed buffer, on the line and the column of the match; its marks still answer", async () => {
+      const { ed, source } = await listed();
+      executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(source)})`);
+      executeTlisp(ed, '(progn (buffer-rename "renamed.txt") t)');
+      executeTlisp(ed, `(switch-to-buffer ${JSON.stringify(LIST)})`);
+      executeTlisp(ed, "(cursor-move 3 0)");
+      await ed.handleKey("Enter");
+      expect([str(ed, "(buffer-current)"), num(ed, "(cursor-line)"), num(ed, "(cursor-column)"), ev(ed, "(buffer-list)")]).toEqual(["renamed.txt", 4, 5, expect.not.arrayContaining([source])]);
     });
   });
 });

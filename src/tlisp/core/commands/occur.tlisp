@@ -58,10 +58,13 @@
 ;; --- the finder ---------------------------------------------------------------
 
 (defun occur-records (pattern source)
-  "The records of the lines of the buffer that is current and hold a match for PATTERN, in the order of the buffer: ONE by line (a line that matches more than once is one record, and its column is the one of its FIRST match), with SOURCE for target. The matches come in the order of the buffer: the first of a line is read once."
+  "The records of the lines of the buffer that is current and hold a match for PATTERN, in the order of the buffer: ONE by line (a line that matches more than once is one record, and its column is the one of its FIRST match), with SOURCE for target and the identity of the buffer under its key id. The matches come in the order of the buffer: the first of a line is read once."
   (let ((hits (search-find-all-matches pattern))
         (out (list))
-        (last-line -1))
+        (last-line -1)
+        ;; the identity of the buffer searched (it is the buffer current): each record keeps it under "id", so that the
+        ;; engine finds the buffer under whatever name it has when a key is pressed (round 2-2: renamed, then Enter)
+        (source-id (buffer-id)))
     (while (not (null hits))
       (let ((line (car (car hits))))
         (if (= line last-line)
@@ -69,6 +72,7 @@
           (progn
             (setq last-line line)
             (setq out (cons (hashmap "target" source
+                                     "id" source-id
                                      "line" line
                                      "col" (car (cdr (car hits)))
                                      "text" (buffer-line line))
@@ -226,9 +230,14 @@ Pre-seeds the minibuffer with the last search pattern."
 
 (defun occur-redraw ()
   "Draw the list again from the records occur keeps, the cursor on its record: what the engine of the rows asks of occur after a mark, and for the width of the window of the list after it was split (no search is made: the list is drawn from what occur keeps). Nothing is drawn when the list is not the buffer current, or when it keeps no records."
-  (if (and (occur-in-list-p) (> (length occur-kept) 0))
-    (occur-draw t)
-    nil))
+  (cond
+    ((not (occur-in-list-p)) nil)
+    ;; the buffer searched was killed while the list was open: its records name a buffer that is gone, and the list
+    ;; cannot be drawn from them. The keys that draw (a mark, a split) say what g says, and nothing is drawn (round 2-2:
+    ;; they ended in an error of the interpreter)
+    ((null (buffer-id-name occur-source-id)) (message "occur: the buffer of the list is gone"))
+    ((> (length occur-kept) 0) (occur-draw t))
+    (t nil)))
 
 (defun occur-ensure-keymap ()
   "Attach the keymap of the list to the buffer of the list (idempotent): built once, with the twenty-two keys of the list — the commands of the engine of the rows as they stand, and `g` and `?`, the two of occur —, each under the name the editor gives it and to ONE command, and the take-over of every other key (rows-take-over). The buffer of the list is current while the list is drawn: it is the one asked for the keys of the lookup."
