@@ -253,6 +253,10 @@ describe("SPEC-863 piece 3: the search results of the project are a face on the 
       { target: fileOf(Z_SECOND), line: 1, col: null, text: "plain NEEDLE" },
       { target: fileOf(Z_SECOND), line: 0, col: null, text: Z_TEXT[0] }, // the tab is IN the record: the search trims the ends of a line alone; the DRAWING renders it one blank
     ].sort((a, b) => String(a["text"]).localeCompare(String(b["text"]))));
+    // the lines of ONE file stand in the order of the file (the order the search answers): the records of a-first.txt
+    // are the line 0 before the line 2
+    const linesOfFirst = records.filter((record) => record["target"] === fileOf(A_FIRST)).map((record) => record["line"]);
+    expect(linesOfFirst).toEqual([0, 2]);
     // the target is the path AS THE SYSTEM NAMES IT: the walk answers one spelling (e.g. /tmp/... or /var/...),
     // the system names the same file another one (/private/tmp/...), and the target is the second — what
     // file-canonical-path answers, so a buffer that holds the file is found by the file it DENOTES
