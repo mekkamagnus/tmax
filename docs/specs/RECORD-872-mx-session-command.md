@@ -272,4 +272,15 @@ load of one minute 12.13 at the start, 10.48 to 11.35 in the cost).
   refresh 0.194 ms. On main, fifty read warm took 1.79 to 12.91 ms under the same kind of load (M-12), and the
   build is the same work as before (about 8 ms for the table alone, M-8).
 - **A run this piece does not make:** none.
-- **Landing:** written below, after the push.
+- **Landing:** the branch was pushed to main WITHOUT force at 12:32 on 2026-12-28 (`issue-872:main`: `a54732f89..a218ac624`,
+  thirteen commits), and `origin/main` was read at `a218ac624` — the head this Evidence was committed on. `bun
+  scripts/git-hooks/check-content.ts --from origin/main --to HEAD` answered exit 0 at 12:32:25, just before the
+  push; no subject of the branch begins with a closing keyword. Grade 9 at round 1. The comment on the issue is
+  written from this record (`GRADE/872/comment-872.md`): https://github.com/mekkamagnus/tmax/issues/872#issuecomment-8139184862
+  — one comment, and the issue CLOSED at 12:33. **The clean of the tab** (each operand a literal, read before it
+  went; `GRADE/872/clean-commands.txt` names the 88 commands): the 84 private trios of the runners, the two long
+  temp folders, the two folders of the sweep, the clone of the compare (`/tmp/a872chain`), the list of the private
+  folders, and two files the playbook `markdown.yaml` of the sweep had left in the worktree (`test-markdown-full.tex`,
+  `daily/2026-12-28.md`); nothing of the tab is left under `/tmp`, and no process of it runs. The papers are
+  outside the worktree: `tmax-lead-captures/grading-scripts-of-wt-872-2026-12-28/`. The binary of the user was not
+  rebuilt, and the tab is not closed: both are the lead's.
