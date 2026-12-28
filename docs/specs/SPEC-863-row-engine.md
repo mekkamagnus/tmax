@@ -174,6 +174,23 @@ Written as the piece is built. What was measured BEFORE its criteria, on main `b
 - The band of the file: 14 cells and the colon (15 in all); a path longer than that is cut from its END, its start kept (`rows-cut`), as the datatable's path shows. `file-canonical-path` answers the path as the system names it (`/tmp/...` there is `/private/tmp/...`): the engine's rule for a buffer that holds a file ("asked by the file it DENOTES, never by the spelling of its path") wants the target canonical.
 - The time: `project-search-cmd` over a made project of 275 matches: 12 ms and 53 ms in two runs in the process (the primitive walks and reads; the loose lines are a loop of `buffer-insert`).
 
+### The census of piece 3, counted on the branch
+
+Counted on 2026-12-28 at 15:54, from the code of the branch (the head of the build) and of main `b8db700a5`.
+
+| Class | Count | Where the list comes from |
+|---|---|---|
+| project.tlisp on main `b8db700a5` | 109 lines, 8 defuns, 6 exports; `project-search-cmd` wrote the loose listing itself (a loop of `buffer-insert`, the buffer shown, read-only, no mode, no keymap) | `git show b8db700a5:src/tlisp/core/commands/project.tlisp` |
+| project.tlisp on the branch | 102 lines, 8 defuns, 7 exports (+`project-search-at`, the query of the project search, the one the command and the refresh of the face share); the command keeps its name, its root detection and its messages, and makes the list by ONE call of the face's run | `wc -l`; `(export …)` of the module |
+| The face module | `src/tlisp/core/commands/search-results.tlisp`: 241 lines, 14 defuns, 4 variables (`search-results-face`, `-pattern`, `-root`, `-kept`), 8 exported (6 functions and the 2 commands `search-results`, `search-results-refresh`), 2 interactive; the keymap `search-results` built on the buffer alone, the take-over of every other key | `wc -l`; `grep -c '^(defun'`; `(export …)` |
+| The callables and the commands of the editor | 1928 callables (1919 on main `b8db700a5`) and 335 commands (333): the piece adds 9 callables (the 8 exports of the face module and `project-search-at`) and 2 commands (`search-results`, `search-results-refresh`) | `test/unit/command-docstrings-429.test.ts` (`OF_863_P3`, `COMMANDS_OF_863_P3`); `test/unit/tlisp-repl-393.test.ts` |
+| The rows written | `test/unit/search-results-face-863.test.ts`: 29 rows, each seen RED on main `8ee74415a` but three — the pins of the door (the prompt, the no-match message, Escape: C-26 says "as on main"), green there and said here; `tmax-use/tests/search-results-863.tmax-use.ts`: the 500 rows of the journal made for the measure, through the real client | `GRADE/863/logs/main-search-results-face-863.log` (not committed); the record |
+| The rows amended, with their reason | `project-search-564` (2 rows: the loose listing read by the line format, each with its reason), `command-docstrings-429` (its lists and its labels), `tlisp-repl-393` (1: the count), `manual-mode-keys-470` (KEYMAPS_OF_A_SECTION: the keymap `search-results` is the section "The Results of the Project Search"), `special-forms-428` (2 rows of the page of apropos-documentation for `form`) | the files themselves: each amended row says why |
+| The manual | the section "The Results of the Project Search" (the mode `search-results`, the line format, the twenty-two keys) in the chapter of the searches, and the entry of `SPC p s` names the list; `docs/tmax/tmax.info` is its build (makeinfo --no-split, compared byte for byte: 356979 bytes) | `docs/tmax/tmax.texinfo`; the comparison at the build |
+| The files of TypeScript that change under `src/editor` | 0 | `git diff --stat b8db700a5..HEAD -- src/editor` (empty) |
+| The other lists are untouched | `rows.tlisp`, `occur.tlisp`, `grep.tlisp` have no diff from main; the freeze of the datatable is green (21) and `*grep*`'s reader green (36) | `git diff --stat b8db700a5..HEAD -- src/tlisp/core/commands/rows.tlisp src/tlisp/core/commands/occur.tlisp src/tlisp/core/commands/grep.tlisp` (empty); `GRADE/863/logs/rows-engine-863.log`, `grep-buffer.log` |
+| The time through the real client | the Enter of the prompt to the list drawn, 500 rows: 7880 ms, at a load of the machine of 130 to 190 (the suite of another tab under the lock); a calm measure is to be written in the record | the artifact `search-500.txt` of the runner |
+
 ## Open (proposals, until the user decides)
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the
