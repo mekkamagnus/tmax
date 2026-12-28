@@ -8,7 +8,8 @@ under the piece (the landings of #872, of #863 piece 2 and of #892: the LIGHTER 
 line after a pause of 50 ms, at an input sent and before a line of the other stream, with its stream and a mark; the module shows it as a
 provisional line of the transcript, rewritten while it is the last line. Its rows are seen red on main (22 of 23; the record). **PIECE 3 (#528)
 IS BEING BUILT** (its criteria, C-22 to C-29, were written on 2026-12-28 at 19:38, before its build): two files with one name in two folders
-get two buffers. Pieces 4 and 5
+get two buffers; its rows are SEEN RED on main (14 rows: 9 red, 5 guards green by design; the record, under "The rows seen red on
+main (piece 3)"); its first round of grading is made next. Pieces 4 and 5
 are not started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
 piece 1 under Open stay proposals (Q-4, Q-11 and Q-12 are asked of the user); the four of piece 2 (Q-13 to Q-16) and the three of piece 3 (Q-17 to
 Q-19) are asked of the user.
@@ -318,7 +319,7 @@ Every member is found by a search of the code on main `fe512888b`.
 | The rows on main that pin a name `*node:…*` or `*python:…*` | 22 lines in 2 files: `test/unit/run-commands-500.test.ts` (20) and `test/unit/comint-repl-523.test.ts` (2); each names the FIRST name of a file, which piece 3 keeps | `git grep -c -e '\*node:' -e '\*python:' HEAD -- test` |
 | The papers on main that say what the name of the buffer of a file is | 2: the comment of `comint-run-program` (`comint.tlisp:24-33`) and the entry `comint-run` of the reference (`tlisp.texinfo:7934-7950`: the commands "give the name of their buffer as the third argument"); the manual says nothing of a file (`rg -n 'run-node' docs/tmax/tmax.texinfo`: its REPL alone), and SPEC-500 says in "Out of this piece" (`:82`) that two files of one name have ONE buffer | the same searches |
 | The files under `test/` that name comint | 19 on main `51e919f0c`; 20 with piece 3 (the file of rows of the piece) | `git grep -l comint HEAD -- test`; the same on the head |
-| The primitives, the commands and the callables after piece 3 | as after piece 1: 12 primitives of comint, 312 commands, 1851 callables, 509 names in the inventory of the API (the piece adds none) | `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts`, `test/unit/editor-api-registry.test.ts` |
+| The primitives, the commands and the callables after piece 3 | on main `51e919f0c` and with piece 3, the same: 12 primitives of comint, 1919 callables (`tlisp-repl-393.test.ts`, its line of the count), 509 names in the inventory of the API (`editor-api-registry.test.ts`); the commands of the editor are compared by their list, not by a number, and the piece declares no `(interactive)`: it adds no name | `rg -o 'api\.set\("comint-[a-z-]+"' src/editor/api/comint-ops.ts`; `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts`, `test/unit/editor-api-registry.test.ts` |
 
 ## Open (proposals, until the user decides)
 
