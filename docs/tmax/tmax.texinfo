@@ -3657,7 +3657,9 @@ key that follows.
 Ask for the pattern in the minibuffer (@code{read-string}, the prompt
 @samp{Search: }) and search the files of the project for it
 (@code{project-search-cmd}, which is given the text typed on Enter); the
-places that match are listed in the buffer @samp{*Search Results*}.
+places that match are listed in the buffer @samp{*Search Results*}, a
+list of rows in the major mode @code{search-results}
+(the section @emph{The Results of the Project Search}).
 When no root is found, the status line says @samp{No project root —
 cannot search} after Enter.  Escape closes the question and searches
 nothing.
@@ -4847,6 +4849,103 @@ returns to the list.
 Close the list (@code{rows-close}): the window shows the buffer that was
 current when the list opened, with the cursor where it was there, and
 the status line is empty.
+@end table
+
+@section The Results of the Project Search
+@cindex project search, the results of
+@cindex search results
+
+@kbd{SPC p s} asks for a pattern in the minibuffer (@code{read-string},
+the prompt @samp{Search: }) and Enter searches the files of the project
+for it (@code{project-search-cmd}, which is given the text typed;
+the section @emph{The Keys SPC p: The Project}): every place that
+matches is ONE ROW of the buffer @samp{*Search Results*}.  When no
+place matches, the
+status line says @code{No matches for: @var{pattern}} and no list is
+made.  The buffer is in the major mode @code{search-results} and carries
+a keymap of its own: the keys below are the keys of the list, and they
+take over the buffer.  Every other key of the normal state answers
+@code{Not a key of this list: ? shows its keys}, and changes nothing:
+the list is read-only, and @kbd{p} is no key of the list (the rows are
+stepped by @kbd{N} and @kbd{k}).  The buffer shows no numbers of lines.
+
+Each row is in the line format of the lists of rows
+(@pxref{The Markdown Datatable}): two cells, the path of the file of the
+row relative to the root of the project (a path longer than its fifteen
+cells is cut from its end, its start kept) in fifteen cells with its
+colon, the number of the line right-aligned in six cells with its
+colon, then the text of the line, as the search answers it: the blanks
+at its start are not in it, a tab in it is one blank and a run of
+blanks inside is one.  The text of every row begins on the same column;
+a text longer than the room of the window wraps under that column and
+is still one row to the keys.  The first line of the list names the
+count of the rows, the pattern and the root of the project.  The status
+line says @code{Found @var{n} matches}.  Searching again replaces the
+listing in the same buffer.  The cursor stands on the first row.
+
+@table @kbd
+@item @kbd{Enter}
+Go to the line of the row under the cursor, in its file, with the
+cursor on the first character of the line that is no blank — where the
+text the row shows begins in the file (@code{rows-jump}): a buffer that
+holds the file is shown as it is, with its changes not saved, and a
+file no buffer holds is opened.  On the first line of the list, which
+is no row, the status line says @code{No row on this line}.
+@item @kbd{Tab}
+Show that line in the other window and go there
+(@code{rows-display-other-window}).  With one window, the window is
+split on the right; the list stays open in its window, drawn again for
+the width of that window.
+@item @kbd{SPC}
+Show that line in the other window without going there
+(@code{rows-show}): the cursor stays in the list.
+@item @kbd{j}
+Move to the row after, on its first line (@code{rows-next-row}).
+@item @kbd{k}
+Move to the row before, on its first line (@code{rows-previous-row}).
+@item @kbd{n}
+Move to the row after, on its first line (@code{rows-next-row}).
+@item @kbd{N}
+Move to the row before, on its first line (@code{rows-previous-row}).
+@item @kbd{G}
+Move to the last row (@code{rows-last-row}).
+@item @kbd{Home}
+Move to the first row (@code{rows-first-row}).
+@item @kbd{End}
+Move to the last row (@code{rows-last-row}).
+@item @kbd{C-d}
+Move half a page down (@code{rows-half-page-down}).
+@item @kbd{C-u}
+Move half a page up (@code{rows-half-page-up}).
+@item @kbd{C-f}
+Show a page further to the right, for a row wider than the window
+(@code{rows-page-right}).
+@item @kbd{C-b}
+Show a page further to the left (@code{rows-page-left}).
+@item @kbd{H}
+Show the first column of the rows (@code{rows-first-column}).
+@item @kbd{L}
+Show the last columns of the widest row (@code{rows-last-column}).
+@item @kbd{l}
+Scroll the row under the cursor to the middle of the window
+(@code{rows-recentre}).
+@item @kbd{x}
+Mark the row under the cursor (@code{rows-mark}): a star stands in the
+first cell of its row.
+@item @kbd{X}
+Clear the mark of the row under the cursor (@code{rows-unmark}).
+@item @kbd{g}
+Search again with the pattern of the list, in the root of the project
+the list was searched in (@code{search-results-refresh}); the cursor
+stays on its row, and a row whose line is gone from its file loses its
+mark.
+@item @kbd{?}
+Show every key of the list (@code{search-results-help}); @kbd{q} on
+that page returns to the list.
+@item @kbd{q}
+Close the list (@code{rows-close}): the window shows the buffer that
+was current when the search ran, with the cursor where it was there,
+and the status line is empty.
 @end table
 
 @node Kill Ring

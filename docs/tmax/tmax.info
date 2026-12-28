@@ -3402,11 +3402,12 @@ folder of the editor.
      Ask for the pattern in the minibuffer (‘read-string’, the prompt
      ‘Search: ’) and search the files of the project for it
      (‘project-search-cmd’, which is given the text typed on Enter); the
-     places that match are listed in the buffer ‘*Search Results*’.
-     When no root is found, the status line says ‘No project root —
-     cannot search’ after Enter.  Escape closes the question and
-     searches nothing.  A count typed before it is not used and is not
-     cleared: it stays for the key that follows.
+     places that match are listed in the buffer ‘*Search Results*’, a
+     list of rows in the major mode ‘search-results’ (the section _The
+     Results of the Project Search_).  When no root is found, the status
+     line says ‘No project root — cannot search’ after Enter.  Escape
+     closes the question and searches nothing.  A count typed before it
+     is not used and is not cleared: it stays for the key that follows.
 
 7.1.15.5 The Keys SPC l and SPC r
 .................................
@@ -4501,6 +4502,99 @@ was not found.
 ‘q’
      Close the list (‘rows-close’): the window shows the buffer that was
      current when the list opened, with the cursor where it was there,
+     and the status line is empty.
+
+9.6 The Results of the Project Search
+=====================================
+
+‘SPC p s’ asks for a pattern in the minibuffer (‘read-string’, the
+prompt ‘Search: ’) and Enter searches the files of the project for it
+(‘project-search-cmd’, which is given the text typed; the section _The
+Keys SPC p: The Project_): every place that matches is ONE ROW of the
+buffer ‘*Search Results*’.  When no place matches, the status line says
+‘No matches for: PATTERN’ and no list is made.  The buffer is in the
+major mode ‘search-results’ and carries a keymap of its own: the keys
+below are the keys of the list, and they take over the buffer.  Every
+other key of the normal state answers ‘Not a key of this list: ? shows
+its keys’, and changes nothing: the list is read-only, and ‘p’ is no key
+of the list (the rows are stepped by ‘N’ and ‘k’).  The buffer shows no
+numbers of lines.
+
+   Each row is in the line format of the lists of rows (*note The
+Markdown Datatable::): two cells, the path of the file of the row
+relative to the root of the project (a path longer than its fifteen
+cells is cut from its end, its start kept) in fifteen cells with its
+colon, the number of the line right-aligned in six cells with its colon,
+then the text of the line, as the search answers it: the blanks at its
+start are not in it, a tab in it is one blank and a run of blanks inside
+is one.  The text of every row begins on the same column; a text longer
+than the room of the window wraps under that column and is still one row
+to the keys.  The first line of the list names the count of the rows,
+the pattern and the root of the project.  The status line says ‘Found N
+matches’.  Searching again replaces the listing in the same buffer.  The
+cursor stands on the first row.
+
+‘Enter’
+     Go to the line of the row under the cursor, in its file, with the
+     cursor on the first character of the line that is no blank — where
+     the text the row shows begins in the file (‘rows-jump’): a buffer
+     that holds the file is shown as it is, with its changes not saved,
+     and a file no buffer holds is opened.  On the first line of the
+     list, which is no row, the status line says ‘No row on this line’.
+‘Tab’
+     Show that line in the other window and go there
+     (‘rows-display-other-window’).  With one window, the window is
+     split on the right; the list stays open in its window, drawn again
+     for the width of that window.
+‘SPC’
+     Show that line in the other window without going there
+     (‘rows-show’): the cursor stays in the list.
+‘j’
+     Move to the row after, on its first line (‘rows-next-row’).
+‘k’
+     Move to the row before, on its first line (‘rows-previous-row’).
+‘n’
+     Move to the row after, on its first line (‘rows-next-row’).
+‘N’
+     Move to the row before, on its first line (‘rows-previous-row’).
+‘G’
+     Move to the last row (‘rows-last-row’).
+‘Home’
+     Move to the first row (‘rows-first-row’).
+‘End’
+     Move to the last row (‘rows-last-row’).
+‘C-d’
+     Move half a page down (‘rows-half-page-down’).
+‘C-u’
+     Move half a page up (‘rows-half-page-up’).
+‘C-f’
+     Show a page further to the right, for a row wider than the window
+     (‘rows-page-right’).
+‘C-b’
+     Show a page further to the left (‘rows-page-left’).
+‘H’
+     Show the first column of the rows (‘rows-first-column’).
+‘L’
+     Show the last columns of the widest row (‘rows-last-column’).
+‘l’
+     Scroll the row under the cursor to the middle of the window
+     (‘rows-recentre’).
+‘x’
+     Mark the row under the cursor (‘rows-mark’): a star stands in the
+     first cell of its row.
+‘X’
+     Clear the mark of the row under the cursor (‘rows-unmark’).
+‘g’
+     Search again with the pattern of the list, in the root of the
+     project the list was searched in (‘search-results-refresh’); the
+     cursor stays on its row, and a row whose line is gone from its file
+     loses its mark.
+‘?’
+     Show every key of the list (‘search-results-help’); ‘q’ on that
+     page returns to the list.
+‘q’
+     Close the list (‘rows-close’): the window shows the buffer that was
+     current when the search ran, with the cursor where it was there,
      and the status line is empty.
 
 
@@ -6751,7 +6845,7 @@ Index
 * command mode:                          Command Mode.       (line    6)
 * command mode commands:                 Command Mode.       (line   11)
 * command reference:                     Command Reference.  (line    6)
-* completion at point:                   Key Bindings.       (line 2004)
+* completion at point:                   Key Bindings.       (line 2005)
 * cond:                                  Configuration.      (line  259)
 * configuration:                         Configuration.      (line    6)
 * configuration variables:               Configuration.      (line   89)
@@ -6760,7 +6854,7 @@ Index
                                                              (line   79)
 * creating plugins:                      Plugin System.      (line   54)
 * custom init file:                      Configuration.      (line   42)
-* custom key bindings:                   Key Bindings.       (line 1972)
+* custom key bindings:                   Key Bindings.       (line 1973)
 * customization:                         Configuration.      (line    6)
 * cycling the kill ring:                 Kill Ring.          (line   41)
 * daemon:                                Daemon/Client Architecture.
@@ -6862,7 +6956,7 @@ Index
 * keep-lines:                            Search and Replace. (line   60)
 * key bindings:                          Key Bindings.       (line    6)
 * key bindings, not working:             Troubleshooting.    (line   23)
-* key-bind:                              Key Bindings.       (line 1972)
+* key-bind:                              Key Bindings.       (line 1973)
 * keymaps:                               Key Bindings.       (line    6)
 * kill ring:                             Introduction.       (line   38)
 * kill ring <1>:                         Kill Ring.          (line    6)
@@ -6923,11 +7017,12 @@ Index
 * plugin management:                     Plugin System.      (line   13)
 * plugin system:                         Introduction.       (line   44)
 * plugins:                               Plugin System.      (line    6)
-* popup completion:                      Key Bindings.       (line 2004)
-* prefix keys:                           Key Bindings.       (line 1992)
+* popup completion:                      Key Bindings.       (line 2005)
+* prefix keys:                           Key Bindings.       (line 1993)
 * prerequisites:                         Installation.       (line    9)
 * problems:                              Troubleshooting.    (line    6)
 * progn:                                 Configuration.      (line  257)
+* project search, the results of:        Search and Replace. (line  199)
 * protocol:                              Daemon/Client Architecture.
                                                              (line   88)
 * Python REPL:                           The Prompt Buffer of a Program.
@@ -6960,6 +7055,7 @@ Index
 * scratch buffer:                        Built-in Major Modes.
                                                              (line   98)
 * search:                                Search and Replace. (line    6)
+* search results:                        Search and Replace. (line  199)
 * server:                                Daemon/Client Architecture.
                                                              (line    6)
 * snippet-mode:                          Minor Modes.        (line   14)
@@ -7042,9 +7138,9 @@ Index
 * visual mode operations:                Visual Mode.        (line   17)
 * which-key:                             Introduction.       (line   41)
 * which-key <1>:                         Minor Modes.        (line   10)
-* which-key <2>:                         Key Bindings.       (line 1992)
+* which-key <2>:                         Key Bindings.       (line 1993)
 * wiki links:                            Markdown.           (line  215)
-* word completion:                       Key Bindings.       (line 2004)
+* word completion:                       Key Bindings.       (line 2005)
 * write-file:                            Mode Detection.     (line   38)
 * yank:                                  Kill Ring.          (line    6)
 * yank operator:                         Operators and Text Objects.
@@ -7081,25 +7177,25 @@ Node: The GitHub Console88220
 Node: Pages of Help90085
 Node: Minor Modes103890
 Node: Key Bindings105083
-Node: Operators and Text Objects218062
-Node: Search and Replace220384
-Node: Kill Ring228521
-Node: Buffer Management230292
-Node: Dired233152
-Node: Markdown239729
-Node: The Markdown Datatable271694
-Node: The filter of the view280076
-Node: The edit of the tags283307
-Node: The marks of the view287260
-Node: The refile288755
-Node: Saved views294398
-Node: The ADW View296812
-Node: Configuration303723
-Node: Plugin System311470
-Node: Frontends313670
-Node: Troubleshooting315744
-Node: Command Reference318213
-Node: Index324827
+Node: Operators and Text Objects218173
+Node: Search and Replace220495
+Node: Kill Ring233043
+Node: Buffer Management234814
+Node: Dired237674
+Node: Markdown244251
+Node: The Markdown Datatable276216
+Node: The filter of the view284598
+Node: The edit of the tags287829
+Node: The marks of the view291782
+Node: The refile293277
+Node: Saved views298920
+Node: The ADW View301334
+Node: Configuration308245
+Node: Plugin System315992
+Node: Frontends318192
+Node: Troubleshooting320266
+Node: Command Reference322735
+Node: Index329349
 
 End Tag Table
 
