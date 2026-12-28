@@ -211,7 +211,65 @@ in the worktree. In an editor of the process a form is evaluated the way the pro
 - **Classes:** (1) a clause of a criterion without a row for one of its causes (F-1); (2) a sentence wider than its measure, in three papers — the list of the facts a candidate is built from was short by one (F-2); (3) a title that claims more than its assertion shows (F-3); (4) a number under its own measures, a sentence without a verb, a comment of a reader left behind (F-4).
 - **Fix:** by class. F-1: the two rows read warm again after the build. F-2: measured (M-19), named under "Out of this piece" of the spec, the three sentences narrowed (the comment of the module, the Goal of the spec, the Decision of the ADR) and the lesson says its list was short by one and how it was found. F-3: the clause is out of the title. F-4: the numbers of the record in the ADR; the verb; the comment of the helpers of the benchmarks. The commits: `38b57cbe5` (`fix(mx): at the bar of round 1 — …`), `0aef42d78` (`docs(specs): SPEC-872 — the Goal says what a definition can change …`), `da678380c` (`docs: the ADR and the lesson narrowed to what they measured …`). On the tree after the fixes: the rows of the piece 19 pass, `command-docstrings-429` 23 pass, `description-rules-447` 15 pass, `repl-completion-839` 18 pass, `mx-completion-cache` 4 pass (`round-1-bar.log`, 09:40 to 09:41; the tree at the start held the changes before their commits); the three typechecks exit 0, 0, 0 (`typecheck-round-1-bar.log`).
 - **Tokens (bytes / 4):** prompt 12967, spec 3410, verdict 1210 (4,842 bytes), coach 0.
+- **After the rebase (M-20) the shas of this section read:** the head of the round `43d3aa9e3`; the commits of its fixes `2968c6a1a`, `d0618067c`, `58be737b2`. The subjects are the same.
 
 ## Evidence (written once, at the end)
 
-None yet: written at the end, after the chain of the end.
+The criteria marked `(record)` in the spec (C-9, C-10 and C-11) are judged from these lines. The piece was REBASED once
+after round 1, before the chain of the end (M-20): main went from `dcf100e97` to `a54732f89`. The head the chain of
+the end read is `2c6e56822`; the head that lands is the one this Evidence is committed on, and its code and its rows
+are those of `2c6e56822` (`git diff --stat 2c6e56822..HEAD` names the spec and its record alone). Main did not move
+again (read before the push: `origin/main` at `a54732f89`). The chain is `c1` (`GRADE/872/landing/c1-chain.log`,
+`c1-chain.log.part`): ONE take of the lock, held from 11:03 to 12:15 on 2026-12-28 (the leader ran 1 h 11 min; the
+load of one minute 12.13 at the start, 10.48 to 11.35 in the cost).
+
+- **Rows seen red on a tree of main (C-9):** M-13 — the two files of rows on a disposable copy of `dcf100e97` made
+  by `git archive`: 21 rows, 5 pass, 16 fail, each red read as the defect's by its reason (`count-red-on-main-*.log`);
+  the five passes pin what main did and say so in their titles. After the rebase the same rows ran on a disposable
+  copy of `a54732f89`: the same 4 pass, 15 fail and 1 pass, 1 fail, by the same reasons (M-20;
+  `red-on-new-main-*.log`). The row of `command-docstrings-429` changed by the piece asserts now what it denied on
+  main (M-15).
+- **Mutations (C-10):** 13 of 13 killed. The walk under the lock (`logs/walk-c1.log`, 11:03 to 11:06, on
+  `2c6e56822`; the logs by mutant `logs/walk-c1-<id>.log`): the control GREEN (the rows of the piece 19 pass, the
+  real client 2 pass); twelve mutants KILLED by the rows — X1 (10 rows red in the process and the row of the real
+  client: the defect as the issue tells it), X2, X4, X5, X6 (the key of the cache), E1, E2, E3 (the fourth key of an
+  entry), E4 (the declaration ignored: 8 rows and 2 rows of `mx-interactive-only`), D1, D2, D3 (the papers) — and
+  ONE FAULT: X3, whose text in the list broke the syntax of the module, so the walker refused it before its run (a
+  fault of the list, not of the code; the walker wrote a log of one line for it). Its text corrected, X3 was walked
+  alone outside the lock (`logs/walk-x3-again.log`, 12:29 to 12:30): the control GREEN, X3 KILLED (14 pass, 5 fail).
+  No survivor. The tree held no tracked change before and after each walk.
+- **The two files of rows under the lock:** alone, three times, whole (`logs/c1-under-lock-rows-1.log` to `-3.log`,
+  11:06 to 11:07): 3 of 3 GREEN — 19 pass and 2 pass each time.
+- **Full unit suite (C-11):** 11,111 pass, 10 skip, 36 fail, 11,158 rows across 546 files, on `2c6e56822` (11:07 to
+  12:05, 3,467 s; a private temp folder of 58 bytes; `landing/c1-chain-suite.log`). By name against the baseline of
+  main `f87d1ea52` (`landing/c1-compare.log`): **20 AS ON MAIN, 16 NEW, 12 GONE.** No row of the piece, and no row
+  of the three readers the piece changed, is red in the suite; the two files of the piece ran in it with no failure
+  named. The 16 new: 15 are rows of the real client and of time under a load of 12 to 40, and each ran ALONE on the
+  tree of the baseline by the compare (green alone on `f87d1ea52`: red only with its file); the sixteenth
+  (`#208 … a filter that throws … (attempt 2)`) is the second attempt of the row with a registered retry (ADR-0269),
+  whose name the compare could not match; its file alone is 5 pass on a disposable copy of `a54732f89`
+  (`logs/alone-on-main-process-ops.log`). **The nine files that hold the sixteen, each whole and alone on the
+  branch** (`landing/b1-alone-on-branch.log`, 12:17 to 12:29; the load of one minute 4 to 14): 9 of 9 GREEN —
+  `comint-prompt-client-908` 11 pass, `completion-at-point-client-807` 13, `definition-source-426-real` 2,
+  `hscroll-497-client` 24, `preview-of-a-list-690` 13, `process-ops` 5, `repl-completion-client-839` 10,
+  `scratch-buffer-805` 8, `tlisp-reference-469` 30. So none of the sixteen is a fault of the piece: each is red in
+  the suite under its load and green alone on both trees. Two of the 36 reds ended by a time-out of Bun (300 s and
+  180 s). A first try of that run wrote a log of one line and ran nothing: a one-line patch had broken the quoting of
+  the script; the script was mended and the log removed by its literal name.
+- **Sweep:** 73 passed, 1 failed in 430 s (`landing/c1-chain-sweep.log`, 12:05 to 12:12, under the lock, on
+  `2c6e56822`): `eval-47-tabs-viewport-misc.yaml`, by its step "when run inside the tmax repo the github remote
+  resolves" — `has-remote` NOT found in eval result. It is the name the sweep of main fails (the records of #839,
+  piece 2 and piece 3): as on main.
+- **Typechecks:** src, test, whole: exit 0, 0, 0 under the lock on `2c6e56822` (`logs/typecheck-c1-chain.log`, 12:12
+  to 12:13); and exit 0, 0, 0 on the rebased head before the chain (`logs/typecheck-rebased-8d2ec5531.log`).
+- **The cost of the key:** under the lock (`logs/c1-under-lock-cost.log`, 11:07): fifty refreshes read WARM on the
+  command path of the editor, five runs 13.94 to 37.91 ms (the floor of the `minibuffer` benchmark is 100 ms);
+  `session-defined-names` 0.271 ms a call at four names; a refresh read warm through the interpreter 0.92 ms (a
+  mean of twenty with its first calls). Its line of a build is VOID by the fault of the probe (its witness read the
+  generation after the module was loaded: "0 builds"). The probe corrected, outside the lock (`logs/cost-2.log`,
+  12:30; the load of one minute 11.35): a refresh that BUILDS on the command path 18.80 to 48.70 ms (the least of
+  eleven 18.80); fifty read warm 11.13 to 25.63 ms (the least 11.13); `session-defined-names` 0.115 ms; a warm
+  refresh 0.194 ms. On main, fifty read warm took 1.79 to 12.91 ms under the same kind of load (M-12), and the
+  build is the same work as before (about 8 ms for the table alone, M-8).
+- **A run this piece does not make:** none.
+- **Landing:** written below, after the push.

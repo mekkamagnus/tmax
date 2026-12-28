@@ -1,9 +1,10 @@
 # SPEC-872 — `M-x` sees a command defined in the session: its cache is keyed on the names of the session too (#872)
 
-Status: **at 9** (2026-12-28): round 1, glm-5.4[1m], 09:31 to 09:37 — C-1 to C-9 and C-12 MET; C-10 and C-11
-DEFERRED to the chain of the end (the walk of the mutants; the full unit suite by name and the sweep); four findings
-MINOR, fixed at the bar (RECORD, the section of round 1). The chain of the end runs ONCE under the lock on the head
-that lands; its Evidence is in the record, written at the end. Branch `issue-872`.
+Status: **landed** (2026-12-28): grade 9 at round 1 (glm-5.4[1m], 09:31 to 09:37) — C-1 to C-9 and C-12 MET; C-10
+and C-11, deferred at the round, MET by the chain of the end `c1` (13 of 13 mutants killed; the full unit suite by
+name against `f87d1ea52`: 20 as on main, 16 new, each green alone on both trees; the sweep with the one name the
+sweep of main fails; the three typechecks at exit 0); four findings MINOR, fixed at the bar. The piece was rebased
+once, on main `a54732f89`. The head that lands is the one this Status is committed on (RECORD, the Evidence).
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-872-mx-session-command.md` beside this file. This file changes only when the goal, a
