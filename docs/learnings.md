@@ -1001,3 +1001,35 @@ completion at point is since #839 piece 3, and each name of the session says whe
 before the key; a row of a cache proves that nothing else moved between its two reads; a piece that removes a
 limitation runs the files around it; the whole tree is searched for the name of a private variable before it is
 renamed; the forms of the dialect are read from the editor; a count comes from the summary line or from a script.
+
+## A mutation walk ran outside the lock a second time: what naming the buffers of two files of one name taught (SPEC-523, piece 3, #528, 2026-12-28)
+
+`run-node a/x.js` and `run-node b/x.js` opened one buffer. The piece gives the buffer of another file of that name the first
+numbered name that no buffer has (`*node:x.js*<2>`), and a buffer belongs to its file. The grader of round 1 said 9 with four
+minors. The first was a fault of the tab: the walk of the 21 mutants (3 minutes) ran with no take of the lock while another tab
+held it — the same slip as the one of 08:02 the same day (the tab work-889), which the tab had in its memory and did not read.
+
+1. **A heavy run is heavy by what it is, never by what a comment of the kit says.** `rules/machine.md` names a mutation walk a
+   heavy run. The three scripts of the walk carried `NOT a heavy run` in their heads, from a kit older than the rule; the tab read
+   the heads. **What enforces it now in that tab:** the scripts of the walk refuse unless the take's script set a word in the
+   environment (`BUGS523_UNDER_THE_LOCK=1`), and the refusal was proven by hand before anything ran again. A comment that
+   contradicts a rule, in a script that was copied, is rewritten before the script runs once.
+2. **A record kept by the NAME of a buffer is a record of a buffer only with its identity.** The path of the file was kept by
+   the name; the buffer was killed, a buffer was made anew under the name by hand, and the next run of the file took it for its
+   own and emptied it. `buffer-id` (#375) dies with a kill and with a `buffer-create`: the record keeps `(path identity)`, and
+   a name is the file's when its record says so and `buffer-id-name` answers that name.
+3. **A count copied from the census of an earlier piece is no count.** The spec said 312 commands and 1851 callables, the
+   numbers of piece 1 on an older main; the reader of the day counts 1919 callables. Each number of a census is measured on the
+   main the piece stands on, in the round it is written.
+4. **A path under the temp folder of macOS is not its own realpath** (`/var` is `/private/var`): a row that gives a file by
+   `~` and then by "its absolute path" gives the path `realpathSync` answers, not the path it joined.
+5. **`SPC e e` is `eval-last-sexp` and opens no prompt; `M-:` (`eval-expression`) is the prompt where a form is typed.**
+   `M-x run-node` asks for no file (no interactive spec): a file is run by a form at `M-:`.
+6. **The names of rows on a screen of the client:** the filler rows (`  ~ ~`) and the row of the message stand on the screen
+   beside what the program wrote; a row that compares the screen leaves the filler out and pins the message.
+7. **A maker is written in plain strings, and its rows are closed before it runs:** a backtick inside a literal of a template,
+   a string of a row without its closer, a third element of a pair of a replacement: each was a round trip to the parser.
+
+**Rule:** a walk, a sweep and a suite run under a take, and a script of the kit that carries an old comment is rewritten
+before it runs; a table keyed by the name of a buffer keeps the identity of the buffer; a number of a census is measured on
+the main of the day; a form is typed at `M-:`; a maker is closed by a count before it is run.
