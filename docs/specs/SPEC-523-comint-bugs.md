@@ -8,7 +8,7 @@ under the piece (the landings of #872, of #863 piece 2 and of #892: the LIGHTER 
 line after a pause of 50 ms, at an input sent and before a line of the other stream, with its stream and a mark; the module shows it as a
 provisional line of the transcript, rewritten while it is the last line. Its rows are seen red on main (22 of 23; the record). **PIECE 3 (#528)
 IS BEING BUILT** (its criteria, C-22 to C-29, were written on 2026-12-28 at 19:38, before its build): two files with one name in two folders
-get two buffers; its rows are SEEN RED on main (14 rows: 9 red, 5 guards green by design; the record, under "The rows seen red on
+get two buffers; its rows are SEEN RED on main (17 rows as they land: 12 red, 5 guards green by design; the record, under "The rows seen red on
 main (piece 3)"); its first round of grading said **9 (glm-5.4[1m], 2026-12-28 at 20:50)** at round 1; four findings MINOR are fixed after the 9;
 the chain of the end comes next. Pieces 4 and 5
 are not started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
