@@ -1,6 +1,6 @@
 # SPEC-892-history-rows — the list of the completion stack draws an input of several lines as ONE row (#892)
 
-Status: in grading, branch `issue-892`
+Status: landed on main (the head this file's landing commit holds; the record's Evidence names it), 2026-12-28, grade 9 at round 1 (glm-5.4[1m]; the five MINOR of the round fixed at the bar; the walk 11 of 11, the suite compared by name with the baseline `f87d1ea52` — none of its reds the piece's, the sweep with the one name of main)
 
 The fixed part of a piece that goes through a grading loop. The history of the rounds is in the
 record file: `RECORD-892-history-rows.md` beside this file. This file changes only when

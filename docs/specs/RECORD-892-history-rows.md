@@ -166,4 +166,35 @@ head and the private temp folders in the first lines of its log). The logs:
 
 ## Evidence (written once, at the end)
 
-(not yet)
+The criteria marked `(record)` in the spec (C-8 and C-9) are judged from these lines. The piece was
+REBASED once before the landing (M-13: main moved to `b8db700a5` by the landing of piece 2 of
+SPEC-863 — the delta touches the row engine, no file of the piece; the ONE conflict the built
+`tmax.info`, resolved by a fresh build). The head that lands is the one this Evidence is committed on.
+
+- **Mutations (C-8):** 11 of 11 killed, none stood (`GRADE/892/landing/c2-chain-walk.log`: eleven
+  `MUTANT KILLED`, no `MUTANT STOOD`; the logs of each mutant under `GRADE/892/logs/walk-M*.log`; the
+  walk 14:48:59 to 14:49:55 under the lock, on the head `167be8971`). The mutants and the rows that
+  see them: `GRADE/892/mutations.ts` (every find verified unique in its file before the walk). The
+  control — the rows green without a mutant on the same head: `GRADE/892/logs/rebased-rows.log`
+  (9 of 9 files exit 0, 14:32) and `rows-green-5.log` (10 pass), `client-green-2.log` (3 pass).
+- **Full unit suite:** 11,149 pass, 52 fail, 11,212 rows across 549 files, in 1 h 5 m 17 s, on
+  `167be8971` (14:49:55 to 15:55:12, under the lock; `GRADE/892/landing/c2-chain-suite.log`). By name
+  against the baseline of main `f87d1ea52` (`GRADE/892/landing/c2-compare-f87d1ea5.log`): **27 AS ON
+  MAIN, 25 NEW, 5 GONE.** The compare could not run the new names alone itself (its tree was at
+  `b8db700a5`, not at the sha of the baseline — its own line says so), so every file that holds a NEW
+  name ran ALONE, on the branch and on the tree of main: 24 files in two batches on each tree
+  (`GRADE/892/logs/alone-branch-a.log`, `-b.log`, `alone-main-a.log`, `-b.log`; the tree of main is
+  the clone of `b8db700a5` the chain made, its head printed in the first line of each log). On BOTH
+  trees the same result: the 18 files that hold every NEW name are green alone — the suite's reds in
+  them were the load, on main as on the branch; and 6 files are red alone on BOTH trees
+  (`confirmation-mediate` 8, `markdown-module-boundaries` 2, `test-core-bindings-split` 1,
+  `save-as-mode-detect` 1, `helpful-rich-help` 1, `editor-fixture-isolation` 1) — each of their red
+  rows is a name the baseline holds (AS ON MAIN; `helpful-rich-help` is the red of main known since
+  item 1 of #839 piece 3). None of the 52 is the piece's.
+- **Sweep:** 74 passed, 1 failed — `eval-47-tabs-viewport-misc.yaml` (its step "when run inside the
+  tmax repo the github remote resolves"), the name the sweep of main fails: as on main
+  (`GRADE/892/landing/c2-chain-sweep.log`, 15:55 to 16:02 under the lock, 446 s).
+- **Typechecks:** src, test, whole: exit 0, 0, 0 under the lock (16:02:47, 16:03:09, 16:03:44; the
+  logs `GRADE/892/landing/c2-chain-typecheck-*.log`), and outside before (14:20, 14:31).
+- **Landing:** main: the head this Evidence is committed on. Grade 9 at round 1 (glm-5.4[1m]). The
+  comment on the issue is written from this record.
