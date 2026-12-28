@@ -71,13 +71,10 @@
     (reverse out)))
 
 (defun search-results-relative (root path)
-  "The path of a record for the band of its file: the path relative to the root of the project, both as the system names them. A path that does not stand under the root is given back as it is."
-  (let ((named (file-canonical-path root))
-        (under (file-canonical-path path))
-        (prefix (concat (file-canonical-path root) "/")))
-    (if (string-prefix-p prefix under)
-      (substring under (length prefix) (length under))
-      under)))
+  "The path of a record for the band of its file: the path relative to the root of the project, both as the system names them (the walk answers one spelling of each, the system another). The path always stands under the root: the search answers a match in a file its own walk met under the root it was given, and that walk enters no link and counts a link as no file — so what the path holds after the root and its slash is the relative path."
+  (let ((prefix (concat (file-canonical-path root) "/")))
+    (let ((under (file-canonical-path path)))
+      (substring under (length prefix) (length under)))))
 
 ;; --- making the list ----------------------------------------------------------
 
