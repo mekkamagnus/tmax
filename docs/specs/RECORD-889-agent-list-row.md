@@ -145,3 +145,36 @@ change when the chain began and when each run alone began.
 - **What changed after the chain:** `docs/specs/SPEC-889-agent-list-row.md` alone (`git diff 856f8dbaf..HEAD --name-only`): the
   criterion C-8 (`b59583cac`: its first text rested on the count of the walk of #811, which its logs do not hold for five
   mutants) and the record with the Status of the spec. No file of code, of test or of script changed after the chain.
+- **The rebase (08:09, read by the clock in the command that wrote it).** Main moved under the piece, from `fb6a7e321` to
+  `c27dfe93e`: the row engine (SPEC-863, piece 1) landed at 06:50 while the chain ran. The delta shares no file of CODE
+  with the piece — `docs/learnings.md` alone, where both appended a section — so the LIGHTER SET is the set of the landing
+  (the decision of the lead of 2026-12-18 23:25; the order of this tab). The branch was rebased on it: nine commits, one
+  conflict (`docs/learnings.md`), resolved from the text of main with the section of the piece after it, and proven:
+  `git diff origin/main -- docs/learnings.md` adds 38 lines and removes none; the diff of the row file against main is
+  that of before the rebase (the lines changed, compared by their sum); nothing under `src`, `test`, `scripts`,
+  `tmax-use` or `bin` is touched by the delta and the piece both.
+- **The lighter set on the rebased head `bb51358d2`** (`landing/l1-lighter.log`, a tree with no tracked change):
+  14 of 14 files alone, exit 0, 488 rows, at 2026-12-28 08:02:52; — the file of the piece (21 pass)
+  and the 13 files of test the delta of main touched (`git diff --name-only fb6a7e321 origin/main -- test/unit`),
+  each whole, at a load of one minute 8.39 to 11.99; the row alone 3 of 3 under the
+  48-byte folder (`logs/l1-row.log`); the three typechecks exit 0 (`logs/typecheck-lighter.log`). The suite was not run
+  again and the sweep not at all.
+- **A slip of the tab, said here.** The lighter set ran the WHOLE walk of the fifteen mutants a second time, OUTSIDE the
+  lock (`logs/walk-lighter-control.log`, from 2026-12-28T00:02:52Z to 00:06:26Z): its script named a rehearsal of the
+  control alone and gave the walker no name, and the walker without one runs its list whole. A walk is a heavy run and
+  goes through the lock (rules/machine.md). BUGS523 held the lock at 07:45; the folder of the lock was last
+  changed at 08:01 and the lock was free at 08:09: whether a holder ran in those three minutes and a half is not
+  told by any record this tab can read. The lead is told in its line. Its verdicts are those of
+  the chain (10 killed, 1 survived, 4 fault); it stands as a measure on the rebased head beside the walk of the chain,
+  never in its place.
+- **The shas of this record.** Every sha named above, before this bullet, is from BEFORE the rebase: the rebase renamed
+  each commit. By their subjects:
+  - `221093456` → `f2039a2c7`: docs(specs): SPEC-889 and its record
+  - `34ccaa609` → `b1d08ea6b`: test(agent-list): the row of the real client types the stand-in by its path from the folder of the shell
+  - `c5afcaf2d` → `4d96355c6`: docs(learnings): what the row of the agents list taught
+  - `6dc082494` → `4baf13afb`: docs(specs): SPEC-889
+  - `32da3149f` → `1dd9fcb54`: test(agent-list): the two comments of the row of the real client say what was counted
+  - `0d3cd2ff0` → `536162603`: docs(specs): SPEC-889
+  - `856f8dbaf` → `ff55ba4dd`: docs(specs): the record
+  - `b59583cac` → `6b009c7f0`: docs(specs): SPEC-889
+  - `01edc20cf` → `bb51358d2`: docs(specs): RECORD-889 and SPEC-889
