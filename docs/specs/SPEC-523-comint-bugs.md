@@ -2,10 +2,12 @@
 
 Status: **PIECE 1 (#523) LANDED on main `f3351b3be` on 2026-12-28 at 08:48** (the commit of the landing `a54732f89`), grade 9 at round 3
 (glm-5.4[1m]; rounds 1 and 2 said 7 and 8, their findings fixed); #523 CLOSED at 08:49 by one comment and the close command; the branch was
-rebased four times under the piece. **PIECE 2 (#525): BUILT on the branch `issue-523`** — the reader gives a part of a line after a pause
-of 50 ms and at an input sent, with its stream and a mark; the module shows it as a provisional line of the transcript, rewritten while it is
-the last line; its rows are written (the rows C-12 to C-18 of `test/unit/comint-prompt-525.test.ts` and the row `C-12 (#525)` of the real
-client); its rows are SEEN RED on main (19 of 19; the record, under "The rows seen red on main (piece 2)"); its first round of grading said **9 (glm-5.4[1m], 2026-12-28 at 13:14)**; the nine minors are fixed after the 9; the landing comes next (main moved under the branch: the LIGHTER SET). Pieces 3 to 5 are not started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
+rebased four times under the piece. **PIECE 2 (#525) LANDED on main `bbf38015a` on 2026-12-28 at 19:05**, grade 9 at round 1
+(glm-5.4[1m]; its nine minors fixed after the 9); #525 CLOSED by one comment and the close command; the branch was rebased THREE times
+under the piece (the landings of #872, of #863 piece 2 and of #892: the LIGHTER SET each time). What it built: the reader gives a part of a
+line after a pause of 50 ms, at an input sent and before a line of the other stream, with its stream and a mark; the module shows it as a
+provisional line of the transcript, rewritten while it is the last line. Its rows are seen red on main (22 of 23; the record). Pieces 3 to 5
+are not started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
 piece 1 under Open stay proposals (Q-4, Q-11 and Q-12 are asked of the user); the four of piece 2 (Q-13 to Q-16) are asked of the user.
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record

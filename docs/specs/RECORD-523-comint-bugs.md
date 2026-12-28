@@ -367,6 +367,8 @@ The rows of the piece are 23: 22 of the new file and 1 of the real client. The r
 
 **The sweep was made ONCE** (`73 passed, 1 failed`, the playbook of `#344`), on `a198efbce`. It was not made again on the heads of the second and the third rebase: their deltas share no file of code with the piece (the manual and its built Info file alone) — the judgement made for the fourth move of piece 1, told to the lead here.
 
+**THE LANDING of piece 2.** The push `issue-523:main` WITHOUT force, a fast-forward of sixteen commits over `ae0e008d9`: main `bbf38015a` at 19:05:09 on 2026-12-28. Just before it: main read again (it had not moved), the branch on its head, `bun scripts/git-hooks/check-content.ts --from origin/main --to HEAD` exit 0, no subject of the range naming the issue of the piece. The commit of the landing (this line and the Status of the spec) follows on main. #525 is closed by ONE comment and the close command. Told to the lead: `BUGS523: PIECE 2 LANDED bbf38015a, grade 9`.
+
 ## Evidence (written once, at the end)
 
 The criteria marked `(record)` in the spec are judged from these lines. A run this piece does not make is written `none`, with its reason in a clause. The logs are under `GRADE/523/` (not committed); this section was made by `GRADE/523/append-record-evidence-3.ts` from them, for the head that lands after the FOURTH rebase of the branch (the fourth move touched no file that the walk and the sweep read: told below).
