@@ -14,7 +14,12 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| F-1 | 1 | none (a line of the record) | MINOR | Two rows carried "(as on main)" in their titles while one half of each asserted the future row shape: each was red on main for its right half, but a title that says "(as on main)" is read as a row that passes on main (the convention of #839 item 2, M-15). Both retitled before the red was called | fixed at the bar (round 1): the two titles |
+| F-1 | 1 | none (a line of the record) | MINOR | Two rows carried "(as on main)" in their titles while one half of each asserted the future row shape: each was red on main for its right half, but a title that says "(as on main)" is read as a row that passes on main (the convention of #839 item 2, M-15). Both retitled before the red was called | fixed before round 1 ran: the two titles |
+| F-2 | 1 | C-5 | MINOR | The parity rows asked the two builders only with candidates taken from an empty input (no spans) and the two live displays: a match on the shown line, a match on a cut line and a head of blank lines were shown by the probe `GRADE/892/probes/load-cut.test.ts` alone, which is not committed; and one assertion of the row was dead (`noNewlineInView()` with no list open: true on an empty view) | fixed at the bar (round 1): the C-5 row asks both builders with four hand-made shapes (a match on the shown line, on a cut line, a head of blank lines, a match on the shown line after a head cut), asserts the segments of three of them, and the dead assertion is gone |
+| F-3 | 1 | C-3 | MINOR | The row of the candidate-whole asked `completion-all-completions` afresh — the table builds new hashmaps at each call — so it never read the candidate the session holds and would pass if a builder kept the mark in the live candidate | fixed at the bar (round 1): the row reads the value and the display of the matches of the session itself |
+| F-4 | 1 | C-4 | MINOR | The criterion said the counter `1/1` where the proof row holds two inputs (the three-line one and a one-line one beside it, so that `Up` and `Down` go on) and its counter reads `2/2` | fixed at the bar (round 1): C-4 says the counter counts it once and names the row's `2/2`; a commit of the spec |
+| F-5 | 1 | none (a line of the census) | MINOR | The census row said "no new callable"; `git diff e0a05217f..HEAD -- src` adds two callables (`vertico-row-cut`, `vertico-row-span-in`), private (in no export list), helpers of the reference builder: no inventory of callables moves, and the census says so now | fixed at the bar (round 1): the census row names the two helpers; a commit of the spec |
+| F-6 | 1 | none (a line of the record) | MINOR | M-11 said the green rows ran "on the head `23c953323`"; the first line of each log names `HEAD e0a05217f` with four tracked files modified — the working copy that held the content committed at 14:21, before its commit | fixed at the bar (round 1): M-12, a new line that says which tree the logs read |
 
 ## Measured before round 1
 
@@ -123,7 +128,21 @@ head and the private temp folders in the first lines of its log). The logs:
 
 ## Round 1 — 2026-12-28
 
-(not run yet)
+- **Head:** `23c953323`, `test: the rows of the one-row drawing, each seen red on the tree of main, and the proof through the real client`. **Grader:** glm-5.4[1m].
+- **Verdict:** C-1 MET; C-2 MET; C-3 MET — finding 3 is about its row; C-4 MET — finding 4; C-5 MET — finding 2; C-6 MET (the diff of the four files of the row engine is empty; the 29 neighbours at exit 0); C-7 MET; C-8 DEFERRED; C-9 DEFERRED. `GRADE: 9/10` (14:24; `GRADE/892/round-1/grade.md`) — the bar, at round 1; the loop stops.
+- **Coach:** none (a round at the bar).
+- **Classes:** five MINOR — three about the rows of the piece (the shapes the parity rows did not pin, the dead assertion, the fresh build the candidate-whole row read), two about the papers (the census line, the tree of M-11).
+- **Fix at the bar (the loop asked for nothing):** the C-5 row reads four hand-made shapes of both builders and asserts the segments; the C-3 row reads the session's matches; the dead assertion is gone (`rows-green-5.log`: 10 pass, 0 fail). C-4 and the census line corrected in a commit of the spec. M-12 written. The commits: `test: the parity row reads four hand-made shapes of both builders, and the candidate-whole row reads the session`, `docs(specs): SPEC-892 — the counter of C-4 says what the proof row holds, and the census names the two private helpers`, `docs(specs): RECORD-892 — round 1 …` (a rebase renames their shas).
+- **Tokens (bytes / 4):** prompt 8098, spec 3505, verdict 1052 (4,208 bytes), coach 0.
+
+- **M-12 — WHICH TREE the green logs of M-11 read (round 1, F-6; a correction of M-11).** The logs of
+  `rows-green-3.log` and `client-green-2.log` open with `HEAD e0a05217f (issue-892)` and four tracked
+  files modified: the runs read the WORKING COPY that held the content committed at 14:21 —
+  `089f38a89` (the code, the manual, the built reference) and `23c953323` (the rows). No tracked file
+  was touched between the last green run (14:14) and the commits (14:21): `git status --short` right
+  after the commits names the untracked files alone. That the content committed is the content that
+  ran is read the same way as #839 item 2 read it (its M-20). The chain of the end re-runs the rows
+  and everything else on the committed head, and the Evidence reads those runs.
 
 ## Evidence (written once, at the end)
 
