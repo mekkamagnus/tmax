@@ -156,6 +156,18 @@ in the worktree. In an editor of the process a form is evaluated the way the pro
   (`ModuleRegistry.allExports`: a new `Map` over `listExports()`) and scans the table of the documentation by name
   (`getDocumentation`: a `find`) — a fixed cost, whatever the count of names. The numbers under the lock are in the
   Evidence.
+- **M-18 — nothing else moved: the candidates of a fresh editor, by name (`GRADE/872/probes/probe-7.test.ts`;
+  `m18-fresh-on-main.log`, `m18-fresh-on-branch.log`; 09:30).** The same probe ran on a disposable copy of `dcf100e97`
+  and on the branch at `3c9fd4d69`: 330 names on both, sorted, the same digest of the whole list
+  (`781b17d10ecc9d01`, sha256 of the names joined), the same first three (`adw`, `adw-add-project-root`,
+  `agent-buffer`) and the same last three (`word-under-cursor-previous`, `write-file`, `yank-pop`); the interactive
+  table holds 330 names on both (no name of the test infrastructure is in a fresh editor). On the committed head
+  (`3c9fd4d69`), for round 1 (`round-1.log`, `round-1-client.log`, `round-1-long-tmp.log`; 09:27 to 09:28): the rows
+  of the piece 19 pass and 2 pass; `repl-completion-839` 18 pass; `mx-completion-cache` 4 pass; `mx-interactive-only`
+  6 pass; `ts-commands-839` 19 pass; `command-docstrings-429` 23 pass; `description-rules-447` 15 pass;
+  `spc-semicolon-mx` 4 pass; `mx-accept-execution` 5 pass; `repl-completion-client-839` 10 pass; the file of the real
+  client under a temp folder of 128 bytes: 2 pass. The three typechecks on the same head: exit 0, 0, 0
+  (`typecheck-round-1.log`).
 
 ## Evidence (written once, at the end)
 
