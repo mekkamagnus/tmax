@@ -1,11 +1,10 @@
 # SPEC-523 — The six bugs of comint: #523, #525, #528, #623 with #651, #524, in five pieces
 
-Status: **PIECE 1 landed on main `f3351b3be` on 2026-12-28 at 08:48**, grade 9 at round 3 (glm-5.4[1m], 2026-12-28 at 03:06; rounds 1 and 2
-said 7 and 8, their findings fixed); the branch `issue-523`, cut from main `fe512888b`, was rebased four times, the last time on main `dcf100e97`.
-**#523 CLOSED** at 08:49:10 by one comment (https://github.com/mekkamagnus/tmax/issues/523#issuecomment-8134759802) and the close command. The walk of the mutants (28 of 28 killed by rows), the sweep
-once (73 passed, 1 failed: the playbook known on main) and the LIGHTER SET on the head that lands are in the record, under "Evidence".
-Open: the twelve points stay proposals (Q-4, Q-11 and Q-12 are asked of the user). The row goes on: **pieces 2 to 5 are not started** (the
-branch is rebased on origin/main after this landing, and the criteria of piece 2 are written before its build).
+Status: **PIECE 1 (#523) LANDED on main `f3351b3be` on 2026-12-28 at 08:48** (the commit of the landing `a54732f89`), grade 9 at round 3
+(glm-5.4[1m]; rounds 1 and 2 said 7 and 8, their findings fixed); #523 CLOSED at 08:49 by one comment and the close command; the branch was
+rebased four times under the piece. **PIECE 2 (#525): its criteria are written (C-12 to C-21); its build is not made.** Pieces 3 to 5 are not
+started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
+piece 1 under Open stay proposals (Q-4, Q-11 and Q-12 are asked of the user); the four of piece 2 (Q-13 to Q-16) are asked of the user.
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record
 file: `RECORD-523-comint-bugs.md` beside this file. This file changes only when the goal, a criterion, a decision, the
@@ -51,7 +50,7 @@ alone.
 | Piece | Issue | What it shows | Its criteria |
 |---|---|---|---|
 | 1 | #523 | A REPL of Node started without a file is a REPL; the end of the input of a program is a real end of file; `C-d` sends it; `comint-eof` is a command of `M-x` | C-1 to C-11 (below, written before the build; C-3 and C-4 amended after rounds 1 and 2) |
-| 2 | #525 | The prompt `>>> ` of Python is on the screen when Python writes it, through a real client | written before its build |
+| 2 | #525 | A text that does not end a line (the prompt `>>> ` of Python) is shown when the program writes it, as a provisional line of the transcript that takes the whole line when its end comes; through a real client | C-12 to C-21 (below, written before the build) |
 | 3 | #528 | `run-node a/x.js` and `run-node b/x.js`: two buffers, two programs; the second ends neither the first nor its program | written before its build |
 | 4 | #623, #651 (and #952 when its rows show that it comes from the cause of #623) | `comint-kill` and the end of the editor end the program and what it started; `comint-list` names no buffer whose program is ended; the end of a program is one code path | written before its build |
 | 5 | #524 | ADR-0197 and SPEC-100 say what the code did at the decision and what each landing since changed (a documentation piece: bar 9, at most three rounds) | written before its build |
@@ -123,9 +122,63 @@ Q-5 of SPEC-908 (which left `C-d` unbound because of this issue).
 Every criterion has one ID that no round changes. A criterion that must change is changed in a commit of its own
 that says why.
 
-## The criteria of pieces 2 to 5
+## Piece 2 — #525: a text that has no end of line is shown when the program writes it
 
-Written in this file before the build of each piece, in a commit of its own: piece 2 when piece 1 has landed.
+### What is built
+
+**The reader** (TypeScript, `src/editor/api/comint-ops.ts`, a fact of the stream): each stream of the program is read as before, and a
+line is given to the buffer as its end of line comes, at once. A text that does not end a line (a tail: what the stream wrote after its
+last end of line) is no longer held back until its line ends. When nothing more came on that stream for a short pause (50 ms), the tail
+is given to the buffer as a PROVISIONAL text with the name of its stream (`"out"` or `"err"`); when more of it comes, the tail so far is
+given again, the same way; when its end of line comes, the WHOLE line (the tail and the rest) is given once as a line, as before. A tail
+that is still there when the stream closes is given as a line, as on main. A tail of zero characters is never given. The pause is also
+what keeps the order of the two streams in what they wrote in one burst: a result written on one stream and the prompt that follows it
+on the other (Python writes both in the same millisecond) land in the order they were written, because the line waits for nothing and
+the tail waits for the pause.
+
+**The module** (`src/tlisp/core/commands/comint.tlisp`, the rule): `comint-output` takes a third argument, the stream of a provisional
+text (`nil` for a line).
+
+| What the program's stream gave | What the buffer does |
+|---|---|
+| a provisional text, and that stream has no provisional line in the buffer | the text becomes a new line of the transcript above the input (the cursor follows as for any line the program writes); the buffer keeps the line for that stream |
+| a provisional text, and that stream has one | the text of that line is replaced: the line is the module's, so the count of the fixed lines is lowered by one while its text is replaced, and raised again |
+| a line, and that stream had a provisional line | the provisional line takes the WHOLE line (the tail and the rest) and is a line of the transcript like any other; the buffer forgets it |
+| a line, and that stream had none | as on main: a new line of the transcript |
+
+When a buffer is opened for a program (`comint-buffer-open`), the provisional lines its name kept are forgotten: a program started
+under the name of one that is gone rewrites nothing of the old one.
+
+**What a person sees.** In the prompt buffer of Python the prompt `>>> ` stands on its own line above the input as soon as Python
+writes it, and again under the answer of each input. While a block waits for its empty line, the continuation prompt `... ` stands on
+one line that grows (`... `, then `... ... `) and ends with `>>> ` when the block has run: `... ... >>> `, as the stream has it. The
+first line of a traceback completes the prompt line: `>>> Traceback (most recent call last):`, faithful to the stream, which has no
+end of line between the two. What a program writes without an end of line (a prompt, a progress bar) appears after the pause and is
+completed as the rest arrives; it is never two lines and never held back.
+
+**The papers** say what the code does: the manual (`docs/tmax/tmax.texinfo`: the paragraph of the prompt of Python in the section of
+the prompt buffer of a program), the reference of T-Lisp (`docs/tmax/tlisp.texinfo`: the introduction of the section of the comint
+buffers, which says what `comint-run` gives and when), the docstring of `comint-output`, and the two points that left the prompt to this
+piece (SPEC-908, Q-6; SPEC-948, Q-9).
+
+### The criteria of piece 2
+
+| ID | Criterion | Evidence |
+|---|---|---|
+| C-12 | In the prompt buffer of Python the prompt `>>> ` is a line of the transcript above the input, shown when Python writes it: after the banner a line `>>> ` with the cursor on the input line under it (the `insert` state); after `1+1`, `Enter`: `1+1`, `2`, then a line `>>> `, the cursor on the input line under it; so after each input | `test/unit/comint-prompt-525.test.ts`, the rows `C-12 …`; `test/unit/comint-prompt-client-908.test.ts`, the row `C-12 (#525) …` |
+| C-13 | A block of Python: after `for i in range(2):`, `Enter` a line `... ` is shown while the block waits; after the line indented it reads `... ... ` on ONE line; after the empty input line the results `0` and `10` are under it and the line ends `... ... >>> `; the first line of a traceback completes the prompt line (`>>> Traceback (most recent call last):`), and its other lines follow | the same file, the rows `C-13 …` |
+| C-14 | A text that does not end a line is shown when the program writes it, whatever the program: a program that writes `a prompt> ` and one second later `after one second` with its end of line: `a prompt> ` is on the screen (a provisional line) before the second is over, and the buffer holds ONE line `a prompt> after one second` after it; the tail is never held back and never shown as two lines | the same file, the rows `C-14 …` |
+| C-15 | The reader, at its door: the callback of `ComintManager.run` receives a line as today (the buffer and the text), at once; a tail after the pause with a third argument, the name of its stream (`"out"`, `"err"`); a tail that grows is given again with the same stream; the whole line that ends it is given once, as a line; a tail still there when the stream closes is given as a line; a tail of zero characters is never given | the same file, the rows `C-15 …` |
+| C-16 | Two streams in the order of what was written: a result written on one stream and the prompt that follows it on the other, in one burst, land in that order (`2` before `>>> `): read five times in a row in Python, and once in a program that writes on its two streams in one burst | the same file, the rows `C-16 …` |
+| C-17 | The provisional line is the module's: a change of it is refused as of any line of the transcript; when its line ends, the provisional line takes the whole of it (the buffer gains no line, the cursor stays where it was: its column, on the input or on the transcript); a provisional text that arrives in a buffer that is not shown changes neither the buffer shown nor its cursor; a program started under the name of one that kept a provisional line rewrites nothing of it | the same file, the rows `C-17 …` |
+| C-18 | The manual, the reference and the docstrings say what the code does: the section of the prompt buffer of a program says that the prompt of Python is shown when Python writes it, and no sentence of the manual says that it does not reach the buffer; the introduction of the comint buffers in the reference says what the reader gives and when; the docstring of `comint-output` says the rule; Q-6 of SPEC-908 and Q-9 of SPEC-948 name this piece; every reader of the manual, of the keys and of the reference passes, and the readers that count the callables and the names of the API count no new name (the piece adds none) | the same file, the rows `C-18 …`; `test/unit/manual-keys-470.test.ts`, `test/unit/manual-mode-keys-470.test.ts`, `test/unit/tlisp-reference-469.test.ts`, `test/unit/command-docstrings-429.test.ts`, `test/unit/tlisp-repl-393.test.ts`, `test/unit/editor-api-registry.test.ts` |
+| C-19 | Every new row is seen red before the change with the files of code of main as the base of the branch holds them, save the rows that guard what must not change (green there by design), and green on the head of each round `(record)` | the table of the record |
+| C-20 | The three typechecks pass | `bun run typecheck:src`, `typecheck:test`, `typecheck` |
+| C-21 | The landing of the piece holds the checks the order names and their evidence is read `(record)` | the Evidence of the record |
+
+## The criteria of pieces 3 to 5
+
+Written in this file before the build of each piece, in a commit of its own: piece 3 when piece 2 has landed.
 
 ## The criteria of the row
 
@@ -155,13 +208,15 @@ Every member is found by a search of the code on main `fe512888b`.
 | The names in the inventory of the API | 508 on main; 509 with piece 1 | `.chore44-baseline/api-names-static.txt`; `test/unit/editor-api-registry.test.ts` |
 | The files under `test/` that name comint | 16 on main; 17 with piece 1 (the file of rows of the editor of the process) | `git grep -l comint fe512888b -- test`; the same on the head |
 | The places on main that end a program of comint with one signal | 2: `ComintManager.kill` (`SIGTERM` alone, `alive` set to false at once) and `ComintManager.destroyAll` (called by nothing under `src`) — piece 4 | `rg -n 'SIGTERM|destroyAll' src`; `rg -n 'destroyAll' src` |
+| The calls of the reader of a stream (`readLines`) and what it gives | 2 calls (the output and the errors of the program), 2 arguments to the callback (the buffer, a line) on main; with piece 2: a third argument for a provisional text (the name of its stream) | `rg -n 'readLines\(' src/editor/api/comint-ops.ts`; `rg -n 'manager.run\(' src/editor/api/comint-ops.ts` |
+| The arguments of `comint-output` in the module and in the wiring of the editor | 2 (the buffer, a text that ends with a line break) on main; 3 with piece 2 (the stream of a provisional text, or `nil`) | `rg -n 'comint-output' src` |
 | The sentences of the manual that the pieces change | piece 1: 1 (`tmax.texinfo:1917-1918`, "Node.js started with no file is not a REPL on the pipe …") | `rg -n 'not a REPL\|stays empty' docs/tmax/tmax.texinfo` |
 
 ## Open (proposals, until the user decides)
 
 A point under Open is not a finding. "asks" marks a point whose answer changes the code or the text. By the rule of
 the user of 2026-12-17 the piece is built on the recommended options and goes on; the lead brings the questions to the
-user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are those of piece 1.
+user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are those of piece 1; points 13 to 16 are those of piece 2.
 
 - **Q-1 (asks)** The pieces, their order and what each lands. (a) The five pieces of the table above, in the order of
   the row of the task file, each landing alone at 9 on this branch. (b) Other pieces, or another order. Recommended
@@ -208,6 +263,21 @@ user. Points 1 to 3 are those the order of the tab names; points 4 to 12 are tho
   declare `(interactive)`.) (a) It is: it declares `(interactive)`, the commands of the editor are 312, and a user in the normal state
   reaches the end of the input by `M-x`. (b) It is not: `C-d` in the insert state alone sends it, and the papers drop `M-x`.
   Recommended: (a): the papers promised `M-x`, and in the normal state no key sends the end. State: open; built on (a).
+- **Q-13 (asks)** How a text that does not end a line is shown (piece 2, #525). (a) As a PROVISIONAL line of the transcript above the
+  input, rewritten as the rest of it arrives; a line of the transcript when its end of line has come. (b) Joined to the input line (a
+  prompt that is part of the input, as prompts are in the comint of Emacs: a prompt that joins the input line is with RFC-059). (c) Not
+  shown until its line ends (main). Recommended: (a): the buffer of #908 reads no prompt and keeps no marker, and a provisional line
+  asks for neither. State: open; built on (a).
+- **Q-14 (asks)** When a tail is shown. (a) After a pause of 50 ms with nothing more on its stream (a tail that grows is shown again
+  after each pause); a line waits for nothing. (b) At once, on every chunk. Recommended: (a): the pause is what keeps a result on one
+  stream before the prompt that follows it on the other (C-16), and a text that streams without an end of line is rewritten once by
+  pause, not once by chunk. State: open; built on (a).
+- **Q-15 (asks)** The line that ends a tail that is shown. (a) The provisional line takes the WHOLE of it (the tail and the rest): one
+  line, faithful to the stream — so the first line of a traceback reads `>>> Traceback (most recent call last):` and the line of the
+  continuation prompts of a block ends `... ... >>> `. (b) The provisional line stays as it is and the rest of the line goes under it
+  (two lines where the stream has one). Recommended: (a). State: open; built on (a).
+- **Q-16 (asks)** What the user may do to a provisional line. (a) Nothing more than to any line of the transcript: a change is refused
+  while the program runs and after it (it is a line of the transcript). (b) It stays editable. Recommended: (a). State: open; built on (a).
 
 ## Out of this piece
 
