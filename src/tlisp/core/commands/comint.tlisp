@@ -14,7 +14,8 @@
 ;; a binding of the major mode in the table of the editor.
 ;;
 ;; The primitive comint-run makes the buffer of a program through comint-buffer-open, and
-;; gives each line the program writes to comint-output. The program is started with pipes: the
+;; gives what the program writes to comint-output with the name of its stream: each line as it
+;; ends, and a text that does not end a line after a short pause (a provisional text, #525). The program is started with pipes: the
 ;; end of its input is the closing of the pipe (the primitive comint-send-eof), which comint-eof
 ;; sends from an empty input line (#523).
 
@@ -96,6 +97,9 @@
 (defun comint-buffer-open (name)
   "Make the buffer NAME for a program of comint: empty, in the major mode comint-mode. The buffer shown stays the one shown."
   (buffer-create name)
+  ;; #525: a program started under the name of one that is gone rewrites nothing of the old one's provisional lines
+  (comint-tail-forget name "out")
+  (comint-tail-forget name "err")
   (comint-in-buffer name comint-mode))
 
 ;; THE BUFFER. The last line of the buffer, and the first line of the input: the count of the
@@ -145,14 +149,69 @@
     ;; what the caller is told: where the lines went, so that a cursor kept elsewhere follows
     (list first added)))
 
-;; A line the program of the buffer NAME wrote goes above the input of its buffer. TEXT ends with
-;; a line break: the primitive comint-run gives each piece of what the program writes so, the last
-;; one without a break of its own included (a prompt that never ends a line). Answers (the first
-;; line of the input before the line went in, the lines added): the lines of the buffer from that
-;; line on went down by the lines added.
-(defun comint-output (name text)
-  "Put TEXT, a line the program of the buffer NAME wrote that ends with a line break, into its buffer above the input line. Answer (the first line of the input before, the lines added): the lines of the buffer from that line on went down by the lines added."
-  (comint-in-buffer name (lambda () (comint-transcript-add text))))
+;; A PROVISIONAL line (#525): what the program wrote without the end of its line, shown as the last line of the transcript by
+;; comint-output. The buffer keeps, for each stream, the line that shows it. That line is rewritten in place only while it is still
+;; the LAST line of the transcript (nothing was added under it): a tail that grows is one line that grows, and takes its whole line
+;; when its end of line comes. Once an input was sent under it (or the program wrote on the other stream), it stays as it is and
+;; what continues it on that stream goes under it: the line of the stream is then on two lines of the buffer, with what was sent
+;; between (the first line of a traceback under the input that caused it, the next prompt under the results of a block).
+(defvar comint-tails (hashmap))
+
+;; The key of the provisional line of the stream STREAM in the buffer NAME.
+(defun comint-tail-key (name stream) (concat name "\x1f" stream))
+
+;; The line of the transcript that shows the provisional text of the stream STREAM in the buffer NAME, while that line is still the
+;; last line of the transcript; nil when there is none, or when it is no longer the last line.
+(defun comint-tail-live (name stream)
+  (let ((line (hashmap-get comint-tails (comint-tail-key name stream))))
+    (if (and line (= line (- (buffer-fixed-lines) 1))) line nil)))
+
+(defun comint-tail-forget (name stream)
+  (keymap-mutable-set! comint-tails (comint-tail-key name stream) nil))
+
+;; The text of the line LINE of the transcript of this buffer is replaced by TEXT. The line is the module's: the count of the fixed
+;; lines is lowered by one while its text is replaced (the rule of the fixed lines refuses a change of a line of the transcript), and
+;; raised again. The cursor does not move: the line keeps its place and its count.
+(defun comint-tail-rewrite (line text)
+  (buffer-set-fixed-lines line)
+  (buffer-replace-range line 0 line (length (buffer-line line)) text)
+  (buffer-set-fixed-lines (+ line 1))
+  (undo-history-forget))
+
+;; TEXT is what the stream STREAM of the program of the buffer NAME wrote since the reader gave the last of it, and the line does not end
+;; yet (a provisional text: the reader gives it after a short pause). It is shown in its buffer: joined to the text of the line the
+;; stream already has, while that line is still the last line of the transcript; else as a new line above the input, which the buffer
+;; keeps for that stream. Answers what comint-transcript-add answers when a line went in ((the first line of the input before, the
+;; lines added): the cursors of the frames of the daemon follow by it), and nil when a line was rewritten in place.
+(defun comint-tail-show (name stream text)
+  (let ((live (comint-tail-live name stream)))
+    (if live
+        (comint-tail-rewrite live (concat (buffer-line live) text))
+        (let ((facts (comint-transcript-add (concat text "\n"))))
+          (keymap-mutable-set! comint-tails (comint-tail-key name stream) (car facts))
+          facts))))
+
+;; What the program of the buffer NAME wrote goes above the input of its buffer, from its stream STREAM. TEXT that ends with a line
+;; break is the rest of a line (the reader gives the rest of each line so, the last one of a stream without a break of its own
+;; included, and nothing when all of it was given already): a new line of the transcript — or joined to the text of the line the
+;; stream kept, when that line is still the last line of the transcript (one line); when it is no longer the last line, the rest is a
+;; new line under what was sent and the provisional line stays.
+;; TEXT that does not end a line is a provisional text (the reader gives it after a short pause): comint-tail-show. Without STREAM (a
+;; call by hand) TEXT is a line, as before the piece. Answers (the first line of the input before the line went in, the lines added) when a
+;; line went in (the editor moves the cursors of the frames of the daemon by it), and nil when a line was rewritten in place.
+(defun comint-output (name text &optional stream)
+  "Put what the program of the buffer NAME wrote into its buffer above the input line. TEXT is a line that ends with a line break; or a provisional text that does not end a line, with the name of its stream STREAM: the text is shown as the last line of the transcript, is rewritten while it is still the last line, and takes its whole line when its end of line comes. Answer (the first line of the input before, the lines added): the lines of the buffer from that line on went down by the lines added."
+  (comint-in-buffer name
+    (lambda ()
+      (let ((live (comint-tail-live name stream)))
+        (cond
+         ((not stream) (comint-transcript-add text))
+         ;; the rest of a line: it ends with its break (nothing but the break when all of it was given already)
+         ((> (length (string-split text "\n")) 1)
+          (if live
+              (progn (comint-tail-rewrite live (concat (buffer-line live) (car (string-split text "\n")))) (comint-tail-forget name stream))
+            (comint-transcript-add text)))
+         (t (comint-tail-show name stream text)))))))
 
 ;; THE KEYS.
 

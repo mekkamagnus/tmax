@@ -2615,14 +2615,14 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
         ctx.onBufferKilled?.((name: string) => cm.bufferKilled(name));
         // #500: every name and every text goes into the form as the literal of a T-Lisp string.
         const literal = tlispStringLiteral;
-        // appendToBuffer: the line goes into the buffer of the program through the module
-        // of comint, above its input line. What the buffer is and where a line goes in it
-        // is the module's; this only hands the text over.
-        // RFC-043, Phase 1, item 9: the output of a process is a callback.
+        // appendToBuffer: what the program wrote goes into the buffer of the program through the
+        // module of comint, above its input line. What the buffer is, where a line goes in it and
+        // what becomes of a provisional text are the module's; this only hands the text over.
+        // RFC-043, Phase 1, item 9: the output of a process is a callback. STREAM is the stream the text came from (#525).
         // An error T-Lisp did not handle goes through the one door.
-        const appendToBuffer = (name: string, text: string): void => {
+        const appendToBuffer = (name: string, text: string, stream: "out" | "err"): void => {
           const answer = ctx.evalTlisp?.(
-            `(editor/commands/comint/comint-output "${literal(name)}" "${literal(text)}")`,
+            `(editor/commands/comint/comint-output "${literal(name)}" "${literal(text)}" "${literal(stream)}")`,
           );
           reportCallbackResult(ctx.reportCallbackError, answer);
           // #908: the module answers where the lines went, (the first line of the input, the lines
@@ -2650,7 +2650,7 @@ function buildEditorAPIContributions(): readonly EditorAPIContribution[] {
           (name: string, code: number) => {
             // #909: a command of a console ended with a code that is not 0: one line of exit goes under its
             // output, the way a line of the program goes. The text is written here alone; the manager says the code.
-            if (code !== 0) appendToBuffer(name, `[exit ${code}]\n`);
+            if (code !== 0) appendToBuffer(name, `[exit ${code}]\n`, "out");
           },
         );
       },

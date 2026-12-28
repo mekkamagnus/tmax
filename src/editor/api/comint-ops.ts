@@ -47,31 +47,92 @@ interface ComintInstance {
    * Measured on Bun 1.4.5: a write after the end throws nothing and writes nothing, so the manager alone knows it.
    */
   inputClosed: boolean;
+  /**
+   * Gives what the two streams of the program hold, marked provisional (#525). Called when an input, or its end, is sent: what the
+   * program wrote before it read that is never the beginning of a line it wrote after.
+   */
+  giveHeld?: () => void;
   /** Set for a console (#909): a buffer of comint whose program is run once by input line. */
   console?: Console;
 }
 
 /**
- * Read a stream of a program to its end and give each of its lines to ONLINE as it ends; a last text
- * without an end of line is given as it is. Resolves when the stream is closed.
+ * How long a tail (what a stream wrote after its last end of line) waits for more on its stream before it is shown (#525). The pause is
+ * also what keeps the order of the two streams in what they wrote in one burst: a result written on one stream and the prompt that
+ * follows it on the other (Python writes both in the same millisecond), because a line waits for nothing and a tail waits for the pause.
  */
-const readLines = async (stream: ReadableStream<Uint8Array> | null, onLine: (line: string) => void): Promise<void> => {
+const TAIL_PAUSE_MS = 50;
+
+/**
+ * What the two readers of the streams of ONE program share (#525): each hands over how to give what its stream holds, and a reader
+ * gives what the OTHER stream holds before it gives a line.
+ */
+type Held = { register: (which: "out" | "err", give: () => void) => void; giveOthers: (which: "out" | "err") => void };
+
+/** What the reader of a stream gives: the text, the stream it came from (null for the command of a console), and whether it is a tail. */
+type StreamText = (text: string, stream: "out" | "err" | null, provisional: boolean) => void;
+
+/**
+ * Read a stream of a program to its end (#525). Every character of the stream is given ONCE. A line is no longer held back until it
+ * ends: when nothing more came on the stream for TAIL_PAUSE_MS, what the stream wrote since its last end of line and was not given yet is
+ * given, marked provisional (a tail); when more of it comes, that again, the same way; when its end of line comes, the rest of the line is
+ * given once as a line (nothing, when all of it was given already). A part still there when the stream is closed is given as a line. A tail
+ * of zero characters is never given. With WHICH null (a console: its command is run once by line) nothing is given provisionally: as before
+ * the piece.
+ *
+ * What the stream holds is also given at once when an input is sent to the program (`giveHeld` of the instance), and before a LINE
+ * comes from the OTHER stream (`held.giveOthers`): nothing the program wrote BEFORE it read an input, or before it wrote that line, can
+ * be the beginning of a line it wrote after. Without the first two prompts of Python met in one text when an input was sent inside
+ * the pause (`>>> >>> ` on one line under the answer); without the second they met the same way when the input was sent before Python
+ * wrote its first prompt (measured 2026-12-28: the rows of the real client typed `1+1` at once after the banner; M-32 of RECORD-523).
+ * A tail that grows is one stream alone, with nothing between its pieces: that is what the pause still joins.
+ * Resolves when the stream is closed.
+ */
+const readLines = async (
+  stream: ReadableStream<Uint8Array> | null,
+  online: StreamText,
+  which: "out" | "err" | null,
+  held: Held,
+): Promise<void> => {
   if (!stream) return;
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let buf = "";
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const give = (): void => {
+    if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
+    const more = buf;
+    buf = "";
+    if (more !== "") online(more, which, true);
+  };
+  const arm = (): void => {
+    if (which === null || buf === "") return;
+    if (timer !== undefined) clearTimeout(timer);
+    timer = setTimeout(give, TAIL_PAUSE_MS);
+    // the pause must not keep the editor alive
+    timer.unref?.();
+  };
+  // a console holds its text until the line ends: nothing to give at a send
+  if (which !== null) held.register(which, give);
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
       buf += decoder.decode(value, { stream: true });
-      const lines = buf.split("\n");
-      buf = lines.pop() ?? "";
-      for (const line of lines) {
-        onLine(line);
+      for (let cut = buf.indexOf("\n"); cut >= 0; cut = buf.indexOf("\n")) {
+        if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
+        // what the other stream wrote before this line is given first
+        if (which !== null) held.giveOthers(which);
+        // the rest of the line: what was not given yet
+        online(buf.slice(0, cut), which, false);
+        buf = buf.slice(cut + 1);
       }
+      arm();
     }
-    if (buf) onLine(buf);
+    if (timer !== undefined) { clearTimeout(timer); timer = undefined; }
+    // what was given already (a tail that was shown) is not given again: nothing is left to give when buf is empty; what the other
+    // stream wrote before this part is given first
+    if (buf !== "") { if (which !== null) held.giveOthers(which); online(buf, which, false); }
   } catch { /* stream closed */ }
 };
 
@@ -87,7 +148,7 @@ export class ComintManager {
     command: string,
     args: string[],
     bufferName: string,
-    onOutput: (bufferName: string, line: string) => void,
+    onOutput: (bufferName: string, line: string, stream?: "out" | "err", provisional?: boolean) => void,
   ): string {
     // Kill existing instance with same buffer name
     this.kill(bufferName);
@@ -109,9 +170,16 @@ export class ComintManager {
       inputClosed: false,
     };
 
-    // Read stdout + stderr → onOutput callback (per line)
-    void readLines(proc.stdout as ReadableStream<Uint8Array>, (line) => onOutput(bufferName, line));
-    void readLines(proc.stderr as ReadableStream<Uint8Array>, (line) => onOutput(bufferName, line));
+    // Read stdout + stderr → onOutput callback: a line as its end of line comes, with its stream; a tail after its pause, marked
+    // provisional (#525); what a stream holds is given when an input is sent (giveHeld of the instance)
+    const givers = new Map<"out" | "err", () => void>();
+    const held: Held = {
+      register: (which, give) => { givers.set(which, give); },
+      giveOthers: (which) => { for (const [stream, give] of givers) if (stream !== which) give(); },
+    };
+    instance.giveHeld = (): void => { for (const give of givers.values()) give(); };
+    void readLines(proc.stdout as ReadableStream<Uint8Array>, (line, stream, provisional) => onOutput(bufferName, line, stream ?? undefined, provisional), "out", held);
+    void readLines(proc.stderr as ReadableStream<Uint8Array>, (line, stream, provisional) => onOutput(bufferName, line, stream ?? undefined, provisional), "err", held);
 
     // Track exit
     (async () => {
@@ -188,7 +256,7 @@ export class ComintManager {
         return;
       }
       inst.proc = proc;
-      await readLines(proc.stdout as ReadableStream<Uint8Array>, (line) => { if (open()) console.output(line); });
+      await readLines(proc.stdout as ReadableStream<Uint8Array>, (line) => { if (open()) console.output(line); }, null, { register: () => undefined, giveOthers: () => undefined });
       // every line was given before the exit is said: the line of exit comes under the output
       const code = await proc.exited;
       inst.proc = null;
@@ -208,6 +276,8 @@ export class ComintManager {
       return true;
     }
     if (inst?.alive && !inst.inputClosed && inst.proc?.stdin && typeof inst.proc.stdin === "object") {
+      // what the streams wrote before this input is given before it (#525)
+      inst.giveHeld?.();
       (inst.proc.stdin as any).write(data);
       return true;
     }
@@ -228,6 +298,7 @@ export class ComintManager {
     if (inst.inputClosed) return "closed";
     const stdin = inst.proc.stdin;
     if (stdin && typeof stdin === "object") void (stdin as any).end();
+    inst.giveHeld?.();
     inst.inputClosed = true;
     return "sent";
   }
@@ -335,7 +406,7 @@ export function createComintOps(
   access: EditorModelAccess,
   manager: ComintManager,
   createBuffer: (name: string) => void,
-  appendToBuffer: (name: string, text: string) => void,
+  appendToBuffer: (name: string, text: string, stream: "out" | "err") => void,
   getBufferName: () => string,
   onExit: (bufferName: string, code: number) => void,
 ): Map<string, TLispFunctionImpl> {
@@ -383,8 +454,9 @@ export function createComintOps(
     createBuffer(bufferName);
 
     // Spawn the process, wire output to the buffer
-    manager.run(command, argList, bufferName, (_bn, line) => {
-      appendToBuffer(bufferName, line + "\n");
+    // a tail (#525) is a provisional text: it does not end a line, and goes as it came
+    manager.run(command, argList, bufferName, (_bn, line, stream = "out", provisional = false) => {
+      appendToBuffer(bufferName, provisional ? line : line + "\n", stream);
     });
 
     return Either.right(createString(bufferName));
@@ -444,7 +516,7 @@ export function createComintOps(
       given.map(v => v.value as string),
       dir,
       bufferName,
-      (line) => appendToBuffer(bufferName, line + "\n"),
+      (line) => appendToBuffer(bufferName, line + "\n", "out"),
       (code) => onExit(bufferName, code),
     );
 
