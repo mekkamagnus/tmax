@@ -9,7 +9,8 @@ line after a pause of 50 ms, at an input sent and before a line of the other str
 provisional line of the transcript, rewritten while it is the last line. Its rows are seen red on main (22 of 23; the record). **PIECE 3 (#528)
 IS BEING BUILT** (its criteria, C-22 to C-29, were written on 2026-12-28 at 19:38, before its build): two files with one name in two folders
 get two buffers; its rows are SEEN RED on main (14 rows: 9 red, 5 guards green by design; the record, under "The rows seen red on
-main (piece 3)"); its first round of grading is made next. Pieces 4 and 5
+main (piece 3)"); its first round of grading said **9 (glm-5.4[1m], 2026-12-28 at 20:50)** at round 1; four findings MINOR are fixed after the 9;
+the chain of the end comes next. Pieces 4 and 5
 are not started. The walk of the mutants, the sweep once and the LIGHTER SET of piece 1 are in the record, under "Evidence". The twelve points of
 piece 1 under Open stay proposals (Q-4, Q-11 and Q-12 are asked of the user); the four of piece 2 (Q-13 to Q-16) and the three of piece 3 (Q-17 to
 Q-19) are asked of the user.
@@ -249,9 +250,14 @@ their order (`*LABEL:NAME*`, `*LABEL:NAME*<2>`, `*LABEL:NAME*<3>`, …) and:
 |---|---|
 | no buffer has it | takes it: a new buffer, and its program in it |
 | a buffer has it, and the table says it is the buffer of THIS file | takes it: the program of the run before is ended and the buffer is new and empty, as on main (the row of #500, "a second run of one file") |
-| a buffer has it, and the table says it is the buffer of ANOTHER file, or names no run | reads the next name: that buffer keeps its name, its text and its program |
+| a buffer has it, and it is NOT the buffer of this file: the table names another file, names no run, or was written for a buffer that is gone | reads the next name: that buffer keeps its name, its text and its program |
 
-The table is read only for a name a buffer has. It is the interpreter's, as the provisional lines of piece 2 are (`comint-tails`).
+The table is read only for a name a buffer has. It keeps, by the name, the path AND THE IDENTITY of the buffer the run made
+(`buffer-id`, #375: a number per live name, which dies with a kill and with a `buffer-create`). A buffer killed, one renamed, and one
+made anew under the name by hand are another buffer: a record whose buffer is gone does not make the buffer of the name the file's
+(round 1, finding 2). The table is the interpreter's, as the provisional lines of piece 2 are (`comint-tails`). It is written when the
+run succeeded: a start that fails (the program is not found) leaves the empty buffer it made with no record, and the next run of the file
+takes a numbered name.
 Without FILE the two commands start their REPL in `*node-repl*` and `*python-repl*`, as before.
 
 **What a person sees.** The status line names the buffer the command opened, and the mode line shows it:
@@ -314,7 +320,7 @@ Every member is found by a search of the code on main `fe512888b`.
 | The calls of the reader of a stream (`readLines`) and what it gives | 2 calls (the output and the errors of the program), 2 arguments to the callback (the buffer, a line) on main; with piece 2: FOUR arguments always (the buffer, the text, the name of its stream, the mark of a tail); a part of a line is marked so | `rg -n 'readLines\(' src/editor/api/comint-ops.ts`; `rg -n 'manager.run\(' src/editor/api/comint-ops.ts` |
 | The arguments of `comint-output` in the module and in the wiring of the editor | 2 (the buffer, a text that ends with a line break) on main; 3 with piece 2 (the stream of a provisional text, or `nil`) | `rg -n 'comint-output' src` |
 | The sentences of the manual that the pieces change | piece 1: 1 (`tmax.texinfo:1917-1918`, "Node.js started with no file is not a REPL on the pipe …") | `rg -n 'not a REPL\|stays empty' docs/tmax/tmax.texinfo` |
-| The places that build the name of the buffer of a FILE for a program of comint (piece 3) | 1 on main `51e919f0c`: `comint-run-program` (`comint.tlisp:41`, `*LABEL:NAME*` always); with piece 3: 2 (that line calls `comint-buffer-name-for`, which reads the table) | `rg -n 'last \(string-split path "/"\)' src` |
+| The places that build the name of the buffer of a FILE for a program of comint (piece 3) | 1 on main `51e919f0c`: `comint-run-program` (`comint.tlisp:41`, `*LABEL:NAME*` always); with piece 3: 1, in `comint-buffer-name-for` (the line of `comint-run-program` no longer builds it: it calls the function) (AMENDED after round 1, finding 3: the row said 2) | `rg -n 'last \(string-split path "/"\)' src` |
 | The names numbered after a first of one name in the core, before piece 3 | 2: `terminal-view-free-name` (`*terminal*<N>`, N from 2, the first that is free: `shell.tlisp:115-123`) and `help-source-new` (`BASE <N>`, a page of the source of a definition: `describe.tlisp:1923-1931`). Piece 3 takes the first form (a buffer of the editor) | `rg -n -F '<" (number-to-string' src` |
 | The rows on main that pin a name `*node:…*` or `*python:…*` | 22 lines in 2 files: `test/unit/run-commands-500.test.ts` (20) and `test/unit/comint-repl-523.test.ts` (2); each names the FIRST name of a file, which piece 3 keeps | `git grep -c -e '\*node:' -e '\*python:' HEAD -- test` |
 | The papers on main that say what the name of the buffer of a file is | 2: the comment of `comint-run-program` (`comint.tlisp:24-33`) and the entry `comint-run` of the reference (`tlisp.texinfo:7934-7950`: the commands "give the name of their buffer as the third argument"); the manual says nothing of a file (`rg -n 'run-node' docs/tmax/tmax.texinfo`: its REPL alone), and SPEC-500 says in "Out of this piece" (`:82`) that two files of one name have ONE buffer | the same searches |
@@ -426,6 +432,8 @@ points 17 to 19 are those of piece 3.
 - What SPEC-500 and ADR-0197 still say of `run-node` and `comint-eof` (that the buffer of Node.js stays empty; that no key sends the end of
   the input): piece 5 of this row (#524) amends them (round 2 of piece 1, finding 4).
 - `M-x run-node` and `M-x run-python` ask for no file (Q-19): a file is given by a form at `M-:`. A door by key for a file is its own issue.
+- `test/unit/helpful-rich-help.test.ts` is red on main `51e919f0c` by its row "help-source-location is nil for a TS primitive (no .tlisp
+  source)", and red alone on the branch with the same row (#566; M-17 of the record): it is not of this row, and no criterion names it.
 - What the end of a program is and who owns it (`comint-kill`, a buffer killed while its program runs, the list that names a buffer whose
   program has ended): piece 4 of this row (#623 with #651). Piece 3 keeps what a buffer holds when another file is run; it does not change
   how a program is ended.
