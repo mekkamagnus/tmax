@@ -1,11 +1,11 @@
 # SPEC-523 — The six bugs of comint: #523, #525, #528, #623 with #651, #524, in five pieces
 
-Status: **at 9, the branch `issue-523`** (cut from main `fe512888b`, rebased on main `ab7f61a35`, on main `fb6a7e321`, on main `c27dfe93e` and then on main `dcf100e97`, on
-2026-12-28: main moved four times under the branch, and no delta of it shares a file of code with the piece): piece 1 (#523) was graded 7 at
-round 1 (01:05), 8 at round 2 (02:22) and 9 at round 3 (03:06) (glm-5.4[1m]; `RECORD-523`, its three sections of rounds); its eight
-findings MINOR of round 3 are fixed after the 9. Its rows are seen red on a disposable copy of main as they land (`RECORD-523`, "The rows
-seen red on main"). The walk of the mutants, the sweep once and the LIGHTER SET were made on the head that lands, and the Evidence says
-so. Pieces 2 to 5 are not started.
+Status: **PIECE 1 landed on main `f3351b3be` on 2026-12-28 at 08:48**, grade 9 at round 3 (glm-5.4[1m], 2026-12-28 at 03:06; rounds 1 and 2
+said 7 and 8, their findings fixed); the branch `issue-523`, cut from main `fe512888b`, was rebased four times, the last time on main `dcf100e97`.
+**#523 CLOSED** at 08:49:10 by one comment (https://github.com/mekkamagnus/tmax/issues/523#issuecomment-8134759802) and the close command. The walk of the mutants (28 of 28 killed by rows), the sweep
+once (73 passed, 1 failed: the playbook known on main) and the LIGHTER SET on the head that lands are in the record, under "Evidence".
+Open: the twelve points stay proposals (Q-4, Q-11 and Q-12 are asked of the user). The row goes on: **pieces 2 to 5 are not started** (the
+branch is rebased on origin/main after this landing, and the criteria of piece 2 are written before its build).
 
 The fixed part of a row that goes through a grading loop, in five pieces. The history of the rounds is in the record
 file: `RECORD-523-comint-bugs.md` beside this file. This file changes only when the goal, a criterion, a decision, the
