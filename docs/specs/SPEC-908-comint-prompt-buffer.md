@@ -173,6 +173,8 @@ lead brings the questions to the user. Points 1 to 8 are those the order of the 
   program prints its prompt. Before the first interrupt the buffer of Python shows no `>>> `; the prompts
   held arrive on one line with the first line of the traceback when the program writes an end of line on
   its error stream (`RECORD-908`, M-5). Recommended: leave to #525. State: open; built so.
+  **AMENDED by piece 2 of SPEC-523 (2026-12-28):** the prompt is shown when Python writes it, on a line of its own
+  above the input (`SPEC-523-comint-bugs.md`, its piece 2).
 - **Q-7 (asks)** `run-node`. Its buffer stays empty on main (#523). The rows and the measure are made with
   Python; the mode is written for any program of comint. Recommended: node is #523. State: open; built so. **AMENDED by #523 (2026-12-28):** `run-node` without a file starts a REPL (`node -i`).
 - **Q-8 (asks)** Where the name of the mode and its keys are declared once. (a) In the module

@@ -1762,15 +1762,20 @@ current in this mode.
 it prints its banner, and each input is answered under it.  With a file,
 Node.js runs the file and exits.
 
-   With Python the prompt ‘>>> ’ does not reach the buffer before the
-first interrupt: the inputs you sent and the answers of Python stand
-alone, and the prompts held back arrive on one line with the first line
-of a traceback.  Python runs a compound statement (a ‘for’, a ‘def’, an
-‘if’) only after a line with nothing on it reaches it, written on one
-line or on several: press ‘RET’ after each line of the block, then press
-‘RET’ on the empty input line, and the block runs.  While the block
-waits for that line, ‘C-c C-c’ ends it with ‘KeyboardInterrupt’ without
-running it.
+   The prompt ‘>>> ’ of Python is on its own line above the input as
+soon as Python writes it, and again under the answer of each input.  A
+text the program writes without an end of line (a prompt, a progress
+bar) is shown a short pause after it is written, as the last line of the
+transcript above the input: it is rewritten while it is the last line of
+the transcript and takes its end of line when that comes; when you send
+an input, what the program wrote before is shown at once, above your
+input; once you sent an input under it, it stays and the rest goes under
+the input.  Python runs a compound statement (a ‘for’, a ‘def’, an ‘if’)
+only after a line with nothing on it reaches it, written on one line or
+on several: press ‘RET’ after each line of the block, then press ‘RET’
+on the empty input line, and the block runs.  While the block waits for
+that line, ‘C-c C-c’ ends it with ‘KeyboardInterrupt’ without running
+it.
 
    The keys in the normal state:
 
@@ -7072,29 +7077,29 @@ Node: Mode Detection41862
 Node: Buffers of the Tools44768
 Node: The Buffer of the REPL74301
 Node: The Prompt Buffer of a Program83611
-Node: The GitHub Console87867
-Node: Pages of Help89732
-Node: Minor Modes103537
-Node: Key Bindings104730
-Node: Operators and Text Objects217709
-Node: Search and Replace220031
-Node: Kill Ring228168
-Node: Buffer Management229939
-Node: Dired232799
-Node: Markdown239376
-Node: The Markdown Datatable271341
-Node: The filter of the view279723
-Node: The edit of the tags282954
-Node: The marks of the view286907
-Node: The refile288402
-Node: Saved views294045
-Node: The ADW View296459
-Node: Configuration303370
-Node: Plugin System311117
-Node: Frontends313317
-Node: Troubleshooting315391
-Node: Command Reference317860
-Node: Index324474
+Node: The GitHub Console88220
+Node: Pages of Help90085
+Node: Minor Modes103890
+Node: Key Bindings105083
+Node: Operators and Text Objects218062
+Node: Search and Replace220384
+Node: Kill Ring228521
+Node: Buffer Management230292
+Node: Dired233152
+Node: Markdown239729
+Node: The Markdown Datatable271694
+Node: The filter of the view280076
+Node: The edit of the tags283307
+Node: The marks of the view287260
+Node: The refile288755
+Node: Saved views294398
+Node: The ADW View296812
+Node: Configuration303723
+Node: Plugin System311470
+Node: Frontends313670
+Node: Troubleshooting315744
+Node: Command Reference318213
+Node: Index324827
 
 End Tag Table
 

@@ -160,7 +160,8 @@ lead brings the questions to the user. Points 1 to 4 are those the order of the 
   (b) A variable of the module. Recommended: (a). State: open; nothing built.
 - **Q-9** The prompts of Python (`>>> `, `... `) are not in the buffer, and the block that waits
   shows nothing of its own before its empty line is sent. Recommended: leave to #525. State: open;
-  nothing built.
+  nothing built. **AMENDED by piece 2 of SPEC-523 (2026-12-28):** the prompts are in the buffer on lines of their own
+  (`SPEC-523-comint-bugs.md`, its piece 2).
 
 ## Out of this piece
 

@@ -6686,10 +6686,18 @@ process with pid N’ for it, where N is the number.
 A comint buffer is an editor buffer behind which a program runs and
 stays running: a REPL, a build tool.  ‘comint-run’ starts the program;
 what it writes on its output and on its errors goes into the buffer, one
-line at a time; ‘comint-send’ writes to what the program reads, and
-‘comint-send-eof’ closes what it reads (the end of its input).  The
-program is started with pipes, not with a terminal.  A console is a
-comint buffer whose program is run once by each input line
+line at a time (a line is given as its end of line comes).  A text that
+does not end a line is given after a short pause, as a provisional text
+with the name of its stream: it is shown as the last line above the
+input, is rewritten while it is the last line of the transcript, and
+takes its end of line when that comes; when an input is sent to the
+program, what the streams hold is given at once, the same way, before
+the input is written (nothing the program wrote before it read an input
+is the beginning of a line it wrote after), and so it is before a line
+that comes from the other stream.  ‘comint-send’ writes to what the
+program reads, and ‘comint-send-eof’ closes what it reads (the end of
+its input).  The program is started with pipes, not with a terminal.  A
+console is a comint buffer whose program is run once by each input line
 (‘comint-console’); where an entry below says what holds for a console,
 it says it apart.  What the command of ‘RET’, ‘comint-send-input’, sends
 on an empty input line is the program's, and the command asks it through
@@ -11721,7 +11729,7 @@ Index
 * shell:                                 Editor API --- Processes.
                                                              (line    6)
 * shell <1>:                             Editor API --- Processes.
-                                                             (line  707)
+                                                             (line  715)
 * signaling an error:                    Standard Library.   (line  669)
 * snippets:                              Editor API --- Miscellaneous.
                                                              (line  984)
@@ -11742,7 +11750,7 @@ Index
 * TCO:                                   Tail Call Optimization.
                                                              (line    6)
 * terminal:                              Editor API --- Processes.
-                                                             (line  707)
+                                                             (line  715)
 * terminal size:                         Editor API --- Terminal & Viewport.
                                                              (line    6)
 * testing:                               Testing Framework.  (line    6)
@@ -11798,31 +11806,31 @@ Node: Editor API --- Modes299611
 Node: Editor API --- Files300800
 Node: Editor API --- JSON317977
 Node: Editor API --- Processes324803
-Node: Editor API --- Folds410724
-Node: Editor API --- Key Bindings421483
-Node: Editor API --- Modules421849
-Node: Editor API --- Hooks428628
-Node: Editor API --- Loading429418
-Node: Editor API --- Syntax431338
-Node: Editor API --- Major Modes452634
-Node: Editor API --- Minor Modes470223
-Node: Editor API --- Plugins476334
-Node: Editor API --- Windows477303
-Node: Editor API --- Registers478098
-Node: Editor API --- LSP478897
-Node: Editor API --- Navigation481066
-Node: Editor API --- Count Prefix499057
-Node: Editor API --- Dired499510
-Node: Editor API --- Replace510220
-Node: Editor API --- Indent511040
-Node: Editor API --- Miscellaneous511665
-Node: Editor API --- AST592562
-Node: Editor API --- Clipboard596131
-Node: Editor API --- Terminal & Viewport596868
-Node: Editor API --- Browse URL602955
-Node: Editor API --- Confirmations607303
-Node: Testing Framework624571
-Node: Index625950
+Node: Editor API --- Folds411305
+Node: Editor API --- Key Bindings422064
+Node: Editor API --- Modules422430
+Node: Editor API --- Hooks429209
+Node: Editor API --- Loading429999
+Node: Editor API --- Syntax431919
+Node: Editor API --- Major Modes453215
+Node: Editor API --- Minor Modes470804
+Node: Editor API --- Plugins476915
+Node: Editor API --- Windows477884
+Node: Editor API --- Registers478679
+Node: Editor API --- LSP479478
+Node: Editor API --- Navigation481647
+Node: Editor API --- Count Prefix499638
+Node: Editor API --- Dired500091
+Node: Editor API --- Replace510801
+Node: Editor API --- Indent511621
+Node: Editor API --- Miscellaneous512246
+Node: Editor API --- AST593143
+Node: Editor API --- Clipboard596712
+Node: Editor API --- Terminal & Viewport597449
+Node: Editor API --- Browse URL603536
+Node: Editor API --- Confirmations607884
+Node: Testing Framework625152
+Node: Index626531
 
 End Tag Table
 
