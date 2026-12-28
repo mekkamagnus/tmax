@@ -17,9 +17,10 @@ the completion at point had the same fault and was mended in #839 piece 3.
 
 When the piece is landed:
 
-- the cache of `M-x` is keyed on what its candidates can change by: the generation of the registry, as before, AND
-  the names of the session — the key the completion at point is keyed on. Read warm (neither moved) it answers the
-  same list and builds nothing;
+- the cache of `M-x` is keyed on what a definition can change in its candidates: the generation of the registry, as
+  before, AND the names of the session — the key the completion at point is keyed on. Read warm (neither moved) it
+  answers the same list and builds nothing. (The keys bound to a command are a third fact of a candidate, which
+  this key does not hold: under "Out of this piece".);
 - whatever an evaluation binds at the top level, the candidates of `M-x` are the names of the interactive table: a
   new command, a function that becomes a command under its name, a command that is one no longer, a function of the
   session on the name of a command of a module;
@@ -113,6 +114,12 @@ text: it is put to the user before round 1.
 
 - **The dialect has no form that unbinds a name of the session** (`fmakunbound`, `makunbound`): a name defined by
   an evaluation is bound for the life of the editor. The lead files it.
+- **The keys bound to a command are a third fact of a candidate, and the cache is not keyed on them** (finding 2 of
+  round 1; RECORD, M-19): each entry of the interactive table carries `bindings`, read from the map of the keys,
+  and the list of `M-x` shows them; `key-bind` and `key-unbind` at the prompt change that map and move neither fact
+  of the key, so the list shows the old keys until the cache is built again (on main too). No cheap fact of the keys
+  answers today (`key-bindings` builds the whole list): a counter of the bindings would be a primitive of its own,
+  with its inventories. The lead files it.
 - **The cost of `session-defined-names`** (RECORD, M-17): at each call it builds the map of all the exports of all
   the modules and scans the table of the documentation by name — a fixed cost whatever the count of names, paid
   at each open of `M-x` now, and at each ask of the completion at point since #839. The lead files it.
