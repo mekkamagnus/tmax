@@ -3301,14 +3301,13 @@ key that follows.
 Ask for a pattern and list the lines of the buffer that match it
 (@code{occur-prompt}): the prompt comes with the last pattern of the
 search in it.  Enter lists the lines in the buffer @samp{*Occur*}, one
-row by line in the line format: the buffer in its band, the number of
+row by line in the line format: the name of its file in its band, the number of
 the line in its band, the text of the line on one column.  That buffer
 is in the major mode @code{occur}, with keys of its own: @kbd{Enter}
 goes to the line of the row under the cursor, on the column of the
 match; @kbd{q} closes the list (@ref{Search and Replace},
 the section @emph{The Occur List}).
-A count typed before it is not used and is not cleared: it stays for the
-key that follows.
+A count typed before it is cleared when the list is made.
 @item @kbd{SPC v}
 Turn the wrap of long lines on and off for the display
 (@code{visual-line-mode}): a long line is cut at the edge of the window,
@@ -4766,8 +4765,10 @@ into it reaches the buffer that was searched.  The buffer shows no
 numbers of lines.
 
 Each row is in the line format of the lists of rows
-(@pxref{The Markdown Datatable}): two cells, the name of the buffer that
-was searched in fifteen cells with its colon, the number of the line
+(@pxref{The Markdown Datatable}): two cells, the name of the file of the
+buffer that was searched (the part after its last slash; the first line
+of the list names the buffer whole) in fifteen cells with its colon, the
+number of the line
 right-aligned in six cells with its colon, then the text of the line.
 The text of every row begins on the same column; it keeps the blanks at
 its start (the indentation of a line of code), a tab in it is one blank
@@ -4784,7 +4785,7 @@ was not found.
 Go to the line of the row under the cursor, in the buffer that was
 searched, with the cursor on the column of its first match
 (@code{rows-jump}).  On the first line of the list, which is no row, the
-status line says @code{No @var{word} on this line}.
+status line says @code{No row on this line}.
 @item @kbd{Tab}
 Show that line in the other window and go there
 (@code{rows-display-other-window}).  With one window, the window is

@@ -3080,13 +3080,13 @@ the mode switching at the beginning of this section.
      Ask for a pattern and list the lines of the buffer that match it
      (‘occur-prompt’): the prompt comes with the last pattern of the
      search in it.  Enter lists the lines in the buffer ‘*Occur*’, one
-     row by line in the line format: the buffer in its band, the number
-     of the line in its band, the text of the line on one column.  That
-     buffer is in the major mode ‘occur’, with keys of its own: ‘Enter’
-     goes to the line of the row under the cursor, on the column of the
-     match; ‘q’ closes the list (*note Search and Replace::, the section
-     _The Occur List_).  A count typed before it is not used and is not
-     cleared: it stays for the key that follows.
+     row by line in the line format: the name of its file in its band,
+     the number of the line in its band, the text of the line on one
+     column.  That buffer is in the major mode ‘occur’, with keys of its
+     own: ‘Enter’ goes to the line of the row under the cursor, on the
+     column of the match; ‘q’ closes the list (*note Search and
+     Replace::, the section _The Occur List_).  A count typed before it
+     is cleared when the list is made.
 ‘SPC v’
      Turn the wrap of long lines on and off for the display
      (‘visual-line-mode’): a long line is cut at the edge of the window,
@@ -4422,24 +4422,26 @@ read-only, and no text typed into it reaches the buffer that was
 searched.  The buffer shows no numbers of lines.
 
    Each row is in the line format of the lists of rows (*note The
-Markdown Datatable::): two cells, the name of the buffer that was
-searched in fifteen cells with its colon, the number of the line
-right-aligned in six cells with its colon, then the text of the line.
-The text of every row begins on the same column; it keeps the blanks at
-its start (the indentation of a line of code), a tab in it is one blank
-and a run of blanks inside is one.  A text longer than the room of the
-window wraps under that column and is still one row to the keys.  The
-first line of the list names the count of the rows, the pattern and the
-buffer.  Asking again with another pattern or the same one replaces the
-listing in the same buffer; an empty pattern searches again for the last
-pattern of the search.  The cursor stands on the first row.  When no
-line matches, the status line says that the pattern was not found.
+Markdown Datatable::): two cells, the name of the file of the buffer
+that was searched (the part after its last slash; the first line of the
+list names the buffer whole) in fifteen cells with its colon, the number
+of the line right-aligned in six cells with its colon, then the text of
+the line.  The text of every row begins on the same column; it keeps the
+blanks at its start (the indentation of a line of code), a tab in it is
+one blank and a run of blanks inside is one.  A text longer than the
+room of the window wraps under that column and is still one row to the
+keys.  The first line of the list names the count of the rows, the
+pattern and the buffer.  Asking again with another pattern or the same
+one replaces the listing in the same buffer; an empty pattern searches
+again for the last pattern of the search.  The cursor stands on the
+first row.  When no line matches, the status line says that the pattern
+was not found.
 
 ‘Enter’
      Go to the line of the row under the cursor, in the buffer that was
      searched, with the cursor on the column of its first match
      (‘rows-jump’).  On the first line of the list, which is no row, the
-     status line says ‘No WORD on this line’.
+     status line says ‘No row on this line’.
 ‘Tab’
      Show that line in the other window and go there
      (‘rows-display-other-window’).  With one window, the window is
@@ -7073,25 +7075,25 @@ Node: The GitHub Console87791
 Node: Pages of Help89656
 Node: Minor Modes103461
 Node: Key Bindings104654
-Node: Operators and Text Objects217656
-Node: Search and Replace219978
-Node: Kill Ring228020
-Node: Buffer Management229791
-Node: Dired232651
-Node: Markdown239228
-Node: The Markdown Datatable271193
-Node: The filter of the view279575
-Node: The edit of the tags282806
-Node: The marks of the view286759
-Node: The refile288254
-Node: Saved views293897
-Node: The ADW View296311
-Node: Configuration303222
-Node: Plugin System310969
-Node: Frontends313169
-Node: Troubleshooting315243
-Node: Command Reference317712
-Node: Index324326
+Node: Operators and Text Objects217633
+Node: Search and Replace219955
+Node: Kill Ring228092
+Node: Buffer Management229863
+Node: Dired232723
+Node: Markdown239300
+Node: The Markdown Datatable271265
+Node: The filter of the view279647
+Node: The edit of the tags282878
+Node: The marks of the view286831
+Node: The refile288326
+Node: Saved views293969
+Node: The ADW View296383
+Node: Configuration303294
+Node: Plugin System311041
+Node: Frontends313241
+Node: Troubleshooting315315
+Node: Command Reference317784
+Node: Index324398
 
 End Tag Table
 
