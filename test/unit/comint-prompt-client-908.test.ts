@@ -419,7 +419,7 @@ describe.skipIf(!PYTHON && !NODE)("#908 — a buffer of comint from the keyboard
     expect(lines.slice(2)).toEqual([">>> ", "for i in range(3):", "... ", "    print(i)", "... ", "", "0", "1", "2", ">>> ", ""]);
     // the screen shows the answer under the block, the empty line that was sent between them
     const zero = await rowOf("0", "the first line of the answer of Python on the screen");
-    expect(rowsNow().slice(zero - 5, zero + 3)).toEqual([">>>", "for i in range(3):", "...", "    print(i)", "...", "", "0", "1", "2"]);
+    expect(rowsNow().slice(zero - 6, zero + 3)).toEqual([">>>", "for i in range(3):", "...", "    print(i)", "...", "", "0", "1", "2"]);
     // the cursor of the terminal is on the input line under the answer and the prompt under it, at its first column
     await cursorAt(tui!, { row: zero + 5, col: 5 }, "the cursor on the input line under the answer");
     expect(await evalIn("(list (cursor-line) (cursor-column) (editor-mode))")).toEqual([12, 0, "insert"]);
