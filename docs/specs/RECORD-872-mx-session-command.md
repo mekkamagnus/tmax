@@ -14,7 +14,10 @@ their round.
 
 | ID | Round | Criterion | Severity | Finding | Status |
 |---|---|---|---|---|---|
-| — | — | — | — | No round yet. | — |
+| F-1 | 1 | C-2 | MINOR | The criterion ends "and it is read warm again after each": the two rows of a changed entry (a function that becomes a command, a command that is one no longer) stop at "the list is another" and never read warm again; the module load and the name that joins do | fixed at the bar (round 1): both rows keep the list built and read it warm again (the commit `38b57cbe5`, `fix(mx): at the bar of round 1 …`) |
+| F-2 | 1 | none | MINOR | "Everything its candidates can change by" is wider than the key: each entry of the interactive table carries the keys bound to the command (`bindings`, shown by the list), `key-bind` and `key-unbind` at the prompt change them and move neither fact of the key; on main too; named in no criterion and under "Out of this piece" of no spec | fixed at the bar (round 1): measured (M-19), named under "Out of this piece" of the spec, and the three sentences narrowed (the comment of the module in `38b57cbe5`; the spec in `0aef42d78`; the ADR and the lesson in `da678380c`) |
+| F-3 | 1 | none | MINOR | The title of the row of `command-docstrings-429` says "and a module registered builds the cache again", and its assertion after the `defmodule` is the same `[true]` as before it: it shows no rebuild | fixed at the bar (round 1): the clause is out of the title; the step stays, with its comment (the rebuild by a module load is proven by the rows C-2 of the piece) (`38b57cbe5`) |
+| F-4 | 1 | none | MINOR | The ADR says the key costs "about 0.1 ms at the three names" where the record measures 0.55 ms at four names and fifty warm refreshes at 16.77 to 54.97 ms; "The cache in the other direction too:" has no verb; the comment of `bench/completion-helpers.ts` says "keyed on the module registry generation" | fixed at the bar (round 1): the numbers of the record in the ADR, the verb, and the comment of the helpers (`da678380c`, `38b57cbe5`) |
 
 ## Measured before round 1
 
@@ -168,7 +171,24 @@ in the worktree. In an editor of the process a form is evaluated the way the pro
   `spc-semicolon-mx` 4 pass; `mx-accept-execution` 5 pass; `repl-completion-client-839` 10 pass; the file of the real
   client under a temp folder of 128 bytes: 2 pass. The three typechecks on the same head: exit 0, 0, 0
   (`typecheck-round-1.log`).
+- **M-19 — the third fact, measured after finding 2 of round 1 (`GRADE/872/probes/probe-8.test.ts`;
+  `m19-third-fact.log`; 09:39; on the branch).** Each entry of the interactive table carries the keys bound to the
+  command. In a fresh editor `undo` is bound to `u` and `SPC x u` in the table and in its candidate. After
+  `(key-bind "C-z" "(undo)" "normal")` at the prompt (it answers `ok`): the generation and the count of the names of
+  the session are the same (153 and 3); the table holds `u`, `SPC x u` and `C-z`; after a refresh the candidate still
+  holds `u` and `SPC x u` alone; after a module load and a refresh it holds `C-z` too. So the list of `M-x` shows
+  the old keys of a command bound at the prompt until the cache is built again: on main too, and not keyed on here.
+  No cheap fact of the keys answers: `key-bindings` builds the whole list of the bindings at each call.
+
+## Round 1 — 2026-12-28
+
+- **Head:** `d7a82f8ac`, `docs(specs): the record — M-18: the candidates of a fresh editor are the same 330 names by digest on a copy of main and on the branch; …`. **Grader:** glm-5.4[1m] (headless; 09:31 to 09:37).
+- **Verdict:** C-1 to C-9 and C-12 MET; C-10 DEFERRED (the walk of the mutants); C-11 DEFERRED (the suite by name; its three typechecks measured at exit 0). Four findings, MINOR (F-1 to F-4). `GRADE: 9/10` — the bar, at round 1; the loop stops at the first 9.
+- **Coach:** none (a round at the bar).
+- **Classes:** (1) a clause of a criterion without a row for one of its causes (F-1); (2) a sentence wider than its measure, in three papers — the list of the facts a candidate is built from was short by one (F-2); (3) a title that claims more than its assertion shows (F-3); (4) a number under its own measures, a sentence without a verb, a comment of a reader left behind (F-4).
+- **Fix:** by class. F-1: the two rows read warm again after the build. F-2: measured (M-19), named under "Out of this piece" of the spec, the three sentences narrowed (the comment of the module, the Goal of the spec, the Decision of the ADR) and the lesson says its list was short by one and how it was found. F-3: the clause is out of the title. F-4: the numbers of the record in the ADR; the verb; the comment of the helpers of the benchmarks. The commits: `38b57cbe5` (`fix(mx): at the bar of round 1 — …`), `0aef42d78` (`docs(specs): SPEC-872 — the Goal says what a definition can change …`), `da678380c` (`docs: the ADR and the lesson narrowed to what they measured …`). On the tree after the fixes: the rows of the piece 19 pass, `command-docstrings-429` 23 pass, `description-rules-447` 15 pass, `repl-completion-839` 18 pass, `mx-completion-cache` 4 pass (`round-1-bar.log`, 09:40 to 09:41; the tree at the start held the changes before their commits); the three typechecks exit 0, 0, 0 (`typecheck-round-1-bar.log`).
+- **Tokens (bytes / 4):** prompt 12967, spec 3410, verdict 1210 (4,842 bytes), coach 0.
 
 ## Evidence (written once, at the end)
 
-None yet: written at the end.
+None yet: written at the end, after the chain of the end.
