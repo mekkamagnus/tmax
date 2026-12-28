@@ -4769,9 +4769,10 @@ Each row is in the line format of the lists of rows
 (@pxref{The Markdown Datatable}): two cells, the name of the buffer that
 was searched in fifteen cells with its colon, the number of the line
 right-aligned in six cells with its colon, then the text of the line.
-The text of every row begins on the same column.  A text longer than the
-room of the window wraps under that column and is still one row to the
-keys.  The first line of the list names the count of the rows, the
+The text of every row begins on the same column; it keeps the blanks at
+its start (the indentation of a line of code), a tab in it is one blank
+and a run of blanks inside is one.  A text longer than the room of the
+window wraps under that column and is still one row to the keys.  The first line of the list names the count of the rows, the
 pattern and the buffer.  Asking again with another pattern or the same
 one replaces the listing in the same buffer; an empty pattern searches
 again for the last pattern of the search.  The cursor stands on the

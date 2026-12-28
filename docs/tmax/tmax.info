@@ -4425,14 +4425,15 @@ searched.  The buffer shows no numbers of lines.
 Markdown Datatable::): two cells, the name of the buffer that was
 searched in fifteen cells with its colon, the number of the line
 right-aligned in six cells with its colon, then the text of the line.
-The text of every row begins on the same column.  A text longer than the
-room of the window wraps under that column and is still one row to the
-keys.  The first line of the list names the count of the rows, the
-pattern and the buffer.  Asking again with another pattern or the same
-one replaces the listing in the same buffer; an empty pattern searches
-again for the last pattern of the search.  The cursor stands on the
-first row.  When no line matches, the status line says that the pattern
-was not found.
+The text of every row begins on the same column; it keeps the blanks at
+its start (the indentation of a line of code), a tab in it is one blank
+and a run of blanks inside is one.  A text longer than the room of the
+window wraps under that column and is still one row to the keys.  The
+first line of the list names the count of the rows, the pattern and the
+buffer.  Asking again with another pattern or the same one replaces the
+listing in the same buffer; an empty pattern searches again for the last
+pattern of the search.  The cursor stands on the first row.  When no
+line matches, the status line says that the pattern was not found.
 
 ‘Enter’
      Go to the line of the row under the cursor, in the buffer that was
@@ -7074,23 +7075,23 @@ Node: Minor Modes103461
 Node: Key Bindings104654
 Node: Operators and Text Objects217656
 Node: Search and Replace219978
-Node: Kill Ring227890
-Node: Buffer Management229661
-Node: Dired232521
-Node: Markdown239098
-Node: The Markdown Datatable271063
-Node: The filter of the view279445
-Node: The edit of the tags282676
-Node: The marks of the view286629
-Node: The refile288124
-Node: Saved views293767
-Node: The ADW View296181
-Node: Configuration303092
-Node: Plugin System310839
-Node: Frontends313039
-Node: Troubleshooting315113
-Node: Command Reference317582
-Node: Index324196
+Node: Kill Ring228020
+Node: Buffer Management229791
+Node: Dired232651
+Node: Markdown239228
+Node: The Markdown Datatable271193
+Node: The filter of the view279575
+Node: The edit of the tags282806
+Node: The marks of the view286759
+Node: The refile288254
+Node: Saved views293897
+Node: The ADW View296311
+Node: Configuration303222
+Node: Plugin System310969
+Node: Frontends313169
+Node: Troubleshooting315243
+Node: Command Reference317712
+Node: Index324326
 
 End Tag Table
 
