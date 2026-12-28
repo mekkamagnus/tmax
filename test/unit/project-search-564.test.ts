@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import { TmaxServer } from "../../src/server/server.ts";
 import type { TLispValue } from "../../src/tlisp/types.ts";
 import type { Editor } from "../../src/editor/editor.ts";
@@ -47,6 +47,15 @@ const rows = (v: TLispValue): (string | number)[][] =>
 /** The lines of the files of the project that a search for "has" finds when nothing more is ignored. */
 const allForHas = (root: string): (string | number)[][] =>
   [[join(root, "a.txt"), 1, "alpha has it"], [join(root, "keep", "b.txt"), 1, "beta has it"], [join(root, "skipme", "c.txt"), 1, "gamma has it"]].sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+/** A row of the list of the search results (SPEC-863, piece 3: the buffer *Search Results* is a list of the rows of the engine, and its rows are in the line format — the amendment of the two rows below says why): the path of the file relative to the root of the project in its band (a path longer than the band is cut from its end, its start kept), the number of the line right-aligned in its band, the text on column 25, as the engine renders a title (a tab one blank, a run of blanks one). */
+const pageRowOf = (root: string, match: (string | number)[]): string => {
+  const rel = relative(realpathSync(root), String(match[0]));
+  const band = ((rel.length > 14 ? rel.slice(0, 14) : rel) + ":").padEnd(15);
+  return `  ${band} ${`${Number(match[1])}:`.padStart(6)} ${String(match[2]).replace(/\t/g, " ").replace(/ {2,}/g, " ")}`;
+};
+/** The page of the list for the matches of a search: its first line names the count, the pattern and the root, then one row by match; sorted, as `lines` sorts what the buffer holds (the walk of the disk has no order promised). */
+const pageOf = (root: string, pattern: string, matches: (string | number)[][]): string[] =>
+  [...matches.map((match) => pageRowOf(root, match)), `${matches.length} matches for "${pattern}" in ${root}:`].sort();
 /** What the interpreter answers when an expression is refused; it throws when it is not. */
 const leftOf = (ed: Editor, expression: string): { variant?: string; message?: string; field?: string; value?: unknown; constraint?: string } => {
   const r = ed.getInterpreter().execute(expression) as { _tag: string; left?: { variant?: string; message?: string; field?: string; value?: unknown; constraint?: string }; right?: unknown };
@@ -110,10 +119,12 @@ describe("#564 project-search takes the ignores list", () => {
       executeTlisp(f.editor, `(project-root-set ${ROOT(root)})`);
       executeTlisp(f.editor, '(project-search-cmd "has")');
       expect([executeTlisp(f.editor, "(buffer-current)").value, executeTlisp(f.editor, "(buffer-read-only-p)").value]).toEqual(["*Search Results*", true]);
-      expect(lines(f.editor)).toEqual(allForHas(root).map(([p, n, text]) => `${p}:${n}: ${text}`));
+      // SPEC-863, piece 3: the matches are listed as rows of the engine of the rows, in the line format (the loose
+      // `path:line: text` of the command is gone); the rows are read by the helper pageOf above
+      expect(lines(f.editor)).toEqual(pageOf(root, "has", allForHas(root)));
       // the root is kept: the search of another pattern goes on in the same buffer, which is written anew
       executeTlisp(f.editor, '(project-search-cmd "beta")');
-      expect(lines(f.editor)).toEqual([`${join(root, "keep", "b.txt")}:1: beta has it`]);
+      expect(lines(f.editor)).toEqual(pageOf(root, "beta", [[join(root, "keep", "b.txt"), 1, "beta has it"]]));
     } finally {
       f.dispose();
       removeProject(root);
@@ -140,7 +151,8 @@ describe("#564 project-search takes the ignores list", () => {
       await f.editor.handleKey("Enter");
       // the question is closed, the editor is back in the normal state, and the buffer of the results holds the pattern typed
       expect([executeTlisp(f.editor, "(editor-mode)").value, executeTlisp(f.editor, "(buffer-current)").value, executeTlisp(f.editor, "(buffer-read-only-p)").value]).toEqual(["normal", "*Search Results*", true]);
-      expect(lines(f.editor)).toEqual([`${join(root, "keep", "b.txt")}:1: beta has it`]);
+      // SPEC-863, piece 3: the matches are rows of the engine of the rows, in the line format (see the row above)
+      expect(lines(f.editor)).toEqual(pageOf(root, "beta", [[join(root, "keep", "b.txt"), 1, "beta has it"]]));
     } finally {
       f.dispose();
       removeProject(root);

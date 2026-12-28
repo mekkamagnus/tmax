@@ -96,6 +96,8 @@ const KEYMAPS_OF_A_SECTION: Readonly<Record<string, readonly string[]>> = {
   "stagehand-status": ["stagehand-status"],
   // SPEC-863 (piece 2): the listing of occur is a list of rows in the major mode occur; its keymap is the section "The Occur List"
   occur: ["occur"],
+  // SPEC-863 (piece 3): the results of the project search are a list of rows in the major mode search-results; their keymap is the section "The Results of the Project Search"
+  "search-results": ["search-results"],
 };
 
 /** The keymaps of the buffers of no major mode (the buffers of fikra, of capture, of the source block of markdown): their keys are told with their features. (Before SPEC-863, piece 2, the keymap `occur` was classed here: the listing of occur was in no major mode.) */
