@@ -364,7 +364,7 @@ describe("Two files with one name in two folders get two buffers", () => {
     expect(evalTlisp("(buffer-name)")).toBe(second);
   });
 
-  test.skipIf(!NODE)("C-24: a buffer of the name that names no run keeps its text: a buffer of *node:short.js* made by hand with a line in it, before any run; a/short.js run opens *node:short.js*<2>, and the first keeps its line (a row that guards what must not change)", { timeout: 60_000 }, async () => {
+  test.skipIf(!NODE)("C-24: a buffer of the name that names no run keeps its text: a buffer of *node:short.js* made by hand with a line in it, before any run; a/short.js run opens *node:short.js*<2>, and the first keeps its line", { timeout: 60_000 }, async () => {
     const a = shortFile("a");
     const first = "*node:short.js*";
     const second = "*node:short.js*<2>";
