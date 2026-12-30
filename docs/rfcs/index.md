@@ -78,6 +78,8 @@ Technical proposals for significant features or architectural changes. Each RFC 
 
 | [RFC-064-file-changed-on-disk.md](RFC-064-file-changed-on-disk.md) | A file changed on disk | A buffer with no changes is reloaded when its file changed; a buffer with changes is marked and asked at save; the editor looks at the disk when a buffer is shown, then every two seconds, then by the events of the system. PROPOSED on 2026-12-25 | [#903](https://github.com/mekkamagnus/tmax/issues/903), #329, #413, #692, #855 |
 | [RFC-065-t-lisp-and-rattle-proofs.md](RFC-065-t-lisp-and-rattle-proofs.md) | What T-Lisp can learn from Rattle about proofs | Rattle proves what a program does; T-Lisp cannot, and does not try. What it can take is the discipline: each `defun` says what it may do (read only, change a buffer, ask, write a file, start a process) and a check at the load refuses a function that does more; then six smaller lessons about statements, verdicts, limits, what a result assumes, the checker and the goal of a failure. Nothing is built; the order of the pieces and six open points are the lead's proposals. PROPOSED on 2026-12-25 | [RFC-001](RFC-001-trt-framework.md), [RFC-009](RFC-009-elm-purity-gap-analysis.md), [RFC-057](RFC-057-agent-corrections-enforcement.md), #504 |
+| [RFC-071-persistent-multi-client-sessions.md](RFC-071-persistent-multi-client-sessions.md) | Persistent multi-client editing sessions | Independent views, retained frames, presence, explicit handoff, shared editing and optional remote access. Proposed 2026-12-31. | [ADR-0058](../adrs/ADR-0058-frame-based-daemon-client.md), [RFC-047](RFC-047-daemon-as-agent-control-surface.md) |
+
 ## RFC Lifecycle
 
 1. **Proposed** — Written and open for discussion
