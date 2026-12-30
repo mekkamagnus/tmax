@@ -401,8 +401,10 @@ describe("#447: R6 — one spelling of a key inside a description, the one of th
       { name: "macro-dispatch-record", changes: [["q<Esc> still quits", "q then Escape still quits"]], where: { kind: "none", why: "the second and the third key of a sequence that begins with q; no level binds the sequence" } },
       { name: "markdown-tab", changes: [["TAB in markdown-mode", "Tab in markdown-mode"]], where: { kind: "mode", mode: "markdown", modules: ["editor/modes/markdown", "editor/commands/markdown"], keys: ["Tab"] } },
       { name: "markdown-visibility-cycle", changes: [["TAB cycle", "Tab cycle"]], where: { kind: "none", why: "markdown-tab calls it when the cursor is not in a table" } },
-      // #869: the key Enter of occur-jump is bound by the keymap of *Occur* (occur-ensure-keymap), which the page does not show
-      { name: "occur", changes: [["Press RET on a match", "Press Enter on a match"]], where: { kind: "keymap", of: "occur-ensure-keymap", keys: ["Enter"], command: "(editor/commands/occur/occur-jump)" } },
+      // #869: the key Enter of occur-jump is bound by the keymap of *Occur* (occur-ensure-keymap), which the page does not show.
+      // SPEC-863 piece 2: the list is a face on the engine of the rows, and its key Enter runs the jump of the engine as it
+      // stands (Q-9); the description of occur still says "Press Enter on a match"
+      { name: "occur", changes: [["Press RET on a match", "Press Enter on a match"]], where: { kind: "keymap", of: "occur-ensure-keymap", keys: ["Enter"], command: "(editor/commands/rows/rows-jump)" } },
       { name: "stagehand-log-show", changes: [["RET — show the commit", "Enter — show the commit"]], where: { kind: "keymap", of: "stagehand-log-ensure-keymap", keys: ["Enter"], command: "(stagehand/log/stagehand-log-show)" } },
       { name: "stagehand-status-fold-toggle", changes: [["TAB at a header", "Tab at a header"]], where: { kind: "keymap", of: "stagehand-ensure-keymap", keys: ["Tab"], command: "(stagehand/status/stagehand-status-fold-toggle)" } },
       { name: "stagehand-status-open-file", changes: [["RET on a file row", "Enter on a file row"], ["redirect RET.", "redirect Enter."]], where: { kind: "keymap", of: "stagehand-ensure-keymap", keys: ["Enter"], command: "(stagehand/status/stagehand-status-open-file)" } },

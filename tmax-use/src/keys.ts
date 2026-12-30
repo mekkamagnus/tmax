@@ -159,6 +159,9 @@ const HEADLESS_NAMED: Record<string, string> = {
   Down: 'Down',
   Right: 'Right',
   Left: 'Left',
+  // SPEC-863 (piece 2): the first row and the last are keys of the lists of rows
+  Home: 'Home',
+  End: 'End',
 };
 
 const TMUX_NAMED: Record<string, string> = {
@@ -179,6 +182,8 @@ const TMUX_NAMED: Record<string, string> = {
   Down: 'Down',
   Right: 'Right',
   Left: 'Left',
+  Home: 'Home',
+  End: 'End',
 };
 
 // Shifted arrow / tab sequences. Headless emits the semantic name the editor

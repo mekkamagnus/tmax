@@ -14,7 +14,8 @@
 ;; a binding of the major mode in the table of the editor.
 ;;
 ;; The primitive comint-run makes the buffer of a program through comint-buffer-open, and
-;; gives each line the program writes to comint-output. The program is started with pipes: the
+;; gives what the program writes to comint-output with the name of its stream: each line as it
+;; ends, and a text that does not end a line after a short pause (a provisional text, #525). The program is started with pipes: the
 ;; end of its input is the closing of the pipe (the primitive comint-send-eof), which comint-eof
 ;; sends from an empty input line (#523).
 
@@ -23,11 +24,14 @@
 ;; #500: the two commands share this. With FILE the program runs the file in a
 ;; comint buffer named after it (`*LABEL:NAME*`, the name of the file without its
 ;; folder): a file of another name has its own buffer, and does not end the
-;; program of the first. Two files with one name in two folders have ONE buffer,
-;; and the second ends the first. The path is made absolute first, and `~` counts
-;; from the home folder: the program itself would not read `~`. Without FILE the
-;; program starts with REPL-ARGS in the buffer REPL-BUFFER: the arguments that make it a REPL
-;; on a pipe (node -i, python3 -i), where it would print no prompt.
+;; program of the first. Another file of that name, in another folder, has its
+;; own buffer too (#528): the first name that no buffer has among
+;; `*LABEL:NAME*`, `*LABEL:NAME*<N>`, ... (comint-buffer-name-for); a buffer
+;; belongs to its file, and the same file takes the buffer it had. The path is
+;; made absolute first, and `~` counts from the home folder: the program itself
+;; would not read `~`. Without FILE the program starts with REPL-ARGS in the
+;; buffer REPL-BUFFER: the arguments that make it a REPL on a pipe (node -i,
+;; python3 -i); the prompt it prints is a line of the transcript (#525).
 ;; A file that is not on the disk is refused: a mistyped path starts nothing.
 ;; The buffer opens in the insert state, the cursor on its input line.
 (defun comint-run-program (label program repl-args repl-buffer file)
@@ -37,15 +41,44 @@
         (message (concat label ": no such file: " file))
         ;; The name of the buffer is built before the program starts: a failure
         ;; after the start would leave a program running that nobody shows.
-        (let ((buf (concat "*" label ":" (last (string-split path "/")) "*")))
+        (let ((buf (comint-buffer-name-for label path)))
           (comint-run program (list path) buf)
           (buffer-switch buf)
+          ;; the buffer is the file's from now on, whatever ran in it before: its identity is kept with its path
+          (keymap-mutable-set! comint-paths buf (list path (buffer-id)))
           (comint-at-input)
           (message (concat label ": " buf)))))
     (let ((buf (comint-run program repl-args repl-buffer)))
       (buffer-switch buf)
       (comint-at-input)
       (message (concat label ": " buf)))))
+
+;; THE NAME OF THE BUFFER OF A FILE (#528). What a buffer ran at its last run, by the name of the buffer: its path
+;; and the identity of the buffer that ran it (#375). It is read only for a name a buffer has.
+(defvar comint-paths (hashmap))
+
+;; Whether the buffer NAME is the buffer that ran the file PATH at its last run: its record says so, and the buffer
+;; the record was written for is alive under that name. A buffer killed, and one made anew under the name (by hand,
+;; by another door than a run), is another buffer: it is not the file's.
+(defun comint-buffer-of-file-p (name path)
+  (let ((ran (hashmap-get comint-paths name)) (alive nil))
+    (if ran (setq alive (buffer-id-name (nth 1 ran))) nil)
+    (if (and alive (string= (car ran) path) (string= alive name)) t nil)))
+
+;; The name of the buffer for a run of the file PATH by LABEL: `*LABEL:NAME*`, or `*LABEL:NAME*<N>` for the
+;; first N from 2 whose name no buffer has. A buffer belongs to its file: a buffer that ran PATH at its last
+;; run is taken again (its program is ended and the buffer is made new, as comint-run does); a buffer that
+;; ran another file, or that names no run of this file that is alive, keeps its name, its text and its program.
+(defun comint-buffer-name-for (label path)
+  (let ((base (concat "*" label ":" (last (string-split path "/")) "*")) (n 1) (answer nil))
+    (while (null answer)
+      (let ((tried (if (= n 1) base (concat base "<" (number-to-string n) ">"))))
+        (if (member tried (buffer-list))
+            (if (comint-buffer-of-file-p tried path)
+                (setq answer tried)
+                (setq n (+ n 1)))
+            (setq answer tried))))
+    answer))
 
 (defun run-node (&optional file)
   "Start Node.js with a file in a comint buffer, or start a Node.js REPL without a file."
@@ -96,6 +129,9 @@
 (defun comint-buffer-open (name)
   "Make the buffer NAME for a program of comint: empty, in the major mode comint-mode. The buffer shown stays the one shown."
   (buffer-create name)
+  ;; #525: a program started under the name of one that is gone rewrites nothing of the old one's provisional lines
+  (comint-tail-forget name "out")
+  (comint-tail-forget name "err")
   (comint-in-buffer name comint-mode))
 
 ;; THE BUFFER. The last line of the buffer, and the first line of the input: the count of the
@@ -145,14 +181,78 @@
     ;; what the caller is told: where the lines went, so that a cursor kept elsewhere follows
     (list first added)))
 
-;; A line the program of the buffer NAME wrote goes above the input of its buffer. TEXT ends with
-;; a line break: the primitive comint-run gives each piece of what the program writes so, the last
-;; one without a break of its own included (a prompt that never ends a line). Answers (the first
-;; line of the input before the line went in, the lines added): the lines of the buffer from that
-;; line on went down by the lines added.
-(defun comint-output (name text)
-  "Put TEXT, a line the program of the buffer NAME wrote that ends with a line break, into its buffer above the input line. Answer (the first line of the input before, the lines added): the lines of the buffer from that line on went down by the lines added."
-  (comint-in-buffer name (lambda () (comint-transcript-add text))))
+;; A PROVISIONAL line (#525): what the program wrote without the end of its line, shown as the last line of the transcript by
+;; comint-output. The buffer keeps, for each stream, the line that shows it. That line is rewritten in place only while it is still
+;; the LAST line of the transcript (nothing was added under it): a tail that grows is one line that grows, and takes its whole line
+;; when its end of line comes. Once an input was sent under it (or the program wrote on the other stream), it stays as it is and
+;; what continues it on that stream goes under it: the line of the stream is then on two lines of the buffer, with what was sent
+;; between (the first line of a traceback under the input that caused it, the next prompt under the results of a block).
+(defvar comint-tails (hashmap))
+
+;; The key of the provisional line of the stream STREAM in the buffer NAME.
+(defun comint-tail-key (name stream) (concat name "\x1f" stream))
+
+;; The line of the transcript that shows the provisional text of the stream STREAM in the buffer NAME, while that line is still the
+;; last line of the transcript; nil when there is none, or when it is no longer the last line.
+(defun comint-tail-live (name stream)
+  (let ((line (hashmap-get comint-tails (comint-tail-key name stream))))
+    (if (and line (= line (- (buffer-fixed-lines) 1))) line nil)))
+
+(defun comint-tail-forget (name stream)
+  (keymap-mutable-set! comint-tails (comint-tail-key name stream) nil))
+
+;; The text of the line LINE of the transcript of this buffer is replaced by TEXT. The line is the module's: the count of the fixed
+;; lines is lowered by one while its text is replaced (the rule of the fixed lines refuses a change of a line of the transcript), and
+;; raised again. The cursor does not move: the line keeps its place and its count.
+(defun comint-tail-rewrite (line text)
+  (buffer-set-fixed-lines line)
+  (buffer-replace-range line 0 line (length (buffer-line line)) text)
+  (buffer-set-fixed-lines (+ line 1))
+  (undo-history-forget)
+  nil)
+
+;; TEXT is what the stream STREAM of the program of the buffer NAME wrote since the reader gave the last of it, and the line does not end
+;; yet (a provisional text: the reader gives it after a short pause). It is shown in its buffer: joined to the text of the line the
+;; stream already has, while that line is still the last line of the transcript; else as a new line above the input, which the buffer
+;; keeps for that stream. Answers what comint-transcript-add answers when a line went in ((the first line of the input before, the
+;; lines added): the cursors of the frames of the daemon follow by it), and nil when a line was rewritten in place.
+(defun comint-tail-show (name stream text)
+  (let ((live (comint-tail-live name stream)))
+    (if live
+        (comint-tail-rewrite live (concat (buffer-line live) text))
+        (let ((facts (comint-transcript-add (concat text "\n"))))
+          (keymap-mutable-set! comint-tails (comint-tail-key name stream) (car facts))
+          facts))))
+
+;; What the program of the buffer NAME wrote goes above the input of its buffer, from its stream STREAM. TEXT that ends with a line
+;; break is the rest of a line (the reader gives the rest of each line so, the last one of a stream without a break of its own
+;; included, and nothing when all of it was given already): a new line of the transcript — or joined to the text of the line the
+;; stream kept, when that line is still the last line of the transcript (one line); when it is no longer the last line, the rest is a
+;; new line under what was sent and the provisional line stays.
+;; TEXT that does not end a line is a provisional text (the reader gives it after a short pause): comint-tail-show. Without STREAM (a
+;; call by hand) TEXT is a line, as before the piece. Answers (the first line of the input before the line went in, the lines added) when a
+;; line went in (the editor moves the cursors of the frames of the daemon by it), and nil when a line was rewritten in place.
+(defun comint-output (name text &optional stream)
+  "Put what the program of the buffer NAME wrote into its buffer above the input line. TEXT is a line that ends with a line break; or a provisional text that does not end a line, with the name of its stream STREAM: the text is shown as the last line of the transcript, is rewritten while it is still the last line, and takes its whole line when its end of line comes. Answer (the first line of the input before, the lines added): the lines of the buffer from that line on went down by the lines added."
+  (comint-in-buffer name
+    (lambda ()
+      (let ((live (comint-tail-live name stream)))
+        (cond
+         ((not stream) (comint-transcript-add text))
+         ;; the rest of a line: it ends with its break (nothing but the break when all of it was given already)
+         ((> (length (string-split text "\n")) 1)
+          (cond
+           ;; the provisional line is still the last line: it takes the rest of its line and is a line like any other
+           (live (progn (comint-tail-rewrite live (concat (buffer-line live) (car (string-split text "\n"))))
+                        (comint-tail-forget name stream)))
+           ;; the provisional line is no longer the last line and the rest of ITS line is empty (a program that asks, reads a line,
+           ;; and ends the line of its prompt after it): that line stands whole as it is, and no empty line is added for its end
+           ;; (round 1, finding 6)
+           ((string= (car (string-split text "\n")) "")
+            (let ((after (substring text 1)))
+              (if (string= after "") nil (comint-transcript-add after))))
+           (t (comint-transcript-add text))))
+         (t (comint-tail-show name stream text)))))))
 
 ;; THE KEYS.
 

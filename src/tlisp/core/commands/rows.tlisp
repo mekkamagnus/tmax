@@ -1,8 +1,9 @@
 (defmodule editor/commands/rows
   (export rows-list rows-open rows-draw rows-close
+          rows-enter
           rows-rows rows-row-of-line rows-index-of-line rows-top-line
           rows-same-record-p rows-target rows-line rows-col rows-mark-key
-          rows-marks rows-marks-set rows-marked-p rows-count-text
+          rows-marks rows-marks-set rows-marks-kept rows-marked-p rows-count-text
           rows-buffers-holding rows-open-record
           rows-next-row rows-previous-row rows-first-row rows-last-row
           rows-jump rows-display-other-window rows-show
@@ -11,7 +12,8 @@
           rows-first-column rows-last-column rows-recentre
           rows-take-over
           rows-pad rows-cut rows-row-lines rows-row-faces
-          rows-state-band rows-file-band
+          rows-state-band rows-file-band rows-line-band
+          rows-help-text rows-not-a-key
           rows-ellipsis rows-ellipsis-toggle)
 
 ;; rows.tlisp — the row engine: ONE list of rows for every face (the datatable; occur and the search results of the
@@ -92,9 +94,10 @@
   held)
 
 ;; ── the line format ─────────────────────────────────────────────────────
-;; An indent, then the bands of the row — the state in 9 cells, the file in 15 with its colon counted —, a blank after
-;; each, then the title; the tags end two cells before the last column. A band is (its kind, its text, its cells); a
-;; band that a row does not have is nil and leaves no gap.
+;; An indent, then the bands of the row — the state in 9 cells, the file in 15 with its colon counted, the number of
+;; the line in 6 with its colon counted (a face bands its rows as it needs them: the datatable the state and the file,
+;; occur the file and the number of the line) —, a blank after each, then the title; the tags end two cells before the
+;; last column. A band is (its kind, its text, its cells); a band that a row does not have is nil and leaves no gap.
 
 (defvar rows-indent 2
   "The blank cells before the first band.")
@@ -155,16 +158,45 @@
       (setq lines (cons current lines)))
     (reverse lines)))
 
+(defun rows-leading (title)
+  "TITLE in two: the blanks at its start (the indentation of a line of code, which the wrap KEEPS: a tab among them is one blank) and the rest."
+  (let ((out "")
+        (i 0)
+        (n (length title))
+        (tab (make-string 1 9)))
+    (while (and (< i n)
+                (let ((char (string-char-at title i)))
+                  (or (string= char " ") (string= char tab))))
+      (setq out (concat out " "))
+      (setq i (+ i 1)))
+    (list out (substring title i))))
+
+(defun rows-plain-p (title room)
+  "Whether TITLE is laid out as it stands, on ONE line of ROOM cells: it fits, and it holds no blank the wrap would change (a tab, a run of two blanks after its start, a blank at its end; the blanks at its start are kept as they stand). The answer of the wrap is then the title itself, and the words of the title are not walked (measured: a row that fits is drawn three times faster; a list of 500 rows, the half)."
+  (let* ((parts (rows-leading title))
+         (rest (car (cdr parts)))
+         (n (length rest)))
+    (and (<= (string-display-width title) room)
+         (not (string-contains-p (make-string 1 9) title))
+         (not (string-contains-p "  " rest))
+         (or (= n 0) (not (string= (string-char-at rest (- n 1)) " "))))))
+
 (defun rows-title-lines (title cells)
-  "The lines of TITLE in a room of CELLS cells. With the ellipsis on: ONE line, the title cut to the room less one cell and ended with an ellipsis when it does not fit. With the ellipsis off (the default): the title wraps (rows-packed)."
+  "The lines of TITLE in a room of CELLS cells. With the ellipsis on: ONE line, the title cut to the room less one cell and ended with an ellipsis when it does not fit. With the ellipsis off (the default): the title wraps (rows-packed), the blanks at its start kept on its first line (rows-leading: the indentation of a line of code); a title that stands on one line as it is (rows-plain-p) is that line."
   (let ((room (max 1 cells)))
     (if rows-ellipsis
       (list (if (<= (string-display-width title) room)
               title
               (concat (rows-cut title (- room 1)) "…")))
-      (let ((lines (rows-packed (rows-words title) room)))
-        ;; a title with no word is one empty line, never none
-        (if (null lines) (list "") lines)))))
+      (if (rows-plain-p title room)
+        (list title)
+        (let* ((parts (rows-leading title))
+               (indent (car parts))
+               (lines (rows-packed (rows-words (car (cdr parts))) (max 1 (- room (string-display-width indent))))))
+          ;; a title with no word is one empty line, never none
+          (if (null lines)
+            (list indent)
+            (cons (concat indent (car lines)) (cdr lines))))))))
 
 (defun rows-ellipsis-toggle ()
   "Turn the ellipsis of the titles of the lists of rows on when it is off and off when it is on; the setting holds for the session. Nothing is drawn here: the face of a list on the screen draws it again itself."
@@ -180,6 +212,20 @@
 (defun rows-file-band (text)
   "The band of a file whose name is TEXT: the name cut at a character boundary to its band less the cell of its colon, then its colon."
   (list "file" (concat (rows-cut text (- rows-file-width 1)) ":") rows-file-width))
+
+(defvar rows-line-width 6
+  "The cells of the band of the number of the line, its colon counted.")
+
+(defun rows-align-right (text cells)
+  "TEXT preceded by blanks, so that it ends CELLS cells from its start (a text already wider is given back as it is)."
+  (concat (make-string (max 0 (- cells (string-display-width text))) 32) text))
+
+(defun rows-line-band (record)
+  "The band of the number of the line of RECORD: its number from 1 and its colon, right-aligned in its band; nil when the record has no line. A number wider than its band is given back as it is: a number is never cut."
+  (let ((line (hashmap-get record "line")))
+    (if line
+      (list "line" (rows-align-right (concat (number-to-string (+ line 1)) ":") rows-line-width) rows-line-width)
+      nil)))
 
 (defun rows-prefix (bands marked)
   "What stands on the first line of a row before its title: the indent, a star in its first cell when the row is MARKED, then every band of BANDS that is there, padded to its cells and followed by a blank. A band that is nil leaves no gap."
@@ -281,21 +327,32 @@
     (reverse found)))
 
 (defun rows-open-record (record)
-  "Show the place of RECORD in the window that is current: a buffer that holds its file, under whatever spelling it was opened, is shown as it is, with its changes not saved (a file is one buffer); a buffer that is the target by its name is shown; a file no buffer holds is opened. The cursor stands on the line of the record, on its column when it has one."
-  (let ((target (rows-target record))
-        (line (rows-line record))
-        (col (rows-col record))
-        ;; the buffers that hold the file of the record: read once (the list of the buffers is walked for it)
-        (holding (rows-buffers-holding (list (rows-target record)))))
-    (cond
-      ;; the buffer that holds the file comes first: find-file-open knows a buffer by the spelling of its path
-      ((> (length holding) 0)
-       (buffer-switch (car (car holding))))
-      ;; a record whose target is the name of a buffer: that buffer, as it is
-      ((member target (buffer-list)) (buffer-switch target))
-      (t (find-file-open target)))
-    (jump-to-line (+ line 1))
-    (if col (cursor-move line col))
+  "Show the place of RECORD in the window that is current: a buffer that holds its file, under whatever spelling it was opened, is shown as it is, with its changes not saved (a file is one buffer); a buffer that is the target by its name is shown; a file no buffer holds is opened. A record that keeps the identity of its buffer under its key id (a finder may add it: occur does) finds that buffer under whatever name it has now, and when that buffer is gone nothing is opened: the status line says so. The cursor stands on the line of the record, on its column when it has one."
+  (let* ((target (rows-target record))
+         (line (rows-line record))
+         (col (rows-col record))
+         ;; the buffers that hold the file of the record: read once (the list of the buffers is walked for it)
+         (holding (rows-buffers-holding (list (rows-target record))))
+         ;; the buffer of a record that keeps its identity, by its name of the moment; nil when it is gone or the record keeps none
+         (by-id (if (hashmap-get record "id") (buffer-id-name (hashmap-get record "id")) nil))
+         ;; what was shown or opened for the record; nil when its buffer is gone
+         (shown
+          (cond
+            ;; the buffer that holds the file comes first: find-file-open knows a buffer by the spelling of its path
+            ((> (length holding) 0)
+             (buffer-switch (car (car holding))))
+            ;; a record that keeps the identity of its buffer: that buffer (a buffer renamed while its list was open is
+            ;; still that buffer); gone, nothing is opened and no file is made of its old name
+            ((hashmap-get record "id")
+             (if by-id (buffer-switch by-id) nil))
+            ;; a record whose target is the name of a buffer: that buffer, as it is
+            ((member target (buffer-list)) (buffer-switch target))
+            (t (find-file-open target)))))
+    (if shown
+      (progn
+        (jump-to-line (+ line 1))
+        (if col (cursor-move line col)))
+      (message "The buffer of this row is gone"))
     t))
 
 ;; ── opening, drawing, closing ───────────────────────────────────────────
@@ -423,9 +480,10 @@
     map))
 
 (defun rows-close ()
-  "Close the list whose buffer is the buffer current: the face drops what it keeps for it, the buffer of the list is gone with its rows and its marks, and the window shows the buffer that was current when the list opened — by its identity, never a later buffer that took its name — with the cursor where it was; when that buffer is gone, *scratch* is shown. The status line is cleared, so the buffer shown carries no message of the list."
+  "Close the list whose buffer is the buffer current: the face drops what it keeps for it, the buffer of the list is gone with its rows and its marks, and the window shows the buffer that was current when the list opened — by its identity, never a later buffer that took its name — with the cursor where it was; when that buffer is gone, *scratch* is shown. The status line is cleared, so the buffer shown carries no message of the list. The count a digit fed is dropped first, as by every key of a list: a face may bind this command straight to its key (round 2-1 of the occur face: a count typed before q stayed pending in the buffer shown after)."
   (let ((name (buffer-current))
         (list (rows-list)))
+    (rows-enter)
     (if (null list)
       nil
       (let* ((face (hashmap-get list "face"))
@@ -733,6 +791,21 @@
       (editor/keymaps/keymap-set-key kmap key not-a-key)))
   t)
 
+(defun rows-not-a-key ()
+  "Say that the key pressed is no key of the list: the take-over (rows-take-over) binds to this command every key the lookup would hold in the buffer of the list and the list does not bind itself. Nothing else changes; the count a digit fed is dropped, so it leaks into no buffer. A face that has a name of its own for the message binds its own command."
+  (interactive)
+  (progn (rows-enter)
+      (message "Not a key of this list: ? shows its keys")
+      t))
+
+;; ── the help of a list ──────────────────────────────────────────────────
+
+(defun rows-help-text (keys lines)
+  "The text of a page of the keys of a list: one line by one of KEYS (each (the key, what it does): the key in 13 cells, then what it does), then LINES, in their order. The page of a face is shown by its own command, from its own table of keys."
+  (if (null keys)
+    (string-join "\n" lines)
+    (concat (rows-pad (nth 0 (car keys)) 13) (nth 1 (car keys)) "\n" (rows-help-text (cdr keys) lines))))
+
 ;; ── the marks ───────────────────────────────────────────────────────────
 ;; A mark belongs to a record by its target and its line: it holds over a drawing of the list, and the face
 ;; decides what it keeps across a new run of its query (it sets the marks again, rows-marks-set). The marks go
@@ -760,6 +833,18 @@
 (defun rows-marked-p (name record)
   "Whether the row of RECORD is marked in the list of the buffer NAME."
   (not (null (rows-key-in (rows-marks name) (rows-mark-key record)))))
+
+(defun rows-record-with-key (records key)
+  "Whether one of RECORDS is the record of the mark KEY (the same target and the same line)."
+  (if (null records)
+    nil
+    (if (rows-same-key-p (rows-mark-key (car records)) key)
+      t
+      (rows-record-with-key (cdr records) key))))
+
+(defun rows-marks-kept (name records)
+  "The marks of the list of the buffer NAME whose record is among RECORDS, in the order they were marked: what a face keeps of the marks when it makes its records again (a row gone from what the face searches loses its mark)."
+  (filter (lambda (key) (rows-record-with-key records key)) (rows-marks name)))
 
 (defun rows-count-text (count one many)
   "COUNT followed by ONE when it is 1 and by MANY otherwise (1 row, 3 rows)."

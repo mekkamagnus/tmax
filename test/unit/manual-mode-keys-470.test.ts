@@ -94,10 +94,11 @@ const KEYMAPS_OF_A_SECTION: Readonly<Record<string, readonly string[]>> = {
   "stagehand-show": ["stagehand-show"],
   "stagehand-stash": ["stagehand-stash"],
   "stagehand-status": ["stagehand-status"],
+  // SPEC-863 (piece 2): the listing of occur is a list of rows in the major mode occur; its keymap is the section "The Occur List"
+  occur: ["occur"],
 };
 
-/** The keymaps of the buffers of no major mode (the buffers of fikra, of capture, of the source block of markdown, of the
- *  listing of occur): their keys are told with their features. */
+/** The keymaps of the buffers of no major mode (the buffers of fikra, of capture, of the source block of markdown): their keys are told with their features. (Before SPEC-863, piece 2, the keymap `occur` was classed here: the listing of occur was in no major mode.) */
 const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
   "capture",
   "fikra-capture",
@@ -106,7 +107,6 @@ const KEYMAPS_OF_NO_MAJOR_MODE: string[] = [
   "fikra-plan",
   "fikra-threads",
   "fikra-worktree-review",
-  "occur",
   "src-edit",
 ];
 
@@ -124,6 +124,8 @@ const WRITTEN_ELSEWHERE: Readonly<Record<string, { file: string; why: string }>>
   "Unbound key: g =": { file: "", why: "the note of a key that is bound to nothing is written by the code of TypeScript (the handler of the normal state), not by a call of T-Lisp" },
   "length requires string or list argument": { file: "", why: "an error of the interpreter of T-Lisp is written by the code of TypeScript, not by a call of T-Lisp" },
   "No matches in the doc corpus.": { file: "commands/describe.tlisp", why: "the body of the page of helpgrep is built by helpgrep-text and given to help-show-text, not to a call that prints a message" },
+  // SPEC-863 (piece 2): the message of a line that is no row is built around the noun of the face by rows-say-no-record (the datatable says task there, occur says row)
+  "No row on this line": { file: "commands/rows.tlisp", why: "the words are joined around the noun of the face by rows-say-no-record (the datatable says task in their place), in another function than the calls of the keys of a list" },
   "Error: @var{message}": { file: "commands/tlisp-repl.tlisp", why: "the line of an error in the REPL is built by tlisp-repl--format and written in the buffer by buffer-insert, not by a call that prints a message" },
   "Renamed @var{source} to @var{dest}": { file: "commands/file-ops.tlisp", why: "the note of a rename is built where the rename is carried out, and messaged by the function of Dired that called it" },
   "Copied @var{source} to @var{dest}": { file: "commands/file-ops.tlisp", why: "the note of a copy is built where the copy is carried out, and messaged by the function of Dired that called it" },

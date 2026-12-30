@@ -1824,7 +1824,8 @@ prompt of the REPL, in place of the draft, and evaluates nothing:
 draft is as it was.  After @kbd{RET}, @kbd{Up} and @kbd{Down} go on
 from the input chosen, and @kbd{Down} after the last input gives the
 draft typed before the search back.  An input of several lines stands
-on several rows of the list, and an input evaluated twice on two.  With
+on ONE row of the list, shown by its first line that has a character
+and a mark that it continues, and an input evaluated twice on two.  With
 no input in the history no prompt opens and the status line says so;
 run from another buffer, the command opens no prompt and the status
 line says so.
@@ -1924,12 +1925,28 @@ the reason.  What was sent never comes back with @kbd{u}.  @kbd{M-x}
 
 Node.js started with no file is a REPL (it is started as @code{node -i}): it
 prints its banner, and each input is answered under it.  With a file, Node.js
-runs the file and exits.
+runs the file and exits; Python runs it the same way.  The file is the
+argument of the command, and the prompt of @kbd{M-x} asks for none: the file
+is given by a form at @kbd{M-:} (@code{eval-expression}), for example
+@code{(run-node "~/a/x.js")}.  The buffer is named after the file, without
+its folder: @code{*node:x.js*} is the buffer of @file{x.js}, and
+@code{*python:x.py*} that of @file{x.py}.  Another file with that name, in
+another folder, has its own buffer, @code{*node:x.js*<2>}, and the program of
+the first goes on running in @code{*node:x.js*}; the next one has
+@code{*node:x.js*<3>}.  A buffer belongs to its file: a file run again takes
+the buffer it had, where its program before is ended and what the buffer held
+is lost.
 
-With Python the prompt @samp{>>> } does not reach the buffer before the
-first interrupt: the inputs you sent and the answers of Python stand
-alone, and the prompts held back arrive on one line with the first line
-of a traceback.  Python runs a compound statement (a @code{for}, a
+The prompt @samp{>>> } of Python is on its own line above the input as
+soon as Python writes it, and again under the answer of each input.  A
+text the program writes without an end of line (a prompt, a progress
+bar) is shown a short pause after it is written, as the last line of
+the transcript above the input: it is rewritten while it is the last
+line of the transcript and takes its end of line when that comes; when
+you send an input, what the program wrote before is shown at once, above
+your input; once you sent an input under it, it stays and the rest goes
+under the input.
+Python runs a compound statement (a @code{for}, a
 @code{def}, an @code{if}) only after a line with nothing on it reaches
 it, written on one line or on several: press @kbd{RET} after each line
 of the block, then press @kbd{RET} on the empty input line, and the block
@@ -3298,29 +3315,16 @@ the status line says @samp{Stagehand: not in a repository}.
 A count typed before it is not used and is not cleared: it stays for the
 key that follows.
 @item @kbd{SPC s o}
-Ask for a pattern and list the lines that match it (@code{occur-prompt}).
-On this head the key ends in an error and asks for nothing: the status
-line says @samp{[TL4001] marginalia-annotate-builtin-candidates requires
-a category string, a candidate list, and a level number}, each time the
-key is pressed.
-The lines are listed in the buffer @samp{*Occur*}, each with its number
-in the file before it.  In that buffer the key @kbd{Enter} goes back to
-the buffer where the search was made, to the line of the match on the
-current line (@code{occur-jump}); on a line without its number, or
-when no source buffer was recorded, a message says so, and in any
-other buffer it does nothing.  It is a key of that buffer alone, in the
-normal state alone: in the insert state of the listing @kbd{Enter}
-makes a new line, as in any buffer; in any other buffer where neither a
-keymap nor a major mode binds the Enter key, the status line says
-@samp{Unbound key: Enter}.  The first line of the listing names the
-buffer where the search was made, the pattern and the count of the
-matches.  Asking again with another pattern or the same one replaces
-the listing in the same buffer; an empty pattern searches again for the
-last search pattern.  The cursor stands on the first match.  When no
-line matches, the status line says that the pattern was not found.
-The prompt comes with the last search pattern in it.
-A count typed before it is not used and is not cleared: it stays for the
-key that follows.
+Ask for a pattern and list the lines of the buffer that match it
+(@code{occur-prompt}): the prompt comes with the last pattern of the
+search in it.  Enter lists the lines in the buffer @samp{*Occur*}, one
+row by line in the line format: the name of its file in its band, the number of
+the line in its band, the text of the line on one column.  That buffer
+is in the major mode @code{occur}, with keys of its own: @kbd{Enter}
+goes to the line of the row under the cursor, on the column of the
+match; @kbd{q} closes the list (@ref{Search and Replace},
+the section @emph{The Occur List}).
+A count typed before it is cleared when the list is made.
 @item @kbd{SPC v}
 Turn the wrap of long lines on and off for the display
 (@code{visual-line-mode}): a long line is cut at the edge of the window,
@@ -4763,6 +4767,98 @@ line names the command. From T-Lisp a call returns the number of the
 lines deleted, or of the matches.
 
 @c ============================================================
+@section The Occur List
+@cindex occur
+
+@kbd{SPC s o} asks for a pattern in the minibuffer (@code{occur-prompt})
+and Enter lists in the buffer @samp{*Occur*} every line of the buffer
+that holds a match (@code{occur}): one row by line: a line that matches
+more than once is one row.  The buffer is in the
+major mode @code{occur} and carries a keymap of its own: the keys below
+are the keys of the list, and they take over the buffer.  Every other
+key of the normal state answers @code{Not a key of this list: ? shows
+its keys}, and changes nothing: the list is read-only, and no text typed
+into it reaches the buffer that was searched.  The buffer shows no
+numbers of lines.
+
+Each row is in the line format of the lists of rows
+(@pxref{The Markdown Datatable}): two cells, the name of the file of the
+buffer that was searched (the part after its last slash; the first line
+of the list names the buffer whole) in fifteen cells with its colon, the
+number of the line
+right-aligned in six cells with its colon, then the text of the line.
+The text of every row begins on the same column; it keeps the blanks at
+its start (the indentation of a line of code), a tab in it is one blank
+and a run of blanks inside is one.  A text longer than the room of the
+window wraps under that column and is still one row to the keys.  The first line of the list names the count of the rows, the
+pattern and the buffer.  Asking again with another pattern or the same
+one replaces the listing in the same buffer; an empty pattern searches
+again for the last pattern of the search.  The cursor stands on the
+first row.  When no line matches, the status line says that the pattern
+was not found.
+
+@table @kbd
+@item @kbd{Enter}
+Go to the line of the row under the cursor, in the buffer that was
+searched, with the cursor on the column of its first match
+(@code{rows-jump}).  On the first line of the list, which is no row, the
+status line says @code{No row on this line}.
+@item @kbd{Tab}
+Show that line in the other window and go there
+(@code{rows-display-other-window}).  With one window, the window is
+split on the right; the list stays open in its window, drawn again for
+the width of that window.
+@item @kbd{SPC}
+Show that line in the other window without going there
+(@code{rows-show}): the cursor stays in the list.
+@item @kbd{j}
+Move to the row after, on its first line (@code{rows-next-row}).
+@item @kbd{k}
+Move to the row before, on its first line (@code{rows-previous-row}).
+@item @kbd{n}
+Move to the row after, on its first line (@code{rows-next-row}).
+@item @kbd{N}
+Move to the row before, on its first line (@code{rows-previous-row}).
+@item @kbd{G}
+Move to the last row (@code{rows-last-row}).
+@item @kbd{Home}
+Move to the first row (@code{rows-first-row}).
+@item @kbd{End}
+Move to the last row (@code{rows-last-row}).
+@item @kbd{C-d}
+Move half a page down (@code{rows-half-page-down}).
+@item @kbd{C-u}
+Move half a page up (@code{rows-half-page-up}).
+@item @kbd{C-f}
+Show a page further to the right, for a row wider than the window
+(@code{rows-page-right}).
+@item @kbd{C-b}
+Show a page further to the left (@code{rows-page-left}).
+@item @kbd{H}
+Show the first column of the rows (@code{rows-first-column}).
+@item @kbd{L}
+Show the last columns of the widest row (@code{rows-last-column}).
+@item @kbd{l}
+Scroll the row under the cursor to the middle of the window
+(@code{rows-recentre}).
+@item @kbd{x}
+Mark the row under the cursor (@code{rows-mark}): a star stands in the
+first cell of its row.
+@item @kbd{X}
+Clear the mark of the row under the cursor (@code{rows-unmark}).
+@item @kbd{g}
+Search again with the pattern of the list, in the buffer that was
+searched (@code{occur-refresh}); the cursor stays on its row, and a row
+gone from the buffer loses its mark.
+@item @kbd{?}
+Show every key of the list (@code{occur-help}); @kbd{q} on that page
+returns to the list.
+@item @kbd{q}
+Close the list (@code{rows-close}): the window shows the buffer that was
+current when the list opened, with the cursor where it was there, and
+the status line is empty.
+@end table
+
 @node Kill Ring
 @chapter Kill Ring
 @cindex kill ring

@@ -10,9 +10,18 @@
  * grep and dired: it is bound in the normal state alone, and in no other buffer.
  *
  * Twelve of the fifteen rows were seen RED on main `47bc8fb1a`, where the fix is not (the record of
- * the spec names them). Three rows are green there too: the guards of the other states of the editor
+ * spec names them). Three rows are green there too: the guards of the other states of the editor
  * (the insert state, the visual state), and the row that pins what the manual says of the keymap of
  * another buffer (that keymap is asked for its own buffer).
+ *
+ * AMENDED BY SPEC-863 (piece 2, 2026-12-28): occur is a FACE on the engine of the rows. What #869 holds stands: Enter
+ * in `*Occur*` goes back to the line of the match, from the keymap of that buffer alone. What changed and why (each
+ * row that changes says it): the rows are in the line format (the buffer and the number of the line in their bands);
+ * the key Enter runs the jump of the engine as it stands (Q-9 of the spec); a line that is no row says so in the
+ * words of the engine; a count typed before Enter is dropped, as in every list of rows; the insert state can no
+ * longer be entered in the list by a key (Q-15: the list is read-only); the record of the source by the primitive is
+ * not what a jump reads, since each record holds its own target. The rows of the face itself are in
+ * occur-face-863.test.ts.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -36,6 +45,9 @@ const ev = (ed: Editor, form: string): unknown => {
   return plain(r.right);
 };
 
+/** The line of the row of the line LINE (from 0) of the buffer test, whose text is TEXT: the line format of a row of occur (the buffer in 15 cells with its colon, the number of the line right-aligned in 6 with its colon, the text on column 25). */
+const rowOf = (line: number, text: string): string => "  ".concat("test:".padEnd(15), " ", `${line + 1}:`.padStart(6), " ", text);
+
 /** Five lines; the two that hold the pattern are the second and the fourth. */
 const CONTENT = ["alpha", "TARGET first", "beta", "TARGET second", "gamma"].join("\n");
 
@@ -50,7 +62,7 @@ async function listed(): Promise<{ ed: Editor; source: string }> {
 describe("#869: Enter in the occur list", () => {
   test("Enter on the first row of *Occur* goes back to the source buffer, to the line of the match", async () => {
     const { ed, source } = await listed();
-    expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-mode)"), ev(ed, "(buffer-line (cursor-line))")]).toEqual(["*Occur*", "normal", "2: TARGET first"]);
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-mode)"), ev(ed, "(buffer-line (cursor-line))")]).toEqual(["*Occur*", "normal", rowOf(1, "TARGET first")]);
     await ed.handleKey("\r");
     expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))"), ev(ed, "(cursor-line)")]).toEqual([source, "TARGET first", 1]);
   });
@@ -64,7 +76,7 @@ describe("#869: Enter in the occur list", () => {
 
   test("the lookup answers for Enter in *Occur* from the keymap of the buffer, and not in the source buffer", async () => {
     const { ed, source } = await listed();
-    const action = "(editor/commands/occur/occur-jump)";
+    const action = "(editor/commands/rows/rows-jump)"; // SPEC-863 piece 2: the key runs the jump of the engine
     const inTheList = ev(ed, '(editor/keymaps/key-binding-resolve "Enter")');
     // the level (the keymap of the buffer, named when it was made), its kind, what it holds
     expect(inTheList).toEqual(["buffer", "occur", "command", action]);
@@ -87,7 +99,7 @@ describe("#869: Enter in the occur list", () => {
     const { ed, source } = await listed();
     const kmap = ev(ed, '(editor/keymaps/buffer-keymap "*Occur*")');
     executeTlisp(ed, '(occur "beta")'); // asked again while the listing is the current buffer
-    expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))")]).toEqual(["*Occur*", "3: beta"]);
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))")]).toEqual(["*Occur*", rowOf(2, "beta")]);
     expect(ev(ed, '(editor/keymaps/buffer-keymap "*Occur*")')).toEqual(kmap); // what it holds did not change
     await ed.handleKey("\r");
     expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))")]).toEqual([source, "beta"]);
@@ -106,42 +118,35 @@ describe("#869: Enter in the occur list", () => {
     executeTlisp(ed, `(buffer-switch ${JSON.stringify(source)})`);
     expect(ev(ed, "(buffer-list)")).not.toContain("*Occur*"); // the witness: the buffer of the listing is gone
     executeTlisp(ed, '(occur "beta")');
-    expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))")]).toEqual(["*Occur*", "3: beta"]);
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))")]).toEqual(["*Occur*", rowOf(2, "beta")]);
     await ed.handleKey("\r");
     expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))")]).toEqual([source, "beta"]);
   });
 
-  test("on the first line of the listing, which has no number, Enter says so and the listing is not left", async () => {
+  test("on the first line of the listing, which is no row, Enter says so and the listing is not left (SPEC-863 piece 2: in the words of the engine)", async () => {
     const { ed } = await listed();
     executeTlisp(ed, "(cursor-move 0 0)");
     await ed.handleKey("\r");
-    expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-status)")]).toEqual(["*Occur*", "occur-jump: no line number on this line"]);
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-status)")]).toEqual(["*Occur*", "No row on this line"]);
   });
 
-  test("a count typed before Enter is not used and is not cleared: Enter goes to the line of the row, and the count stays", async () => {
+  test("a count typed before Enter is dropped: Enter goes to the line of the row, and the count is gone (SPEC-863 piece 2: as in every list of rows)", async () => {
     const { ed, source } = await listed();
     await ed.handleKey("3");
     expect(ev(ed, "(count-get)")).toBe(3); // the witness: the count is pending
     await ed.handleKey("\r");
-    expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))"), ev(ed, "(cursor-line)"), ev(ed, "(count-get)")]).toEqual([source, "TARGET first", 1, 3]);
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))"), ev(ed, "(cursor-line)"), ev(ed, "(count-get)")]).toEqual([source, "TARGET first", 1, 0]);
   });
 
-  test("in the insert state of *Occur* Enter is a newline, as in any buffer: the listing is not left, and the edit is the one a plain buffer makes", async () => {
+  test("i is no key of the list: the insert state is not entered, the listing is read-only and is not changed (SPEC-863 piece 2, Q-15; before it i entered the insert state and a text typed changed the listing, which changed nothing in the source buffer)", async () => {
     const { ed } = await listed();
-    const listing = String(ev(ed, "(buffer-text)"));
-    executeTlisp(ed, '(editor-set-mode "insert")');
-    expect(ev(ed, "(editor-mode)")).toBe("insert"); // the witness: the state is the insert state
-    await ed.handleKey("\r");
-    const after = (): unknown[] => [ev(ed, "(editor-mode)"), ev(ed, "(cursor-line)"), ev(ed, "(cursor-column)"), ev(ed, "(buffer-text)")];
-    const inTheList = [ev(ed, "(buffer-current)"), ...after()];
-    // the same press in a plain buffer that holds the lines of the listing, the cursor where it was in the listing
-    executeTlisp(ed, '(progn (buffer-create "t869-plain") (buffer-switch "t869-plain") t)');
-    executeTlisp(ed, `(buffer-insert-at-position 0 0 ${JSON.stringify(listing)})`);
-    executeTlisp(ed, '(progn (cursor-move 1 0) (editor-set-mode "insert") t)');
-    expect([ev(ed, "(buffer-current)"), ev(ed, "(cursor-line)"), ev(ed, "(cursor-column)"), ev(ed, "(editor-mode)")]).toEqual(["t869-plain", 1, 0, "insert"]); // the witness: the same place
-    await ed.handleKey("\r");
-    expect(inTheList).toEqual(["*Occur*", ...after()]);
-    expect(inTheList[4]).not.toBe(listing); // the witness: the press changed the listing
+    const before = [ev(ed, "(buffer-current)"), ev(ed, "(editor-mode)"), ev(ed, "(cursor-line)"), ev(ed, "(buffer-text)"), ev(ed, "(buffer-read-only-p)")];
+    expect(before[1]).toBe("normal"); // the witness: the state before the key
+    expect(before[4]).toBe(true); // the witness: the listing is read-only
+    await ed.handleKey("i");
+    for (const char of "zz") await ed.handleKey(char); // x is a key of the list (the mark): z is no key
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-mode)"), ev(ed, "(cursor-line)"), ev(ed, "(buffer-text)")]).toEqual(before.slice(0, 4));
+    expect(ev(ed, "(editor-status)")).toBe("Not a key of this list: ? shows its keys");
   });
 
   test("in the visual state Enter does not go back: it is bound to nothing, and nothing moves", async () => {
@@ -161,7 +166,7 @@ describe("#869: Enter in the occur list", () => {
     // the rows under the title of the keys: a key, spaces, the command in brackets
     const rows = page.slice(witness + 1).map((line) => /^\s*(\S+(?: \S+)*?)\s{2,}\[([^\]]+)\]/.exec(line)).filter((m) => m !== null);
     expect(rows.map((m) => m![1])).toContain("Enter"); // the witness: the row of the key is there
-    expect(rows.filter((m) => m![1] === "Enter" || m![1] === "RET").map((m) => [m![1], m![2]])).toEqual([["Enter", "editor/commands/occur/occur-jump"]]);
+    expect(rows.filter((m) => m![1] === "Enter" || m![1] === "RET").map((m) => [m![1], m![2]])).toEqual([["Enter", "editor/commands/rows/rows-jump"]]); // SPEC-863 piece 2: the command of the engine
   });
 
   test("a key added to the keymap of the listing is still there after a second occur: the keymap is made once, not again at each listing", async () => {
@@ -184,11 +189,11 @@ describe("#869: Enter in the occur list", () => {
     expect([ev(ed, "(buffer-current)"), ev(ed, "(editor-status)")]).toEqual(["t869-other", "the Enter of the other buffer"]);
   });
 
-  test("when no source buffer is recorded for the listing, Enter says so and the listing is not left", async () => {
-    const { ed } = await listed();
+  test("the record of the source kept by the primitive is not what a jump reads: emptied, Enter still goes to the buffer of the record (SPEC-863 piece 2: each record holds its own target)", async () => {
+    const { ed, source } = await listed();
     executeTlisp(ed, '(occur-set-source "*Occur*" "")'); // the record of the source, as when none was written
-    expect(ev(ed, "(occur-source-get)")).toBe(null); // the witness: no source buffer is recorded
+    expect(ev(ed, "(occur-source-get)")).toBe(null); // the witness: no source buffer is recorded by the primitive
     await ed.handleKey("\r");
-    expect([ev(ed, "(buffer-current)"), ev(ed, "(cursor-line)"), ev(ed, "(editor-status)")]).toEqual(["*Occur*", 1, "occur-jump: no source buffer recorded"]);
+    expect([ev(ed, "(buffer-current)"), ev(ed, "(buffer-line (cursor-line))"), ev(ed, "(cursor-column)")]).toEqual([source, "TARGET first", 0]); // the match begins at the first column of that line
   });
 });

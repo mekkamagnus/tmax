@@ -468,8 +468,8 @@ describe("#908 — a buffer of comint is a prompt buffer: its major mode, Enter 
     await until((lines) => lines.some((l) => l.includes("copyright")), "the banner of Python");
     await send("for i in range(3): print(i)");
     await sleep(700);
-    // Python has the block and waits for a line with nothing on it: none of it ran
-    expect(state().lines.slice(2)).toEqual(["for i in range(3): print(i)", ""]);
+    // Python has the block and waits for a line with nothing on it: none of it ran; its prompts are lines of the transcript (SPEC-523, piece 2)
+    expect(state().lines.slice(2)).toEqual([">>> ", "for i in range(3): print(i)", "... ", ""]);
     await press("C-c");
     await press("C-c");
     const lines = await until((ls) => ls.includes("KeyboardInterrupt"), "the interrupt of Python");

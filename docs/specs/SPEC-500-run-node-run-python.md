@@ -81,7 +81,10 @@ Found on the way; for the lead to file.
   wiring of `comint-run` writes four for that reason (`src/editor/tlisp-api.ts`, `literal`).
 - By the decision on Q-2, two files with one name in two folders have ONE comint buffer (`*node:one.js*`), and
   the second ends the program of the first (`src/tlisp/core/commands/comint.tlisp:9-13` says so). A folder in
-  the name of the buffer would change what the user chose.
+  the name of the buffer would change what the user chose. **AMENDED by piece 3 of SPEC-523 (#528), on
+  2026-12-28:** since that piece two files with one name in two folders get two buffers. The folder stays out of the name, as the
+  user chose: the buffer of another file of that name is `*node:x.js*<2>`, for the first number from 2 that no buffer has; a
+  buffer belongs to its file (the same file takes the buffer it had, as here).
 - The parameter `access` of `createComintOps` is read nowhere (`src/editor/api/comint-ops.ts:172`; it is so on main
   `1c4fd690`). Named by the grader of round 2 without being counted.
 - The output of a comint program is given to the buffer a line at a time (`src/editor/api/comint-ops.ts:69-70`:

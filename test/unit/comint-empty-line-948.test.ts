@@ -104,18 +104,28 @@ describe("Enter on an empty input line in a prompt buffer of a program sends the
     await press("Enter");
     return until((ls) => ls.length > before, `a line under ${JSON.stringify(input)}`);
   };
-  /** M-x run-python: the buffer of Python is shown in the insert state. Answers the count of the lines of its banner, which are the lines of the transcript before the first input. */
+  /**
+   * M-x run-python: the buffer of Python is shown in the insert state. Answers the count of the fixed lines once the first
+   * prompt of Python is on the screen: the lines of the banner and that prompt, which are the lines of the transcript
+   * before the first input. The prompts are lines of the transcript (SPEC-523, piece 2): each comes a short pause after
+   * what Python wrote before it.
+   */
   const runPython = async (): Promise<number> => {
     evalTlisp("(run-python)");
-    await until((ls) => ls.some((l) => l.includes("copyright")), "the banner of Python");
+    await until((ls) => ls.some((l) => l.includes("copyright")) && ls.includes(">>> "), "the banner of Python and its first prompt");
     return (evalTlisp("(buffer-fixed-lines)")) as number;
   };
-  /** Types each line of the block and presses Enter after it: each becomes a line of the transcript under the banner. */
+  /** Waits until the buffer holds COUNT prompts of Python (`>>> `); answers the lines. */
+  const prompts = (count: number): Promise<string[]> => until((ls) => ls.filter((l) => l === ">>> ").length >= count, `${count} prompts of Python`);
+  /**
+   * Types each line of the block and presses Enter after it: each becomes a line of the transcript under the banner, and
+   * the prompt of the block (`... `) that Python writes after it is awaited, as a user does before typing the next line.
+   */
   const typeBlock = async (block: string[], banner: number): Promise<void> => {
-    for (const line of block) {
+    for (const [i, line] of block.entries()) {
       await type(line);
       await press("Enter");
-      await until((ls) => ls.slice(banner).includes(line), `the line ${JSON.stringify(line)} of the transcript`);
+      await until((ls) => ls.slice(banner).includes(line) && ls.slice(banner).filter((l) => l === "... ").length === i + 1, `the line ${JSON.stringify(line)} of the transcript and the prompt of the block under it`);
     }
   };
   /** Waits until the buffer holds the three lines Python writes for `range(3)`; answers the lines. */
@@ -161,11 +171,13 @@ describe("Enter on an empty input line in a prompt buffer of a program sends the
     const banner = await runPython();
     await typeBlock(["for i in range(3):", "    print(i)"], banner);
     // the row proves its setup: Python has the block and waits for a line with nothing on it; none of it ran
-    expect(lines().slice(banner)).toEqual(["for i in range(3):", "    print(i)", ""]);
+    expect(lines().slice(banner)).toEqual(["for i in range(3):", "... ", "    print(i)", "... ", ""]);
     await press("Enter"); // the input line is empty
-    const ran = await blockRan();
-    expect(ran.slice(banner)).toEqual(["for i in range(3):", "    print(i)", "", "0", "1", "2", ""]);
-    expect(state()).toMatchObject({ buffer: "*python-repl*", mode: "insert", line: banner + 6, column: 0, fixed: banner + 6, process: "running" });
+    await blockRan();
+    const ran = await prompts(2);
+    // the empty line is a line of the transcript, between the prompt of the block and the answer; the prompt of Python is under the answer
+    expect(ran.slice(banner)).toEqual(["for i in range(3):", "... ", "    print(i)", "... ", "", "0", "1", "2", ">>> ", ""]);
+    expect(state()).toMatchObject({ buffer: "*python-repl*", mode: "insert", line: banner + 9, column: 0, fixed: banner + 9, process: "running" });
     expect(state().status).not.toMatch(/Failed|fixed|Unbound|rror/);
   });
 
@@ -173,19 +185,21 @@ describe("Enter on an empty input line in a prompt buffer of a program sends the
     const banner = await runPython();
     await typeBlock(["def f():", "    return 7"], banner);
     await press("Enter"); // the input line is empty
+    await prompts(2); // the block is defined: Python asks again
     await type("f()");
     await press("Enter");
-    const ran = await until((ls) => ls.slice(banner).includes("7"), "the answer of Python to the call");
-    expect(ran.slice(banner)).toEqual(["def f():", "    return 7", "", "f()", "7", ""]);
-    expect(state()).toMatchObject({ mode: "insert", line: banner + 5, column: 0, fixed: banner + 5 });
+    await until((ls) => ls.slice(banner).includes("7"), "the answer of Python to the call");
+    expect((await prompts(3)).slice(banner)).toEqual(["def f():", "... ", "    return 7", "... ", "", ">>> ", "f()", "7", ">>> ", ""]);
+    expect(state()).toMatchObject({ mode: "insert", line: banner + 9, column: 0, fixed: banner + 9 });
   });
 
   test.skipIf(!PYTHON)("C-1: a compound statement of Python written on one line runs after Enter on the empty input line", { timeout: 60_000 }, async () => {
     const banner = await runPython();
     await typeBlock(["for i in range(3): print(i)"], banner);
     await press("Enter"); // the input line is empty
-    const ran = await blockRan();
-    expect(ran.slice(banner)).toEqual(["for i in range(3): print(i)", "", "0", "1", "2", ""]);
+    await blockRan();
+    const ran = await prompts(2);
+    expect(ran.slice(banner)).toEqual(["for i in range(3): print(i)", "... ", "", "0", "1", "2", ">>> ", ""]);
   });
 
   test("C-1: in a REPL of sh, Enter on an empty input line in the insert state sends the empty line: it becomes a line of the transcript, the answer of the program is under it, and a new empty input line opens with the cursor at its start", { timeout: 60_000 }, async () => {

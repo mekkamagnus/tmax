@@ -166,7 +166,51 @@ function verticoRowOf(candidate: TLispValue, selectedValue: string): [string, TL
   const display = str("display");
   const annotation = str("annotation");
   const segments: [string, TLispValue][] = [];
-  segmentsFrom(display, spans("spans"), 0, "candidate", segments);
+  // #892: a display that holds newlines is drawn as ONE row — the first line
+  // of the display that has a character, with the mark "…" (the candidate
+  // continues) at the end of the shown text, or before it with a space after
+  // the mark when a head of blank lines was cut. Spans are cut to the shown
+  // text: a match on a line that is not shown paints nothing. The candidate
+  // keeps its whole value and display (the mark is drawn, never kept), and
+  // the filter still matches every line of the whole display.
+  const cut = display.includes("\n")
+    ? (() => {
+        let offset = 0;
+        let rest = display;
+        for (;;) {
+          const nl = rest.indexOf("\n");
+          if (nl < 0) {
+            return rest.length > 0
+              ? { shown: rest, start: offset, headCut: offset > 0 }
+              : { shown: "", start: offset, headCut: true };
+          }
+          const line = rest.slice(0, nl);
+          if (line.length > 0) return { shown: line, start: offset, headCut: offset > 0 };
+          offset += nl + 1;
+          rest = rest.slice(nl + 1);
+        }
+      })()
+    : null;
+  const markSegment = (): [string, TLispValue] => ["", createHashmap([["text", createString("…")], ["face", createString("annotation")]])];
+  let shownDisplay = display;
+  let displaySpans = spans("spans");
+  if (cut) {
+    const end = cut.start + cut.shown.length;
+    displaySpans = spans("spans")
+      .map(([s, e]) => {
+        const cs = Math.max(s, cut.start);
+        const ce = Math.min(e, end);
+        return cs < ce ? [cs - cut.start, ce - cut.start] as [number, number] : null;
+      })
+      .filter((span): span is [number, number] => span !== null);
+    shownDisplay = cut.shown;
+    if (cut.headCut) {
+      segments.push(markSegment());
+      segments.push(["", createHashmap([["text", createString(" ")], ["face", createString("annotation")]])]);
+    }
+  }
+  segmentsFrom(shownDisplay, displaySpans, 0, "candidate", segments);
+  if (cut && !cut.headCut) segments.push(markSegment());
   if (annotation.length > 0) {
     segments.push(["", createHashmap([["text", createString("  ")], ["face", createString("annotation")]])]);
     segmentsFrom(annotation, spans("annotation-spans"), 0, "annotation", segments);

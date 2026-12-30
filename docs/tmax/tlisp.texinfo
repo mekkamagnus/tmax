@@ -7638,7 +7638,15 @@ my-seen                         ; => t
 A comint buffer is an editor buffer behind which a program runs and stays
 running: a REPL, a build tool.  @code{comint-run} starts the program; what it
 writes on its output and on its errors goes into the buffer, one line at a
-time; @code{comint-send} writes to what the program reads, and
+time (a line is given as its end of line comes).  A text that does not
+end a line is given after a short pause, as a provisional text with the
+name of its stream: it is shown as the last line above the input, is
+rewritten while it is the last line of the transcript, and takes its end
+of line when that comes; when an input is sent to the program, what the
+streams hold is given at once, the same way, before the input is written
+(nothing the program wrote before it read an input is the beginning of a
+line it wrote after), and so it is before a line that comes from the other
+stream.  @code{comint-send} writes to what the program reads, and
 @code{comint-send-eof} closes what it reads (the end of its input).  The program is
 started with pipes, not with a terminal.  A console is a comint buffer whose
 program is run once by each input line (@code{comint-console}); where an
@@ -7938,7 +7946,11 @@ buffer is made.  A program that is not found is the error of Bun, which starts t
 program: the text is Bun's, and the buffer is made before the start is tried,
 so it stays.  The commands @code{run-node} and @code{run-python} of the core
 give the name of their buffer as the third argument, and show that buffer
-(#500).
+(#500).  Without a file it is the buffer of their REPL.  With a file it is
+@code{*LABEL:NAME*}, the name of the file without its folder
+(@code{*node:x.js*}), and @code{*LABEL:NAME*<N>} for another file of that
+name, for the first N from 2 that no buffer has: a buffer belongs to its file,
+and a buffer of another file keeps its name, its text and its program (#528).
 @example
 (let ((command "sh") (args (list "-c" "echo hi")) (buffer-name "*hi*")) (comint-run command args buffer-name))  ; => "*hi*"
 (comint-list)                                 ; => ("*hi*")

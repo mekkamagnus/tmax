@@ -192,22 +192,24 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
 
   test.skipIf(!NODE)("C-1: 1+1, Enter: the answer 2 is in the buffer under the input and a new empty input line is under it with the cursor at its start; x = 5 then x is answered by 5: the REPL keeps what was defined", { timeout: 60_000 }, async () => {
     evalTlisp("(run-node)");
-    await until((ls) => ls.some((l) => l.includes(".help")), "the banner of Node");
+    // the prompt of Node (`> `) is on a line of its own above the input (SPEC-523, piece 2): it is awaited, and it is the last line of the banner
+    await until((ls) => ls.some((l) => l.includes(".help")) && ls.includes("> "), "the banner of Node and its first prompt");
     const banner = (evalTlisp("(buffer-fixed-lines)")) as number;
     expect(banner).toBeGreaterThan(0);
+    const prompts = (ls: string[]): number => ls.filter((l) => l === "> ").length;
     await type("1+1");
     await press("Enter");
-    const first = await until((ls) => ls.slice(banner).some((l) => isResult(l, "2")), "the answer of Node to 1+1");
-    expect(first.slice(banner)).toEqual(["1+1", result("2"), ""]);
+    const first = await until((ls) => ls.slice(banner).some((l) => isResult(l, "2")) && prompts(ls) >= 2, "the answer of Node to 1+1 and its prompt under it");
+    expect(first.slice(banner)).toEqual(["1+1", result("2"), "> ", ""]);
     // an assignment is answered by Node too: the row pins that one line answers it, not its text
     await type("x = 5");
     await press("Enter");
-    await until((ls) => ls.slice(banner).length >= 5, "the answer of Node to x = 5");
+    await until((ls) => prompts(ls) >= 3, "the answer of Node to x = 5 and its prompt under it");
     await type("x");
     await press("Enter");
-    const third = await until((ls) => ls.slice(banner + 5).some((l) => isResult(l, "5")), "the answer of Node to x");
-    expect(third.slice(banner)).toEqual(["1+1", result("2"), "x = 5", expect.any(String), "x", result("5"), ""]);
-    expect(state()).toMatchObject({ buffer: NODE_REPL, mode: "insert", line: banner + 6, column: 0, fixed: banner + 6, process: "running" });
+    const third = await until((ls) => ls.slice(banner + 7).some((l) => isResult(l, "5")) && prompts(ls) >= 4, "the answer of Node to x and its prompt under it");
+    expect(third.slice(banner)).toEqual(["1+1", result("2"), "> ", "x = 5", expect.any(String), "> ", "x", result("5"), "> ", ""]);
+    expect(state()).toMatchObject({ buffer: NODE_REPL, mode: "insert", line: banner + 9, column: 0, fixed: banner + 9, process: "running" });
     expect(state().status).not.toMatch(/Failed|fixed|Unbound|rror/);
   });
 
@@ -552,9 +554,11 @@ describe("A REPL on a pipe: run-node is a REPL, and the end of the input of a pr
     const saying = points.filter((point) => /stays empty|no key is bound/.test(point));
     expect(saying.length).toBe(3);
     for (const point of saying) expect(point).toContain("AMENDED by #523");
-    // the preamble of Open names the range of the points of the piece as it is (round 2, MEMBER-2 of the coach)
+    // (round 2, MEMBER-2 of the coach): the points of piece 1 are the fourth to the twelfth; those of the piece after it
+    // (piece 2, #525) begin at the thirteenth
     const spec523 = readFileSync(join(import.meta.dir, "../../docs/specs/SPEC-523-comint-bugs.md"), "utf8");
-    const last = Math.max(...[...spec523.matchAll(/^- \*\*Q-(\d+)/gm)].map((m) => Number(m[1])));
-    expect(spec523).toMatch(new RegExp(`points 4 to ${last} are those of piece 1`));
+    const numbers = [...spec523.matchAll(/^- \*\*Q-(\d+)/gm)].map((m) => Number(m[1]));
+    expect(numbers).toContain(12);
+    expect(spec523).toMatch(/points 4 to 12 are those of piece 1/);
   });
 });
