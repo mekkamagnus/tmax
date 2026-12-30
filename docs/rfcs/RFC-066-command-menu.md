@@ -33,21 +33,30 @@ This RFC gives **each program of comint a menu of its commands**, on the model o
 5. **A command that changes things shows its plan and asks `y`** first.
 6. For Python, a command can also **send the region as its input**.
 
+**DECIDED 2026-12-29 (O-2): the menu lives in the MINIBUFFER — the prompt, its completions, the plan and the `y`
+on the prompt line — never in a popup of its own.** The word of the user: "In general the mini buffer should be
+used for option selection". §4.2 holds it; §8's drawings show the earlier shape. The scope of O-1 waits for #950
+(the marked issues), and the keys wait for the user (O-5).
+
 It is built as **one engine in T-Lisp and one declaration by program**: the engine draws the menu, keeps the
 switches, asks for a missing value, makes the plan and hands the commands over; a declaration is data that says
 what the switches and the actions of one program are. TypeScript grows only what is factual (§4.10).
 
 ## Decisions of the user (the trail)
 
-Two, and only two. No other sentence of this RFC is a decision of the user.
+Two at the writing of this RFC, then the nine open points of §7 on 2026-12-29. Nothing else in this RFC is a
+decision of the user.
 
 | When | The word of the user (the dialog of the lead; the label chosen, quoted) | What it fixes |
 |---|---|---|
 | 2026-12-27 at about 16:38 | "1 but also since it is comint we can move a lot of commands to be able to be executed from the minibuffer with inputs and selections" (on #935; quoted in the issue #949) | the idea: the commands of a program run with inputs and selections |
 | 2026-12-27 at 16:54 | "word" (the issue #949 was rewritten with its terms, and the user agreed to the rewrite) | the terms: a command menu, its switches set inside it, a value asked in the minibuffer, once per selected item, the same path as a line typed, a plan and `y` for what changes things, and for Python a region sent as input |
+| 2026-12-29, between 17:20 and 18:40 | nine dialogs on §7; the labels are quoted in §7, each DECIDED | O-1 to O-9 of §7 |
+| 2026-12-29, with O-2 | "In general the mini buffer should be used for option selection" | a GENERAL rule, beyond this RFC: a choice among options is made in the minibuffer, not in a popup of its own |
 
-The issue lists under "Not decided" what the lead proposed: which commands and which program first, the look of the
-menu, where the output goes, and the order in the task file. They are the open points of §7.
+The nine decisions were put to the user by a T3 Code session (eight dialogs of `/ask-user-question` between 17:20
+and 18:40; the brief of the lead: `~/.cache/tmax-lead/TRIAL-BRIEF-2026-12-29.md`, §3.3). The section §7 holds them
+in place of its open points.
 
 ## 1. The problem, in plain words
 
@@ -128,7 +137,8 @@ change is refused (`comint.tlisp:9-11`; a line sent becomes fixed, `:181-182`).
 - **A popup at a point of the buffer** exists since #807: `popup-at-point-show` takes rows (a text, or a text and
   an annotation), the row that is selected, and the keys of the popup with their forms
   (`src/editor/api/at-point-popup-ops.ts:45-88`). T-Lisp decides WHAT it shows; the frontends place it (`:14-17`).
-  A key that is not one of its own closes it (`src/editor/editor.ts:3031`).
+  A key that is not one of its own closes it (`src/editor/editor.ts:3031`). **Not used here: O-2 was decided for
+  the minibuffer (§4.2).**
 - **A value asked in the minibuffer with completion** exists since #839: the argument string of `(interactive)`
   asks the codes `s`, `n`, `f`, `b` and `t` (`src/tlisp/core/commands/execute-extended-command.tlisp:152`), one
   prompt at a time (`:93-96`), through `read-from-minibuffer` and `completing-read` (`:192-198`).
@@ -191,8 +201,8 @@ a program written for the tests under the name of the real one.
 
 ## 4. The design
 
-Every rule of this section is a proposal. The piece that builds it measures what §5 says, and what no measurement
-covers says so.
+Every rule of this section that §7 leaves open is a proposal; the ones §7 marks DECIDED are decisions of the user.
+The piece that builds it measures what §5 says, and what no measurement covers says so.
 
 ### 4.1 One declaration by program
 
@@ -220,22 +230,26 @@ makes the plan and hands the commands over. T-Lisp owns every one of these decis
 
 ### 4.2 Where the menu lives and how it is drawn
 
-- **It is a popup of its own** (O-2), over the buffer that is current: the list, the file or the console. That buffer does
-  not change, its cursor does not move and its marks stay. Magit shows its menu buffer in a window of its own: its
-  bindings "are shown in menu buffer, which is displayed in a new window, until the menu is exited"
-  (`transient.texi:218-220`).
-- **What it shows.** One line that names the program and the scope (`gh · the command menu · 3 issues marked`); one
-  line by infix with its value as it stands; one line by action that says what it runs; one line of its keys. §8 has
-  the two drawings.
-- **Its keys.** A key of an infix sets it: a switch turns, a value of a fixed list takes its next value, a value
-  that is typed opens the minibuffer. The menu is drawn again after each. A key of an action runs it. `g` shows the console of the program. `C-g` closes
+**DECIDED (O-2, 2026-12-29): the menu is NOT a popup of its own. It lives in the MINIBUFFER.** The word of the
+user, quoted: "In general the mini buffer should be used for option selection" — a general rule of the user, beyond
+this RFC. The two drawings of §8 were made before the decision and show the earlier shape; the row of the keys and
+the rows of the switches become the prompt of the minibuffer and its completions.
+
+- **It is the minibuffer**, over the buffer that is current: the list, the file or the console. That buffer does not
+  change, its cursor does not move and its marks stay while the prompt stands, as with every prompt of the
+  minibuffer (`docs/specs/RECORD-908-comint-prompt-buffer.md`). The prompt names the program and the scope
+  (`gh menu (3 issues marked): `), and typing narrows the actions, as `SPC x a` narrows the agents.
+- **What it shows and asks.** One prompt that names the program and the scope; the infixes with a value that is not
+  the default are shown on the prompt line as they are set; an infix whose value is missing asks in the minibuffer,
+  with completion; the actions are completed as words. §8 has the two drawings of the earlier shape; the first piece
+  draws the minibuffer's own screens and shows them to the user before anything is bound.
+- **Its keys.** A switch of a fixed list turns as its word is completed or cycled; a value that is typed opens the
+  usual question of the minibuffer; an action runs when its name is completed and `Enter` is pressed. `C-g` closes
   the menu and nothing runs, as it closes a list of the row engine, which leaves `C-g` and `Escape` to the handler
-  (`rows.tlisp:62-63`); in the drawings `q` does the same.
-- **What leans on what.** What the menu shows is T-Lisp. Where it goes on the screen is the frontends'
-  (`at-point-popup-ops.ts:16-17`). Whether the popup at a point of #807 can hold a menu of ten rows on a frame of
-  24 rows, drawn again at each switch, is MEASURED in the first piece; if it cannot, TypeScript grows one display
-  primitive for a popup that is tied to no place of the buffer, and nothing of the logic. On a frame of few rows
-  the popup must not hide the input line of the buffer under it: #958 is the neighbour of this rule.
+  (`rows.tlisp:62-63`).
+- **What leans on what.** What the menu asks and completes is T-Lisp; the minibuffer and its completion are on main
+  (`docs/specs/SPEC-908-*`, the prompt buffer of a program). No display primitive of TypeScript is needed: the popup
+  at a point of #807 is NOT used here.
 
 ### 4.3 The input of the menu: the scope
 
@@ -302,11 +316,12 @@ An action that changes things never runs at once.
 1. The menu makes its **plan**: the exact words of every command, one line by item, each with the repository it
    runs in. Nothing runs while the plan is made, as nothing is written while the refile makes its plan
    (`datatable.tlisp:2737`).
-2. The plan is **shown in the menu**, in the place of its actions ((a) of O-6).
-3. **`y` runs it.** Any other key goes back to the menu and nothing ran.
+2. The plan is **shown on the first line of the minibuffer** (O-6, DECIDED: the door the edit of the tags uses),
+   one line by item when one line holds, else the first lines with the count.
+3. **`y` typed there runs it.** Any other answer goes back and nothing ran. The `y` is asked EVERY time (DECIDED:
+   "ALWAYS asked"), also for one item.
 
 The `y` is asked by tmax, not by `gh`: a command of the console reads nothing of the editor (`comint-ops.ts:173`).
-Where the plan is shown and the `y` pressed is O-6.
 
 ### 4.7 A value that is missing
 
@@ -366,12 +381,14 @@ the menu shows, what the plan is, when `y` is asked — is T-Lisp (`rules/editor
 
 ## 5. The pieces (each graded, each landing on its own)
 
-1. **The engine of the menu and the menu of `gh`.** The declaration, the popup, the infixes, a value asked in the
-   minibuffer, the plan and the `y`, the two doors of §4.4 and §4.5. Its scope on main: the word under the cursor
-   (an issue by its number or its address). Actions: close, comment, view. Shows: the menu of §8. **Judged by:**
+1. **The engine of the menu and the menu of `gh`.** The declaration, the prompt of the minibuffer with its
+   completions (O-2, DECIDED: no popup), the infixes, a value asked in the
+   minibuffer, the plan and the `y` on the prompt line (O-6, DECIDED), the two doors of §4.4 and §4.5. Its scope on
+   main: the word under the cursor
+   (an issue by its number or its address). Actions: close, comment, view. **Judged by:**
    tests in the editor of a process, with a stand-in named `gh` (no test runs the real `gh`: §2.6), each new test
    seen to fail on main; one measure through the real client (the client of the daemon in a pseudo-terminal): the
-   popup on a frame of 24 rows and the input line still seen.
+   prompt of the menu on a frame of 24 rows and the input line still seen.
    It needs nothing that is not on main.
 2. **Python: send the region.** The scope is the region (the line under the cursor when no
    region stands); the action sends it to the REPL; the two switches of the second drawing of §8. **Judged by:**
@@ -391,66 +408,59 @@ the menu shows, what the plan is, when `y` is asked — is T-Lisp (`rules/editor
 - Values and a history of the infixes saved from one session to the next (Magit has both: `transient.texi:369-476`).
 - The menu of a program that is not of comint, and a menu for a thing under the cursor in general (#702).
 
-## 7. Open points (each with its options and ONE recommended option; none is decided)
+## 7. The nine open points, DECIDED (2026-12-29, between 17:20 and 18:40)
 
-**O-1. The first commands.** (a) For `gh`: close, comment and view, on the word under the cursor and on a region
-(one issue by line); for Python: send the region. (b) Python alone first. (c) Wait for #950 and begin with the
-marked issues. **Recommended: (a)** — it is the proposal of the lead, with one change the code asks for: the marked
-issues of a list wait for #950, so the first scope of `gh` is the word under the cursor.
+The nine points of the first form of this section were put to the user by a T3 Code session, with their options and
+their recommended option. Every label below is the one the user chose, quoted. The section §4 holds what they fix.
 
-**O-2. The look of the menu.** (a) A popup of its own, over the buffer: any number of rows, the switches seen while
-they are set. (b) The popup at a point of #807 (`popup-at-point-show`): nothing new in TypeScript if it holds; it is
-tied to a place of the buffer and a key that is not its own closes it (`src/editor/editor.ts:3031`). (c) The
-minibuffer alone: the command and its switches typed, with completion on the words. **Recommended: (a)**, on the
-measure of §4.2: it is the reason of the lead ("the switches are seen while they are set"), and (b) stays the way
-if the measure says it holds.
+**O-1. The first commands. DECIDED: "Wait for the issues list"** — (c): everything waits for #950 (the list of
+GitHub issues as a face of the row engine), and the menu begins with the marked issues. The commands of (a) (close,
+comment and view for `gh`; send the region for Python) stand as the first declarations when the day comes.
 
-**O-3. Where the output goes.** (a) The console `*gh*`: the screen stays where it was and the status line says what
-ran and where to read it. (b) The console is shown after the run. (c) A buffer by run. **Recommended: (a)** — the
-menu and a line typed share one transcript, and the list or the file stays under the eyes.
+**O-2. The look of the menu. DECIDED: "In general the mini buffer should be used for option selection"** — the menu
+is NOT a popup: the command and its switches are chosen in the MINIBUFFER, with completion. The word of the user
+was given as a general rule and holds beyond this RFC (§4.2).
 
-**O-4. How `gh` answers.** (a) A command that reads is run with `--json` and the fields the declaration names; a
-command that changes things is judged by its exit code and its sentence lands as written. (b) Every command through
-`gh api`, which answers in JSON. (c) The sentence of `gh` is read to learn the result. **Recommended: (a).** The
-lead proposed, in the order of the tab (`MENU949-ORDER.md`, not committed), "always with `--json` and the fields
-the command names"; measured, `gh issue close`, `gh issue
-comment` and `gh issue edit` have no `--json` (§4.8), so (a) keeps that rule where the flag exists and adds the
-exit code where it does not.
+**O-3. Where the output goes. DECIDED: "The console, not shown (Recommended)"** — (a): the output lands in the
+console of the program (`*gh*`), the screen stays where it was, and the status line says what ran and where to read
+it.
 
-**O-5. The keys.** (a) None is bound: `M-x gh-menu` until the user chooses. (b) One key by program: `C-c m` in a buffer of comint (the two states) and one key of
-the visual state for Python, as `Z` is for `eval-region`. (`C-c` is a prefix of the keymap of comint, with `C-c C-c`
-alone bound: `comint.tlisp:70-73`, `docs/specs/RECORD-908-comint-prompt-buffer.md:44`.)
-(c) One key for every menu, which asks which. **Recommended: (a)**: the user chooses.
+**O-4. How `gh` answers. DECIDED: "JSON where gh has it (Recommended)"** — (a): a command that reads is run with
+`--json` and the fields the declaration names; a command that changes things is judged by its exit code and its
+sentence lands as written. Measured, `gh issue close`, `gh issue comment` and `gh issue edit` have no `--json`
+(§4.8), so (a) keeps that rule where the flag exists and adds the exit code where it does not.
 
-The key this RFC proposes, for the day the user chooses (b), is that of (b); any key is measured in a real client
-before it is bound, as `SPC x R` was (RFC-064, §6).
+**O-5. The keys. DECIDED: "No key yet (Recommended)"** — (a): none is bound; `M-x` and the name, until the user
+chooses a key. The key proposed for that day is the one (b) named; any key is measured in a real client before it
+is bound, as `SPC x R` was (RFC-064, §6).
 
-**O-6. A command that changes things.** (a) The plan is shown in the menu, `y` is pressed there, and any other key
-goes back. (b) The plan is on the first line of the minibuffer and `y` is typed there: the door the edit of the tags
-uses. (c) The plan and the `y` only when more than one item is acted on. **Recommended: (a).** The lead proposed,
-in the order of the tab, "the plan is shown and `y` is asked, as the refile of the task list does"; read on main, the refile makes a plan and asks no `y`, and the `y` of the
-task list is the tags' (§2.5). A plan of five lines is read better where there is room for five lines.
+**O-6. A command that changes things. DECIDED: "Plan on the prompt line (Recommended)"** — (b): the plan is on the
+first line of the minibuffer and `y` is typed there, the door the edit of the tags uses; the plan and the `y` are
+asked ALWAYS (§4.6).
 
-**O-7. The order of the pieces, and the first one.** (a) 1 `gh` on the word under the cursor; 2 Python: send the
-region; 3 the marks, with #950. (b) Python first. (c) Everything after #950. **Recommended: (a)**: the first piece
-needs nothing that is not on main, and the second needs the first. The order of the tab gave no recommendation for
-this point: the recommendation is the tab's.
+**O-7. The order of the pieces, and the first one. DECIDED: follows from O-1** — everything after #950; not asked
+apart. (The answer to O-1 was the answer to this point.)
 
-**O-8. A value with blanks in it.** (a) The menu gives a list of words; a line typed keeps its rule (cut on blanks).
-(b) A reader of quotes for the whole console. (c) A long value always through a file (`--body-file`). **Recommended:
-(a)**: it changes nothing of the rule recorded for a typed line (SPEC-909, its Q-9). A body of many lines given
-through a file ((c), `--body-file`) is a companion proposed for a later piece, not part of the recommendation.
+**O-8. A value with blanks in it. DECIDED: "A list of words (Recommended)"** — (a): the menu gives a list of words;
+a line typed keeps its rule (cut on blanks; SPEC-909, its Q-9). A body of many lines through a file
+(`--body-file`) stays a companion proposed for a later piece.
 
-**O-9. When there is nothing to act on.** (a) With no row marked, the row under the cursor is the one item; with no
-row, no region and no word, the menu says so on the status line and does not open. (b) The menu opens with an empty
-scope and asks the item in the minibuffer. **Recommended: (a)** — the menu always shows what it will act on.
+**O-9. When there is nothing to act on. DECIDED: "Cursor row, else no menu (Recommended)"** — (a): with no row
+marked, the row under the cursor is the one item; with no row, no region and no word, the menu does not open and
+the status line says why.
 
 ## 8. The two drawn screens
 
+**Drawn 2026-12-28, before O-2 was decided: they show the menu as a popup of its own, which is NOT the shape
+decided. The menu lives in the minibuffer (§4.2). The drawings keep their value for WHAT the menu shows — the
+scope, the infixes with their values, the actions, the keys — which the prompt of the minibuffer and its
+completions now hold.**
+
 Drawn with the skill of the user (`tmax-ethereal-ui`: `frame.ts --width 93 --rows 40`, then `check-drawing.ts`:
 both PASS each time). They are drawings of a proposal: nothing of the menu is built, and the list of the first screen is
-itself the proposal of #950. The files are under
-`~/.cache/tmax-tabs/work-949-command-menu/screens/` (`gh-menu.txt`, `python-menu.txt`, with their outlines). Drawn
+itself the proposal of #950. The files are kept in
+`tmax-lead-captures/grading-scripts-of-wt-949-2026-12-28/papers-of-the-tab/screens/` (`gh-menu.txt`,
+`python-menu.txt`, with their outlines; the work folder the RFC first named is gone). Drawn
 again after the grading round of the tab, the last time at 13:22. The blocks below leave out the blank rows at the end of
 each screen (12 and 13).
 
@@ -488,7 +498,8 @@ ACTIONS · a key runs its command once per marked issue · its line and output g
   q    leave        nothing runs
 -r reason   -c comment   c close   m comment   v view   C-g leave
 ─────────────────────────────────────────────────────────────────────────────────────────────
-A drawing of RFC-066 (a proposal, nothing built): the menu is a popup of its own over the
+A drawing of RFC-066 (a proposal, nothing built; drawn before O-2 was decided — the shape
+decided is the minibuffer, §4.2): the menu is a popup of its own over the
 lower rows of the list.
 ```
 
